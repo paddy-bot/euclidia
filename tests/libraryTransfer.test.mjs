@@ -18,9 +18,10 @@ const { inscriptionKey } = await import("../src/engine/inscription.ts");
 const { RUNE_STORAGE_KEY } = await import("../src/engine/runes.ts");
 const { SPELL_REGISTRY_KEY } = await import("../src/engine/spellRecognition.ts");
 const { castingCircleLayout } = await import("../src/engine/castingCircleLayout.ts");
-const { addActiveSpell, changePreparedQuantity, endActiveSpell, groupPreparedSpells, loadActiveSpells, loadPreparedSpells, prepareSpell, consumePreparedSpell, refillInk, remainingInk, wasDraftPrepared } = await import("../src/engine/preparedSpells.ts");
+const { addActiveSpell, changePreparedQuantity, endActiveSpell, groupPreparedSpells, loadActiveSpells, loadCastHistory, loadPreparedSpells, prepareSpell, redeemPreparedGrant, castInstantSpell, consumePreparedSpell, refillInk, remainingInk, wasDraftPrepared } = await import("../src/engine/preparedSpells.ts");
 const { openRegisteredInscription, replaceRegisteredInscription } = await import("../src/engine/registeredDraft.ts");
-const { exportGrimoireSpells, parseGrimoireSpells, mergeGrimoireReferences, GRIMOIRE_REFERENCE_KEY } = await import("../src/engine/grimoireTransfer.ts");
+const { castingLimits, complexityIssue } = await import("../src/engine/castingPolicy.ts");
+const { exportGrimoireSpells, issuePreparedGrant, parsePreparedGrant, parseGrimoireSpells, mergeGrimoireReferences, GRIMOIRE_REFERENCE_KEY } = await import("../src/engine/grimoireTransfer.ts");
 const { migratePreviousStorage, previousLibraryFormat } = await import("../src/settings/storageMigration.ts");
 hooks.deregister();
 
@@ -213,9 +214,11 @@ test("prepared copies are separate and casting consumes only the selected copy",
   prepareSpell(storage, "draft-1", first);
   assert.throws(() => prepareSpell(storage, "draft-1", second), /already saved/);
   prepareSpell(storage, "draft-2", second);
-  assert.deepEqual(loadPreparedSpells(storage), [first, second]);
-  assert.deepEqual(consumePreparedSpell(storage, first.id), first);
-  assert.deepEqual(loadPreparedSpells(storage), [second]);
+  const copies = loadPreparedSpells(storage);
+  assert.deepEqual(copies, [first, second].map((item, index) => ({ ...item, createdAt: copies[index].createdAt })));
+  assert.ok(copies.every(copy => Number.isFinite(copy.createdAt)));
+  assert.deepEqual(consumePreparedSpell(storage, first.id), copies[0]);
+  assert.deepEqual(loadPreparedSpells(storage), [copies[1]]);
   assert.throws(() => consumePreparedSpell(storage, first.id), /no longer available/);
   assert.equal(wasDraftPrepared(storage, "draft-1"), true);
   assert.throws(() => prepareSpell(storage, "draft-1", first), /already saved/);
@@ -262,7 +265,8 @@ test("a failed prepare or cast write leaves the prepared library unchanged", () 
   assert.equal(wasDraftPrepared(storage, "draft-1"), false);
   prepareSpell(storage, "draft-1", prepared);
   assert.throws(() => consumePreparedSpell(blocked, prepared.id), /Storage is full/);
-  assert.deepEqual(loadPreparedSpells(storage), [prepared]);
+  const [stored] = loadPreparedSpells(storage);
+  assert.deepEqual(stored, { ...prepared, createdAt: stored.createdAt });
 });
 
 test("opening a registered spell restores embedded drawings, links, geometry and timing", () => {
@@ -342,6 +346,8 @@ test("prepared quantity respects the GM setting and casts consume one copy", () 
   changePreparedQuantity(storage, spell.id, 1, true);
   changePreparedQuantity(storage, spell.id, 1, true);
   assert.equal(groupPreparedSpells(loadPreparedSpells(storage))[0].quantity, 3);
+  assert.throws(() => consumePreparedSpell(storage, spell.id, 0), /Not enough ink/);
+  assert.deepEqual(loadCastHistory(storage), []);
   changePreparedQuantity(storage, spell.id, -1, true);
   assert.equal(consumePreparedSpell(storage, spell.id).id, spell.id);
   changePreparedQuantity(storage, spell.id, -1, true);
@@ -352,6 +358,8 @@ test("prepared quantity respects the GM setting and casts consume one copy", () 
   assert.deepEqual(remaining.spell.inscription, inscription);
   consumePreparedSpell(storage, remaining.spell.id);
   assert.deepEqual(loadPreparedSpells(storage), []);
+  assert.equal(loadCastHistory(storage).length, 2);
+  assert.equal(loadCastHistory(storage)[0].name, "Steam");
 });
 
 test("Grimoire files transfer reference pages without adding prepared copies", () => {
@@ -367,6 +375,70 @@ test("Grimoire files transfer reference pages without adding prepared copies", (
   assert.deepEqual(loadPreparedSpells(store), []);
   assert.throws(() => mergeGrimoireReferences(store, [{ ...references[0], notes: "Other notes" }]), /conflicts/);
   assert.equal(parseGrimoireSpells(JSON.stringify(exportLibrary(source(), "spells")))[0].name, spell.name);
+});
+
+test("casting limits follow the role, mode, and highest numbered stage", () => {
+  const drawing = {
+    ...inscription,
+    parts: Array.from({ length: 7 }, (_, index) => ({ ...inscription.parts[0], id: String(index) })),
+    links: [{ a: { id: "0" }, b: { id: "1" }, kind: "application", stage: 7 }],
+  };
+  assert.equal(complexityIssue(drawing, castingLimits("gm", "lab", undefined, 1)), undefined);
+  for (const mode of ["lab", "preparation", "instant"]) {
+    assert.match(complexityIssue(drawing, castingLimits("player", mode, 99)), /5 sigils/);
+  }
+  const fiveSigils = { ...drawing, parts: drawing.parts.slice(0, 5) };
+  assert.match(complexityIssue(fiveSigils, castingLimits("player", "preparation", 1)), /stage/);
+  const unmarked = { ...fiveSigils, links: [{ ...drawing.links[0], stage: 0 }] };
+  assert.equal(complexityIssue(unmarked, castingLimits("player", "preparation", 1)), undefined);
+  assert.match(complexityIssue(unmarked, castingLimits("player", "instant", 2)), /2 sigils/);
+  assert.equal(castingLimits("player", "instant", 0).sigils, 1);
+  assert.equal(castingLimits("player", "instant", 99).sigils, 5);
+  const existing = { ...spell, inscription: drawing };
+  assert.equal(replaceRegisteredInscription([existing], existing.id, inscriptionKey(drawing), drawing, [])[0].inscription.parts.length, 7);
+  const stageEight = { ...drawing, links: [{ ...drawing.links[0], stage: 8 }] };
+  assert.throws(() => replaceRegisteredInscription([existing], existing.id, inscriptionKey(drawing), stageEight, []), /stage/);
+});
+
+test("the configured player stage limit applies to preparation, duplication, and casting", () => {
+  const storage = makeStore();
+  const drawing = { ...inscription, links: [{ ...inscription.links[0], stage: 3 }] };
+  const item = { id: "staged", name: "Staged", inscription: drawing, inkCost: 50, manifestations: [], strokeColors: {} };
+  prepareSpell(storage, "prior", item);
+  storage.setItem("euclidia.game.v1", JSON.stringify({ playerConnectionStageLimit: 2 }));
+  assert.throws(() => prepareSpell(storage, "new", { ...item, id: "new" }), /stages 1 through 2/);
+  assert.throws(() => changePreparedQuantity(storage, item.id, 1, true), /stages 1 through 2/);
+  assert.throws(() => consumePreparedSpell(storage, item.id), /stages 1 through 2/);
+  assert.equal(loadPreparedSpells(storage).length, 1);
+});
+
+test("an imported GM inscription remains a reference and legacy prepared copies cannot bypass limits", () => {
+  const drawing = {
+    ...inscription,
+    parts: Array.from({ length: 7 }, (_, index) => ({ ...inscription.parts[0], id: String(index) })),
+    links: [{ a: { id: "0" }, b: { id: "1" }, kind: "application", stage: 5 }],
+  };
+  const item = { id: "advanced", name: "Advanced", inscription: drawing, inkCost: 50, manifestations: [], strokeColors: {} };
+  const registryStorage = source();
+  registryStorage.setItem(SPELL_REGISTRY_KEY, JSON.stringify([{ ...spell, inscription: drawing }]));
+  const exported = exportLibrary(registryStorage, "spells");
+  const [reference] = parseGrimoireSpells(JSON.stringify(exported));
+  assert.equal(reference.inscription.parts.length, 7);
+  assert.equal(reference.inscription.links[0].stage, 5);
+
+  const storage = makeStore();
+  assert.equal(mergeGrimoireReferences(storage, [reference]), 1);
+  assert.throws(() => prepareSpell(storage, "advanced-draft", item), /5 sigils/);
+  assert.throws(() => prepareSpell(storage, "advanced-stage", {
+    ...item, inscription: { ...drawing, parts: drawing.parts.slice(0, 5) },
+  }), /stage/);
+  assert.deepEqual(loadPreparedSpells(storage), []);
+  const key = "euclidia.preparedSpells.v1";
+  storage.setItem(key, JSON.stringify({ version: 1, spells: [item], savedDrafts: [] }));
+  const previous = storage.getItem(key);
+  assert.throws(() => consumePreparedSpell(storage, item.id), /5 sigils/);
+  assert.throws(() => changePreparedQuantity(storage, item.id, 1, true), /5 sigils/);
+  assert.equal(storage.getItem(key), previous);
 });
 
 test("the rebrand preserves existing local records and recognizes old library exports", () => {
@@ -386,4 +458,33 @@ test("the rebrand preserves existing local records and recognizes old library ex
   assert.equal(parseLibrary(JSON.stringify({ ...library, format: previousLibraryFormat("magical-library") })).spells[0].id, spell.id);
   const notebook = exportGrimoireSpells([], [{ id: spell.id, name: spell.name, description: spell.description, inscription }]);
   assert.equal(parseGrimoireSpells(JSON.stringify({ ...notebook, format: previousLibraryFormat("grimoire-spells") }))[0].id, spell.id);
+});
+
+test("instant casting spends ink without changing prepared copies and rejects over-limit casts", () => {
+  const storage = makeStore();
+  const spell = { id: "instant", name: "Steam", inscription, manifestations: [], strokeColors: {}, inkCost: 150.25 };
+  prepareSpell(storage, "prepared-draft", { ...spell, id: "prepared" });
+  const tooMany = { ...spell, inscription: { ...inscription, parts: [...inscription.parts, ...inscription.parts] } };
+  assert.throws(() => castInstantSpell(storage, tooMany, 300, 1, 3), /limit of 1 sigils/);
+  assert.throws(() => castInstantSpell(storage, spell, 100, 5, 3), /Not enough ink/);
+  assert.equal(remainingInk(storage, 300), 300);
+  assert.equal(loadCastHistory(storage).length, 0);
+  castInstantSpell(storage, spell, 300, 5, 3);
+  assert.equal(remainingInk(storage, 300), 149.75);
+  assert.equal(loadPreparedSpells(storage)[0].id, "prepared");
+  assert.equal(loadCastHistory(storage)[0].id, "instant");
+});
+
+test("GM-issued copies are redeemable once, cast without ink, and cannot be duplicated", () => {
+  const storage = makeStore();
+  const file = issuePreparedGrant({ id: "steam", name: "Steam", description: "Steam rises.", inscription }, 2);
+  const grant = parsePreparedGrant(JSON.stringify(file));
+  assert.equal(redeemPreparedGrant(storage, grant), 2);
+  const stack = groupPreparedSpells(loadPreparedSpells(storage))[0];
+  assert.equal(stack.quantity, 2);
+  assert.throws(() => changePreparedQuantity(storage, stack.id, 1, true), /cannot be duplicated/);
+  for (const copy of loadPreparedSpells(storage)) consumePreparedSpell(storage, copy.id, 0);
+  assert.equal(loadPreparedSpells(storage).length, 0);
+  assert.equal(loadCastHistory(storage)[0].inkCost, 0);
+  assert.equal(redeemPreparedGrant(storage, grant), 0);
 });

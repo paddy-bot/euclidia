@@ -38,9 +38,9 @@ There is no automatic sync between devices. Send a fresh export to share new rec
 ## Use the Lab and Character sheet
 
 - Draw runes on the fixed polar grid, record them and save sigils from Lab Notes, and link saved sigils in Spell Creation. A connection points from the acting sigil to its recipient. The arrowhead count sets the stage.
-- Open **Interactions** in Spell Creation for the player and GM cheat sheet. It explains combinations such as mud, fog, water jets, thermal effects, and sensory illusions. The diagram takes its shape and color from the last stage's recipients.
+- Open **? → Interactions** at the top right of Spell Creation for the player and GM cheat sheet. It explains combinations such as mud, fog, water jets, thermal effects, and sensory illusions. The diagram takes its shape and color from the last stage's recipients.
 - Turn on **Show Calculations** in Game Settings to see the ink breakdown, thresholds, and stage details. Normal summaries keep the final ink cost, Power, duration, range, and description visible.
-- Use the Character sheet to track Health, Ink, Inventory, and Active Spells. Practice and preparation are free. A Grimoire cast spends ink and consumes one prepared copy. The GM can configure Max Ink and allow duplicate copies.
+- Use the Character sheet to apply damage and healing, track Ink, Inventory, and Active Spells, and record notes. Recent Casts keeps the last 50 successful casts on this device. Practice and preparation are free. Instant casts spend ink. Prepared casts consume one copy and also spend ink unless the copy was issued by the GM. The GM can configure Max Ink and allow duplicate copies.
 
 ## Playtest priorities
 

@@ -328,7 +328,7 @@ Power and total energy are not necessarily interchangeable.
 
 Power should be displayed using practical gameplay values, while the engine retains mathematical precision.
 
-Do not force Power to match the damage dice of an existing tabletop spell.
+Use tabletop spell examples as inspiration and derive Power from Euclidia?s magical laws.
 
 ### Numerical Implementation Status
 
@@ -421,7 +421,7 @@ Rune geometry is defined by the Game Master and must be preserved.
 
 ## 10. Spell Assembly
 
-A spell may contain up to seven sigils, subject to configured player restrictions.
+Player inscriptions allow up to five sigils and a configurable stage limit from one to three. Game Master inscriptions allow up to seven sigils and stage seven. A stage is the sequential interaction stage on a connection, with an unmarked connection resolving at stage one. These ceilings apply regardless of proficiency. An older or imported inscription outside the role limits can be retained for reference without becoming eligible for that role's casting.
 
 Sigils occupy predetermined geometric positions.
 
@@ -738,9 +738,7 @@ Instead, magical combat emphasizes preparation, understanding, positioning, and 
 
 Offensive manifestations possess Power derived from their relevant intensity or effectiveness.
 
-Damage dice are determined during combat resolution.
-
-The intended standard damage conversion is one d6 per remaining whole offensive Power, where appropriate for the manifestation.
+Damage is measured in Power. Compatible mitigation reduces offensive Power before it is applied.
 
 Not every manifestation deals damage.
 
@@ -794,9 +792,9 @@ The specific reward has not been determined.
 
 A Brawl emphasizes preparation and resource management.
 
-Players enter encounters with previously prepared inscriptions.
+The enemy declares an action, every player receives one response opportunity in any order, and the GM resolves the responses and the incoming action before the next cycle. Responses can include movement, support, healing, instant inscriptions, prepared activations, and a pass.
 
-They may cast offensive spells or respond using prepared defensive spells.
+The provisional resolution order is evasion, compatible interception, remaining incoming effects, offensive responses, then effects with other timing. Defeating the enemy with an offensive response does not automatically cancel its declared action. Compatible counters still require the appropriate geometry, direction, and overlap. The GM adjudicates unusual results.
 
 Prepared inscriptions are consumed when used.
 
@@ -834,7 +832,7 @@ Potential progression includes:
 - Developing elemental affinity.
 - Expanding permitted spell complexity.
 
-Progression should not depend exclusively on unlocking predetermined spells.
+Knowledge, proficiency, and resources progress independently. The GM sets instant capacity from one to five sigils, with two as the starting default. Novice, Apprentice, Adept, and Master are proposed titles for capacities two through five. Preparation always uses the full player limit. Progression requirements remain open.
 
 ## 19. Player Grimoire
 
@@ -856,11 +854,19 @@ A player may know a spell without having a prepared copy available.
 
 ## 20. Spell Preparation
 
-Players prepare individual copies in the Lab without spending ink. Practice has unlimited ink. A successful Grimoire cast spends the inscription's ink cost and one prepared copy. Spell knowledge stays available in the Grimoire.
+The Lab offers recognition, glow, analysis, and unlimited practice ink. Preparation adds an inspection and confirmation step with access to references. Each confirmed copy stores its own ID, creation time, geometry, connections, stage markings, aperture, duration, and a cost snapshot. Updating a saved library entry leaves existing prepared geometry intact.
 
-The GM sets Max Ink, which defaults to 1,000. The player can refill ink on the Character sheet. Optional spell duplication enables quantity controls in the Grimoire. A lasting cast appears under Active Spells, where its duration can be tracked and the effect can be ended.
+The approved resource rule is to spend ink once when finalizing preparation. Activation consumes the prepared copy, preserves spell knowledge, and allows targeting where appropriate. Until the casting and resource phase is implemented, the prototype still spends ink at activation. Instant casting will spend ink on a newly drawn inscription, including original spells, with no live recognition, glow, calculations, or preview.
 
-Recovery during encounters, timed response casting, and preparation limits still need playtesting.
+### Ink infrastructure
+
+Common Ink is the default for legacy drawings. Proposed varieties are Resonant (energy), Stabilizing (accuracy tolerance), Chronal (duration), Ethereal (efficiency), Volatile (strength and instability), Harmonic (equilibrium), Astral (displacement), and Vital (biological effects).
+
+Each character will track quantities by ink type. Assignments should travel with the inscription, with a sigil-level default and optional overrides for strokes, connections, the boundary, and lens markings. Calculate consumption separately for each ink using normalized geometry. Physical ink color and elemental recognition glow serve separate purposes. Exact bonuses, rarity, pricing, acquisition, recovery, and the cost of erased or failed inscriptions require approval.
+
+### Stability and mishaps
+
+Analyze the inscription as drawn. Reversed connections, changed stages, and valid alternative runes resolve naturally under the existing laws. A valid asymmetric or unregistered design is not a failure. Missing or malformed components should produce structural diagnostics separately from equilibrium. Stable, Imperfect, Unstable, and Rupture are proposed classifications. Thresholds and discharge consequences require an approved deterministic model before implementation.
 
 ## 21. Lectures
 

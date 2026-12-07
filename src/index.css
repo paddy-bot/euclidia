@@ -52,7 +52,20 @@ select {
 }
 
 button {
+  color: var(--matrix-accent);
+  background: var(--matrix-background);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
   cursor: pointer;
+}
+
+button:where(:hover:not(:disabled)) {
+  border-color: var(--matrix-accent);
+}
+
+button:where(:disabled) {
+  opacity: .45;
+  cursor: default;
 }
 
 button:focus-visible,

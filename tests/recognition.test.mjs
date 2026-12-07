@@ -495,6 +495,36 @@ test("linked matching manifestations add five feet per net Disperse", () => {
   assert.equal(pooledManifestationArea(effects, [...links, { ...links[0], stage: 2 }]), undefined);
 });
 
+test("propulsion carries the water state at its stage regardless of inscription order", () => {
+  const base = { energy: 1, intensity: 1, area: 1, projection: 0, nature: "", warnings: [] };
+  const context = {
+    ids: ["cold", "water", "force", "other-water"],
+    effects: [
+      { ...base, element: "heat", energy: -1, intensity: -1 },
+      { ...base, element: "water" },
+      { ...base, element: "force", intensity: 3 },
+      { ...base, element: "water" },
+    ],
+    angle: 0, family: "radial", projection: 0,
+    links: [
+      { a: { id: "cold" }, b: { id: "water" }, kind: "application", stage: 1 },
+      { a: { id: "force" }, b: { id: "water" }, kind: "application", stage: 2 },
+      { a: { id: "force" }, b: { id: "other-water" }, kind: "application", stage: 3 },
+    ],
+  };
+  const first = resolveManifestation(context);
+  assert.match(first.stages[1].result, /drives ice/);
+  assert.match(first.stages[2].result, /water jet/);
+  const permuted = resolveManifestation({ ...context, ids: [...context.ids].reverse(),
+    effects: [...context.effects].reverse(), links: [...context.links].reverse() });
+  assert.deepEqual(permuted.stages, first.stages);
+  assert.equal(permuted.combat.power, first.combat.power);
+  const lateFreeze = resolveManifestation({ ...context, links: context.links.map(link =>
+    link.a.id === "cold" ? { ...link, stage: 4 } : link) });
+  assert.match(lateFreeze.stages[0].result, /water jet/);
+  assert.equal(lateFreeze.combat.power, first.combat.power);
+});
+
 test("final staged recipients determine diagram targets regardless of sigil order", () => {
   const effect = element => ({ element, energy: 1, intensity: 1, area: 1, projection: 0, nature: "", warnings: [] });
   const context = {
@@ -538,4 +568,19 @@ test("Matter weight and density scale propelled impact without changing the Forc
   assert.equal(combatProfile({ ...context, effects: [{ ...force, intensity: 64 }, { ...matter, mass: 30, spread: -6 }] }).power, 128);
   assert.equal(matterProperties({ ...matter, mass: 0.5 }).impactMultiplier, 0.7);
   assert.equal(matterProperties({ ...matter, mass: 0 }).impactMultiplier, 0);
+});
+
+test("independent Force and Matter pairs describe the count and mass per projectile", () => {
+  const base = { energy: 1, area: 1, intensity: 4, projection: 0, nature: "", warnings: [] };
+  const force = { ...base, element: "force" };
+  const matter = { ...base, element: "matter", mass: 30 };
+  const context = {
+    ids: ["f1", "m1", "f2", "m2", "f3", "m3"],
+    effects: [force, matter, force, matter, force, matter],
+    angle: 0, family: "radial", projection: 0,
+    links: [1, 2, 3].map(n => ({ a: { id: "f" + n }, b: { id: "m" + n }, kind: "application" })),
+  };
+  assert.equal(resolveManifestation(context).description, "You propel three independent 30-lb masses of solid matter.");
+  const mixed = { ...context, effects: [force, { ...matter, mass: 5 }, force, matter, force, matter] };
+  assert.equal(resolveManifestation(mixed).description, "You propel three independent masses of solid matter weighing 5 lb, 30 lb, and 30 lb.");
 });

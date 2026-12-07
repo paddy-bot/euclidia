@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MAX_CONNECTION_STAGE } from "../engine/inscription";
+import { GM_CASTING_LIMITS, PLAYER_CASTING_LIMITS } from "../engine/castingPolicy";
 import ConfirmDialog from "./ConfirmDialog";
 import {
 
@@ -41,15 +41,26 @@ export default function GameSettingsPanel({
           </label>
         </section>
 
-        <section className="dm-panel"><h3>Player Sigil Capacity</h3><p>Maximum sigils per player spell (Practice is independent). Rune recognition always uses fixed geometry.</p><label className="range-setting">Maximum sigils <input type="number" min={1} max={7} value={settings.sigilCapacity} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=7)onChange({...settings,sigilCapacity:n})}}/></label></section>
         <section className="dm-panel">
-          <h3>Connection Stages</h3>
-          <p>Controls how many arrowheads you can add to a connection. Saved connections keep their stages.</p>
+          <h3>Player Instant Casting</h3>
+          <p>Set proficiency for the local player. Lab and preparation allow up to {PLAYER_CASTING_LIMITS.sigils} sigils. All player inscriptions allow up to {PLAYER_CASTING_LIMITS.stages} stages.</p>
+          <label className="range-setting">Maximum instant sigils
+            <input type="number" min={1} max={PLAYER_CASTING_LIMITS.sigils} value={settings.instantSigilCapacity} onChange={event => {
+              const capacity = event.target.valueAsNumber;
+              if (Number.isInteger(capacity) && capacity >= 1 && capacity <= PLAYER_CASTING_LIMITS.sigils) {
+                onChange({ ...settings, instantSigilCapacity: capacity });
+              }
+            }} />
+          </label>
+        </section>
+        <section className="dm-panel">
+          <h3>Player Connection Stages</h3>
+          <p>Controls the highest stage players can use. The GM always has {GM_CASTING_LIMITS.stages} stages. Saved connections keep their stages.</p>
           <label className="range-setting">
-            Maximum stages ({settings.connectionStageLimit})
-            <input type="range" min={1} max={MAX_CONNECTION_STAGE} step={1}
-              value={settings.connectionStageLimit}
-              onChange={event => onChange({ ...settings, connectionStageLimit: event.target.valueAsNumber })} />
+            Maximum stages ({settings.playerConnectionStageLimit})
+            <input type="range" min={1} max={PLAYER_CASTING_LIMITS.stages} step={1}
+              value={settings.playerConnectionStageLimit}
+              onChange={event => onChange({ ...settings, playerConnectionStageLimit: event.target.valueAsNumber })} />
           </label>
         </section>
         <section className="dm-panel"><h3>Range</h3><p>Casting ranges are rounded to the nearest 5 feet.</p><label className="range-setting">Feet per radial unit <input type="number" min="0.1" step="any" value={settings.feetPerUnit} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n)&&n>0)onChange({...settings,feetPerUnit:n});}}/></label></section>

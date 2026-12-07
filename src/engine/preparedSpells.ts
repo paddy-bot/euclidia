@@ -1,10 +1,12 @@
+import type { parsePreparedGrant } from "./grimoireTransfer";
 import { DISPLACEMENT_FEET } from "./elementalLaws";
 import type { Inscription } from "./inscription";
 import { durations, evaluate } from "./evaluation";
 import { spellInk } from "./ink";
 import { recognizeRunes } from "./recognition";
 import { loadRunes } from "./runes";
-import { DEFAULT_GAME_SETTINGS } from "../settings/game";
+import { DEFAULT_GAME_SETTINGS, loadGameSettings } from "../settings/game";
+import { castingLimits, complexityIssue, playerCastingLimits } from "./castingPolicy";
 
 const key = "euclidia.preparedSpells.v1";
 
@@ -17,17 +19,22 @@ export interface PreparedSpell {
   manifestations: string[];
   strokeColors: Record<string, Record<number, string>>;
   inkCost?: number;
+  createdAt?: number;
+  grantId?: string;
 }
 
 export type ActiveSpell = { id: string; name: string; duration: string };
+type CastRecord = ActiveSpell & { inkCost: number; timestamp: number };
 
 interface PreparedLibrary {
   version: 1;
   spells: PreparedSpell[];
   savedDrafts: string[];
+  redeemedGrants?: string[];
   displacementFeetPerRune?: number;
   inkSpent?: number;
   activeSpells?: ActiveSpell[];
+  castHistory?: CastRecord[];
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -65,6 +72,8 @@ export function wasDraftPrepared(storage: Store, draftId: string): boolean {
 
 export function prepareSpell(storage: Store, draftId: string, spell: PreparedSpell) {
   if (!spell.name.trim() || !spell.inscription.parts.length) throw new Error("Name and assemble a spell first.");
+  const issue = complexityIssue(spell.inscription, playerCastingLimits(loadGameSettings(storage).playerConnectionStageLimit));
+  if (issue) throw new Error(issue);
   const library = readLibrary(storage);
   if (library.savedDrafts.includes(draftId)) throw new Error("This drawing was already saved as a prepared spell.");
   if (library.spells.some(entry => entry.id === spell.id)) throw new Error("This prepared spell already exists.");
@@ -72,9 +81,34 @@ export function prepareSpell(storage: Store, draftId: string, spell: PreparedSpe
   storage.setItem(key, JSON.stringify({
     ...library,
     displacementFeetPerRune: DISPLACEMENT_FEET,
-    spells: [...library.spells, spell],
+    spells: [...library.spells, { ...spell, createdAt: Date.now() }],
     savedDrafts: [...library.savedDrafts, draftId],
   }));
+}
+
+export function redeemPreparedGrant(storage: Store, grant: ReturnType<typeof parsePreparedGrant>, stages?: number) {
+  const library = readLibrary(storage);
+  if (library.redeemedGrants?.includes(grant.id)) return 0;
+  const issue = complexityIssue(grant.spell.inscription, playerCastingLimits(stages));
+  if (issue) throw new Error(issue);
+  if (!grant.spell.inscription.parts.length || grant.spell.inscription.parts.some(part => !part.sigil.strokes.length)) {
+    throw new Error("The issued inscription contains an empty sigil.");
+  }
+  const runes = loadRunes(storage);
+  const strokeColors = Object.fromEntries(grant.spell.inscription.parts.map(({ id, sigil }) =>
+    [id, recognizeRunes(sigil.strokes, runes).strokeColors]));
+  const copies: PreparedSpell[] = Array.from({ length: grant.quantity }, (_, index) => ({
+    id: `grant:${grant.id}:${index}`, copyOf: `grant:${grant.id}`, grantId: grant.id,
+    name: grant.spell.name, inscription: grant.spell.inscription, notes: grant.spell.notes,
+    manifestations: grant.spell.description ? [grant.spell.description] : [], strokeColors, createdAt: Date.now(),
+  }));
+  const existing = new Set(library.spells.map(spell => spell.id));
+  if (copies.some(copy => existing.has(copy.id))) throw new Error("A prepared copy conflicts with this file.");
+  storage.setItem(key, JSON.stringify({
+    ...library, displacementFeetPerRune: DISPLACEMENT_FEET, spells: [...library.spells, ...copies],
+    redeemedGrants: [...(library.redeemedGrants ?? []), grant.id],
+  }));
+  return copies.length;
 }
 
 const stackId = (spell: PreparedSpell) => spell.copyOf ?? spell.id;
@@ -95,14 +129,20 @@ export function changePreparedQuantity(storage: Store, id: string, change: 1 | -
   const library = readLibrary(storage);
   const copies = library.spells.filter(spell => stackId(spell) === id);
   if (!copies.length) throw new Error("This prepared spell is no longer available.");
+  if (change === 1) {
+    if (copies[0].grantId) throw new Error("GM-issued copies cannot be duplicated.");
+    const issue = complexityIssue(copies[0].inscription, playerCastingLimits(loadGameSettings(storage).playerConnectionStageLimit));
+    if (issue) throw new Error(issue);
+  }
   if (change === -1 && copies.length === 1) return;
   const spells = change === 1
-    ? [...library.spells, { ...copies[0], id: crypto.randomUUID(), copyOf: id }]
+    ? [...library.spells, { ...copies[0], id: crypto.randomUUID(), copyOf: id, createdAt: Date.now() }]
     : library.spells.filter(spell => spell.id !== copies[copies.length - 1].id);
   storage.setItem(key, JSON.stringify({ ...library, spells }));
 }
 
 export function preparedSpellInk(storage: Store, spell: PreparedSpell): number {
+  if (spell.grantId) return 0;
   if (typeof spell.inkCost === "number" && Number.isFinite(spell.inkCost) && spell.inkCost > 0) {
     return Math.round(spell.inkCost * 100) / 100;
   }
@@ -127,6 +167,10 @@ export function loadActiveSpells(storage: Store): ActiveSpell[] {
   return readLibrary(storage).activeSpells ?? [];
 }
 
+export function loadCastHistory(storage: Store): CastRecord[] {
+  return readLibrary(storage).castHistory ?? [];
+}
+
 export function addActiveSpell(storage: Store, name: string, duration: string) {
   if (!name.trim()) throw new Error("Enter a spell name.");
   const library = readLibrary(storage);
@@ -143,6 +187,23 @@ export function consumePreparedSpell(storage: Store, id: string, maxInk = DEFAUL
   const library = readLibrary(storage);
   const spell = library.spells.find(entry => entry.id === id);
   if (!spell) throw new Error("This prepared spell is no longer available.");
+  const issue = complexityIssue(spell.inscription, playerCastingLimits(loadGameSettings(storage).playerConnectionStageLimit));
+  if (issue) throw new Error(issue);
+  recordCast(storage, library, spell, maxInk, library.spells.filter(entry => entry.id !== id));
+  return spell;
+}
+
+export function castInstantSpell(storage: Store, spell: PreparedSpell, maxInk: number, instantSigils: number, stages: number) {
+  const issue = complexityIssue(spell.inscription, castingLimits("player", "instant", instantSigils, stages));
+  if (issue) throw new Error(issue);
+  if (!spell.inscription.parts.length || spell.inscription.parts.some(({ sigil }) => !sigil.strokes.length)) {
+    throw new Error("Complete each sigil before casting.");
+  }
+  const library = readLibrary(storage);
+  recordCast(storage, library, spell, maxInk, library.spells);
+}
+
+function recordCast(storage: Store, library: PreparedLibrary, spell: PreparedSpell, maxInk: number, spells: PreparedSpell[]) {
   const cost = Math.round(preparedSpellInk(storage, spell) * 100);
   const inkSpent = (library.inkSpent ?? 0) + cost;
   if (inkSpent > maxInk * 100) throw new Error(`Not enough ink to cast ${spell.name}. This spell costs ${cost / 100} ink.`);
@@ -150,8 +211,12 @@ export function consumePreparedSpell(storage: Store, id: string, maxInk = DEFAUL
   const activeSpells = spell.inscription.time > 0 && duration
     ? [...(library.activeSpells ?? []), { id: spell.id, name: spell.name, duration }]
     : library.activeSpells;
-  storage.setItem(key, JSON.stringify({ ...library, inkSpent, activeSpells, spells: library.spells.filter(entry => entry.id !== id) }));
-  return spell;
+  const record = { id: spell.id, name: spell.name, duration, inkCost: cost / 100, timestamp: Date.now() };
+  storage.setItem(key, JSON.stringify({
+    ...library, inkSpent, activeSpells,
+    spells,
+    castHistory: [record, ...(library.castHistory ?? [])].slice(0, 50),
+  }));
 }
 
 export async function withPreparedSpellLock<T>(write: () => T): Promise<T> {

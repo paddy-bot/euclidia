@@ -1,4 +1,4 @@
-import { DEFAULT_CONNECTION_STAGE_LIMIT, MAX_CONNECTION_STAGE } from "../engine/inscription";
+import { DEFAULT_INSTANT_SIGILS, PLAYER_CASTING_LIMITS, normalizeInstantSigils, normalizePlayerStages } from "../engine/castingPolicy";
 
 export const MATRIX_DIAMETERS = [
   5,
@@ -11,8 +11,8 @@ export type MatrixDiameter =
 
 export interface GameSettings {
   affinityMultiplier: number;
-  sigilCapacity: number;
-  connectionStageLimit: number;
+  instantSigilCapacity: number;
+  playerConnectionStageLimit: number;
   matrixDiameter: MatrixDiameter;
   unrestrictedPractice: boolean;
   feetPerUnit: number;
@@ -27,8 +27,8 @@ export interface GameSettings {
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
   affinityMultiplier: 1,
-  sigilCapacity: 2,
-  connectionStageLimit: DEFAULT_CONNECTION_STAGE_LIMIT,
+  instantSigilCapacity: DEFAULT_INSTANT_SIGILS,
+  playerConnectionStageLimit: PLAYER_CASTING_LIMITS.stages,
   matrixDiameter: 5,
   unrestrictedPractice: false,
   feetPerUnit: 5,
@@ -48,11 +48,11 @@ const LEGACY_STORAGE_KEY =
 
 /* Load game settings */
 
-export function loadGameSettings(): GameSettings {
+export function loadGameSettings(storage: Pick<Storage, "getItem"> = localStorage): GameSettings {
   try {
     const raw =
-      localStorage.getItem(STORAGE_KEY) ??
-      localStorage.getItem(LEGACY_STORAGE_KEY);
+      storage.getItem(STORAGE_KEY) ??
+      storage.getItem(LEGACY_STORAGE_KEY);
 
     if (!raw) {
       return { ...DEFAULT_GAME_SETTINGS };
@@ -75,10 +75,8 @@ export function loadGameSettings(): GameSettings {
         )
           ? saved.matrixDiameter
           : DEFAULT_GAME_SETTINGS.matrixDiameter,
-      connectionStageLimit: Number.isInteger(saved.connectionStageLimit)
-        ? Math.max(1, Math.min(MAX_CONNECTION_STAGE, saved.connectionStageLimit))
-        : DEFAULT_CONNECTION_STAGE_LIMIT,
-      sigilCapacity: Number.isInteger(saved.sigilCapacity) ? Math.max(1,Math.min(7,saved.sigilCapacity)) : 2,
+      playerConnectionStageLimit: normalizePlayerStages(saved.playerConnectionStageLimit),
+      instantSigilCapacity: normalizeInstantSigils(saved.instantSigilCapacity ?? saved.sigilCapacity),
     };
   } catch {
     return { ...DEFAULT_GAME_SETTINGS };

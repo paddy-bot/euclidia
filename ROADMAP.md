@@ -2,7 +2,7 @@
 
 ## Project Objective
 
-Develop a complete multiplayer companion application for a custom tabletop roleplaying magic system inspired by Witch Hat Atelier.
+Develop a local companion application for a custom tabletop roleplaying magic system inspired by Witch Hat Atelier.
 
 Euclidia should support magical education, experimentation, spell discovery, resource management, and interactive magical combat.
 
@@ -10,7 +10,7 @@ The project should evolve incrementally, with each development phase producing a
 
 ## Development Status
 
-The application currently has a substantial working prototype built with React, TypeScript, Vite, and a custom polar mathematical engine.
+Euclidia runs locally in the browser. The GM uses the full workshop and shares a player-only release ZIP and versioned JSON libraries. Each device saves its own data. A hosted site, accounts, and live synchronization are outside the current scope.
 
 Existing functionality includes:
 
@@ -120,7 +120,7 @@ Both Game Master and Player interfaces are stable, visually consistent, and usab
 
 ---
 
-## Phase 2 ? Magical Library Transfer
+## Phase 2 — Magical Library Transfer
 
 Priority: Critical
 
@@ -150,7 +150,7 @@ The fundamental magical laws should be stable before a large official spell libr
 
 ### Elemental Laws
 
-- [ ] Verify all eight elemental domains.
+- [ ] Verify the elemental domains, including Vitality and Void.
 - [ ] Verify Heat amplification and attenuation.
 - [ ] Verify Water quantity progression: 1, 5, 10, 15, 20 gallons, and so on.
 - [ ] Verify Matter density calculations.
@@ -233,7 +233,7 @@ The fundamental magical laws should be stable before a large official spell libr
 - [ ] Distinguish harmless effects from damaging manifestations.
 - [ ] Display Power only when a manifestation can deal or prevent damage.
 - [ ] Display useful physical quantities for non-damaging manifestations.
-- [ ] Keep damage dice out of ordinary manifestation analysis.
+- [ ] Keep combat strength expressed in Power throughout the application.
 
 ### Automated Tests
 
@@ -256,79 +256,26 @@ Players can reliably predict the effects of inscriptions using consistent mathem
 
 ---
 
-## Phase 4 — Persistent Database and Authentication
+## Phase 4 — Local Distribution and Persistence
 
-Priority: High
+- [x] Build separate GM and player editions.
+- [x] Package the player edition with a local launcher and quick-start instructions.
+- [x] Provide local access codes and browser storage.
+- [ ] Verify the release on a clean machine with the player code and a starter library.
+- [ ] Verify character data and prepared spells survive reopening the same release address.
+- [ ] Establish a workflow for sharing updated libraries and returning player discoveries through JSON.
 
-Transition Euclidia from a local prototype to a persistent multiplayer application.
-
-Supabase is the preferred initial backend candidate, subject to architectural review.
-
-### Database Architecture
-
-Establish persistent storage for:
-
-- User accounts.
-- Campaigns.
-- Campaign memberships.
-- Character profiles.
-- Rune definitions.
-- Rune availability.
-- Sigils.
-- Registered spells.
-- Spell submissions.
-- Game settings.
-- Magical affinities.
-- Player notes.
-- Prepared inscriptions.
-- Casting history.
-
-Database records should preserve stable identifiers and canonical inscription geometry.
-
-### Authentication
-
-- [ ] Implement user registration and login.
-- [ ] Implement secure session handling.
-- [ ] Establish Game Master and Player roles.
-- [ ] Associate users with campaigns.
-- [ ] Allow Game Masters to invite players.
-- [ ] Restrict campaign administration to authorized Game Masters.
-- [ ] Restrict personal player data to authorized users.
-- [ ] Establish database-level access controls.
-- [ ] Remove the development role-switching toggle once authenticated roles replace it.
-
-### Data Migration
-
-- [ ] Migrate existing local campaign data into persistent storage.
-- [ ] Preserve custom rune geometry.
-- [ ] Preserve registered spell inscriptions.
-- [ ] Preserve player authorship.
-- [ ] Preserve game settings.
-- [ ] Provide safe migration and recovery procedures.
-
-### Security
-
-- [ ] Keep credentials out of source control.
-- [ ] Use environment variables appropriately.
-- [ ] Never expose privileged database credentials to the browser.
-- [ ] Validate user permissions server-side.
-- [ ] Prevent unauthorized access to Game Master functionality.
-- [ ] Prevent unauthorized modification of official spell and rune definitions.
-- [ ] Establish database backup procedures.
-
-### Completion Criteria
-
-The Game Master and players can access the same campaign from different devices using individual accounts, without relying on a single browser's local storage.
+Completion means a player can launch the release, import a library, cast a spell, and resume on their own device.
 
 ---
 
 ## Phase 5 — Fundamental Rune Library and Spell Catalogue
 
-Priority: After reliable persistence
+Priority: Before the first local playtest
 
 ### Fundamental Runes
 
-Establish the thirteen fundamental runes.
+Establish the fundamental rune library.
 
 Elemental runes:
 
@@ -340,6 +287,8 @@ Elemental runes:
 - [ ] Force.
 - [ ] Ward.
 - [ ] Psychic.
+- [ ] Vitality.
+- [ ] Void.
 
 Modifying runes:
 
@@ -378,7 +327,7 @@ These are inspiration for possible spells, not mandatory engine-defined recognit
 
 The Game Master determines the final catalogue.
 
-Spell effectiveness must emerge from Euclidia's own magical laws rather than matching the original damage dice or statistics of similarly named spells.
+Spell effectiveness must emerge from Euclidia's own magical laws with tabletop spell examples serving as design references.
 
 ### Recognition Testing
 
@@ -401,7 +350,7 @@ Spell effectiveness must emerge from Euclidia's own magical laws rather than mat
 - [ ] Allow Game Masters to review mathematical properties.
 - [ ] Approve or reject discoveries.
 - [ ] Preserve player authorship.
-- [ ] Synchronize approved discoveries across campaign members.
+- [ ] Share approved discoveries by exporting the spell library.
 
 ### Completion Criteria
 
@@ -425,7 +374,7 @@ Develop a personal magical manuscript containing:
 - [ ] Inscription thumbnails.
 - [ ] Personal notes.
 - [ ] Prepared inscriptions.
-- [ ] Casting history.
+- [x] Local casting history on the Character sheet.
 
 Preserve the established manuscript-inspired visual design.
 
@@ -440,7 +389,8 @@ Preserve the established manuscript-inspired visual design.
 
 ### Character Progression
 
-- [ ] Establish character profiles.
+- [x] Provide a local Character sheet for Health, Ink, Inventory, and Active Spells.
+- [ ] Playtest health, starting ink, and recovery rules.
 - [ ] Establish elemental affinities.
 - [ ] Establish permitted sigil complexity.
 - [ ] Establish progression through magical knowledge.
@@ -459,39 +409,30 @@ Players possess persistent personal records of their magical knowledge, discover
 
 Priority: Before Brawl encounters
 
-### Preparation
+### Phase A — Casting foundations
 
-- [ ] Prepare individual copies of inscriptions.
-- [ ] Calculate ink costs.
-- [ ] Deduct ink when preparing inscriptions.
-- [ ] Allow multiple prepared copies of a spell.
-- [ ] Display prepared inventory.
-- [ ] Distinguish prepared copies from known spells.
-- [ ] Establish preparation restrictions.
+- [x] Enforce player limits of five sigils and a configurable limit of one to three stages, with seven sigils and seven stages for the GM at authoring and use.
+- [x] Add the local instant proficiency setting and separate the Lab, Preparation, and Instant policy.
+- [x] Review and confirm individual prepared snapshots without changing existing inscriptions.
+- [ ] Carry individual proficiency settings to separately distributed player copies.
 
-### Casting
+### Phase B — Ink infrastructure
 
-- [ ] Select a prepared inscription.
-- [ ] Display its manifestation.
-- [ ] Allow the player to choose casting direction.
-- [ ] Consume the prepared copy when cast.
-- [ ] Preserve the player's knowledge of the spell.
-- [ ] Record casting history.
-- [ ] Preserve the established casting animation.
+- [ ] Add per-character quantities, definitions, ink selection, and versioned inscription assignments.
+- [ ] Measure each ink separately using normalized geometry. Read legacy inscriptions as Common Ink.
+- [ ] Obtain approval for ink properties, acquisition, rarity, pricing, and recovery.
 
-### Resource Economy
+### Phase C — Preparation and activation
 
-Determine:
+- [ ] Spend ink at preparation and consume the prepared item at activation. Preserve spell knowledge independently.
+- [ ] Add target, origin, and direction selection, then implement instant casting from fresh strokes with live feedback hidden.
+- [x] Track local casting history and consume individual prepared copies in the prototype.
 
-- Starting ink quantities.
-- Ink acquisition.
-- Ink recovery.
-- Preparation opportunities.
-- Inventory limits.
-- Potential efficiency bonuses.
-- Consequences of interrupted casting.
+### Phase D — Stability and mishaps
 
-These are unresolved gameplay decisions.
+- [ ] Diagnose malformed and incomplete geometry independently of equilibrium.
+- [ ] Propose thresholds and deterministic consequences before implementing destructive outcomes.
+- [ ] Obtain approval for failed or erased inscription costs, preparation limits, and timers.
 
 ### Completion Criteria
 
@@ -501,18 +442,20 @@ Players can prepare and cast spells using persistent, meaningful resources witho
 
 ## Phase 8 — Combat Resolution and Brawls
 
+Phase E of the casting expansion. Build the local action–reaction cycle, then seek approval for resolution ordering before automating combat. Phase F adds synchronized threats, visibility, response submissions, and authoritative resolution if multiplayer is adopted.
+
 Priority: After preparation and casting
 
 ### Combat Engine
 
 - [ ] Establish offensive Power.
-- [ ] Establish defensive Power.
+- [ ] Use Ward Power for interception and mitigation.
 - [ ] Establish elemental compatibility.
 - [ ] Establish directional interception.
 - [ ] Establish spatial overlap.
 - [ ] Resolve compatible opposing manifestations.
 - [ ] Calculate remaining offensive Power.
-- [ ] Convert remaining offensive Power into damage dice.
+- [ ] Apply remaining offensive Power as damage after compatible mitigation.
 - [ ] Resolve non-damaging conditions.
 - [ ] Resolve forced movement.
 - [ ] Resolve mental protection.
@@ -530,11 +473,11 @@ Priority: After preparation and casting
 
 ### Brawl Interface
 
-- [ ] Establish encounter creation.
+- [ ] Establish local encounter creation and a GM battlemap.
 - [ ] Establish participant management.
 - [ ] Display prepared spell inventories.
 - [ ] Allow offensive casting.
-- [ ] Allow defensive reactions.
+- [ ] After enemies act, give each player one response opportunity in any order. Track who has acted and let the GM close the response window.
 - [ ] Resolve spell interactions.
 - [ ] Consume prepared resources.
 - [ ] Record combat outcomes.
@@ -565,7 +508,7 @@ Duels emphasize magical knowledge and rapid inscription rather than prepared inv
 
 ### Duel Interface
 
-- [ ] Provide synchronized drawing matrices.
+- [ ] Display the incoming inscription alongside the local response editor.
 - [ ] Provide visible timing information.
 - [ ] Allow Game Master-controlled challenges.
 - [ ] Allow configurable information visibility.
@@ -583,18 +526,14 @@ Players can demonstrate magical knowledge by recognizing and countering unfamili
 
 ## Phase 10 — Lectures and Magical Education
 
-Priority: After multiplayer infrastructure
+Priority: After the initial local playtest
 
 Lectures allow the Game Master to teach magical principles interactively.
 
-### Live Instruction
+### Local Instruction
 
-- [ ] Create a lecture session.
-- [ ] Allow players to join.
-- [ ] Synchronize Game Master drawing data.
-- [ ] Display inscription construction in real time.
-- [ ] Synchronize changes to aperture and duration.
-- [ ] Synchronize spell assembly and connections.
+- [ ] Add guided exercises for finding runes, building sigils, and casting.
+- [ ] Share example inscriptions through library JSON and demonstrate drawing by screen sharing.
 
 ### Information Controls
 
@@ -624,34 +563,15 @@ The Game Master can teach magical concepts interactively, allowing players to de
 
 ---
 
-## Phase 11 — Deployment and Campaign Playtesting
-
-### Deployment
-
-- [ ] Establish a production hosting environment.
-- [ ] Establish production database configuration.
-- [ ] Configure authentication redirects.
-- [ ] Establish secure environment variables.
-- [ ] Establish a reliable deployment workflow.
-- [ ] Establish production data backups.
-- [ ] Establish recovery procedures.
-
-An initial deployment should occur earlier in development once authentication and persistent campaign storage are ready. Do not wait until all encounter systems are finished.
+## Phase 11 — Local Releases and Playtesting
 
 ### Playtesting
 
-- [ ] Invite a small group of players.
-- [ ] Test account creation.
-- [ ] Test campaign access.
-- [ ] Test rune learning.
-- [ ] Test sigil creation.
-- [ ] Test spell experimentation.
-- [ ] Test original spell submissions.
-- [ ] Gather usability feedback.
-- [ ] Identify mathematical exploits.
-- [ ] Identify confusing mechanics.
-- [ ] Test preparation and casting as they become available.
-- [ ] Test Brawls, Duels, and Lectures as they become available.
+- [ ] Run a clean-install playtest with the player ZIP, access code, and starter library.
+- [ ] Verify that players can learn runes, build sigils, prepare spells, and cast.
+- [ ] Verify persistence, ink deductions, and active effects across sessions.
+- [ ] Run an encounter with the GM tracking who has acted and adjudicating effects.
+- [ ] Use playtest results to refine ink recovery, Power, and the timed drawing option.
 
 ### Documentation
 
@@ -695,21 +615,12 @@ Avoid adding arbitrary exceptions that undermine the consistency of the magic sy
 
 ## Immediate Development Queue
 
-Work on the following before expanding the application substantially:
-
-1. Audit the current source against AGENTS.md and DESIGN.md.
-2. Establish a private remote Git repository.
-3. Resolve outstanding compilation and interface issues.
-4. Remove the rune deletion confirmation dialog.
-5. Verify the permanent Rune Registry layout.
-6. Verify the Spell Registry organization.
-7. Verify Game Master and Player Lab layouts.
-8. Implement and verify magical library import and export.
-9. Recreate and back up the thirteen fundamental runes.
-10. Verify the mathematical engine and establish automated tests.
-11. Design the persistent database architecture.
-12. Implement authentication and campaign membership.
-13. Deploy an initial version for player experimentation.
+1. Verify the player ZIP and starter library on a clean machine.
+2. Playtest the Character sheet, Grimoire, and Lab guides.
+3. Expand staged spell interpretation and verify that equivalent inscriptions produce equivalent results.
+4. Test Power and ink recovery in a short encounter.
+5. Build a local GM battlemap with active effects and a tracker for the player response window.
+6. Prototype timed drawing reactions after the encounter flow works.
 
 The project owner may reorder these priorities as needed.
 

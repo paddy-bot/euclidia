@@ -2,6 +2,7 @@
 import type { Inscription } from "./inscription";
 import { inscriptionKey, legacyInscriptionKey } from "./inscription";
 import type { RegisteredSpell, Rule } from "./spellRecognition";
+import { complexityIssue, GM_CASTING_LIMITS } from "./castingPolicy";
 
 export function openRegisteredInscription(inscription: Inscription) {
   const parts = inscription.parts.map(part => {
@@ -27,6 +28,8 @@ export function openRegisteredInscription(inscription: Inscription) {
 export function replaceRegisteredInscription(
   registry: RegisteredSpell[], id: string, originalKey: string, inscription: Inscription, facts: Rule[],
 ): RegisteredSpell[] {
+  const issue = complexityIssue(inscription, GM_CASTING_LIMITS);
+  if (issue) throw new Error(issue);
   const existing = registry.find(spell => spell.id === id);
   const previous = existing?.inscription;
   const matchesLegacyKey = previous && previous.links.every(link => link.stage === undefined) &&

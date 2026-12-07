@@ -72,16 +72,15 @@
 
 .account-panel button {
   appearance: none;
-  color-scheme: only light;
-  background: #d9bf85;
-  color: #1b2117;
-  border-color: #e0c588;
+  background: #151e17;
+  color: #e0c588;
+  border-color: #59654f;
   box-shadow: 0 3px 10px #0004;
   font-weight: 600;
 }
 
 .account-panel button:hover:not(:disabled) {
-  background: #e1ca94;
+  border-color: #e0c588;
 }
 
 .account-panel button:disabled {

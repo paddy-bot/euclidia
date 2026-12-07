@@ -1,6 +1,7 @@
 import { connectionStage } from "./inscription";
 import { resolvePrismaticWard, resolveRefractingCloak, resolveWaterInteractions } from "./spellResolution";
-import { interpret } from "./interpretation";
+import { connectedGroups, interpret } from "./interpretation";
+import { fmt, matterProperties } from "./elementalLaws";
 import { combatProfile } from "./combat";
 import type { PatternContext } from "./spellPatterns";
 
@@ -8,6 +9,27 @@ const wardWords = {
   physical: { subject: "A magical barrier", incoming: "attacks" },
   mental: { subject: "A mental ward", incoming: "mental effects" },
 };
+
+export function describeMatterProjectiles({ ids, effects, links }: PatternContext): string | undefined {
+  const groups = connectedGroups(ids, links);
+  const masses = groups.flatMap(group => {
+    if (group.length !== 2) return [];
+    const members = group.map(id => ({ id, effect: effects[ids.indexOf(id)] }));
+    const force = members.find(member => member.effect.element === "force");
+    const matter = members.find(member => member.effect.element === "matter");
+    if (!force || !matter || force.effect.warnings.length || matter.effect.warnings.length || matter.effect.energy <= 0 ||
+        !links.some(link => link.a.id === force.id && link.b.id === matter.id)) return [];
+    return [matterProperties(matter.effect).mass];
+  });
+  if (!masses.length || masses.length !== groups.length) return;
+  if (masses.length === 1) return `You propel a ${fmt(masses[0])}-lb mass of solid matter.`;
+  const count = ["zero", "one", "two", "three", "four", "five", "six", "seven"][masses.length] ?? String(masses.length);
+  if (masses.every(mass => mass === masses[0])) {
+    return `You propel ${count} independent ${fmt(masses[0])}-lb masses of solid matter.`;
+  }
+  const weights = new Intl.ListFormat("en-US").format([...masses].sort((a, b) => a - b).map(mass => `${fmt(mass)} lb`));
+  return `You propel ${count} independent masses of solid matter weighing ${weights}.`;
+}
 
 export function describeWard(context: PatternContext, combat: ReturnType<typeof combatProfile>): string | undefined {
   const [effect] = context.effects;
@@ -31,15 +53,15 @@ const interactionDescriptions: Readonly<Record<string, string>> = {
   "Humidity": "Water spreads through the air as humidity.",
   "Mist": "Water hangs in the air as a light mist.",
   "Fog": "Suspended droplets form a bank of fog.",
-  "Dense Fog": "Suspended droplets form a dense bank of fog.",
+  "Dense Fog": "Suspended droplets thicken into a bank of fog that obscures sight through the affected area.",
   "Driving Rain": "Wind carries water as driving rain.",
   "Spray": "Air carries the water as a spray of droplets.",
   "Scattered Light": "Airborne droplets scatter light through the area.",
   "Airborne Dust": "Air lifts particles of solid material.",
   "Dust Cloud": "Air carries solid particles in a cloud of dust.",
   "Dense Dust Cloud": "Air holds a dense cloud of solid particles.",
-  "Sandstorm": "Strong wind drives solid particles through the area.",
-  "Violent Sandstorm": "Violent wind drives solid particles through the area.",
+  "Sandstorm": "Strong wind whips solid particles through the area, obscuring sight and scouring exposed targets.",
+  "Violent Sandstorm": "Violent wind whips solid particles through the area, obscuring sight and scouring exposed targets.",
   "Refracted Light": "Light refracts as it passes through water.",
   "Illuminated Water": "Light illuminates the water.",
   "Darkened Water": "Light is suppressed in the water.",
@@ -96,7 +118,7 @@ function describePair(context: PatternContext, combat: ReturnType<typeof combatP
       case "water":
         return target.energy > 0 ? `You drive water forward as a ${name.toLowerCase()}.` : undefined;
       case "matter":
-        return target.energy > 0 ? "You propel solid matter with magical force." : undefined;
+        return describeMatterProjectiles(context);
       case "air":
         return target.intensity > 0 ? `You drive air forward as a ${name.toLowerCase()}.` : undefined;
       case "light":
@@ -155,16 +177,19 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
   if (context.effects.length !== 2 || context.links.length !== 1) {
     const thermalStages = water.flatMap(event => {
       if (event.kind === "thermal") {
-        return [{ stage: event.stage, connection: (event.heat < 0 ? "Cold" : "Heat") + " ? Water",
+        const thermalLabel = event.delta === 0 ? "Balanced Heat and Cold" : event.delta < 0 ? "Cold" : "Heat";
+        return [{ stage: event.stage, connection: thermalLabel + " \u2192 Water",
           result: "The result is " + event.state.toLowerCase() + "." }];
       }
       if (event.kind === "refract") {
-        return [{ stage: event.stage, connection: "Light → Water",
+        return [{ stage: event.stage, connection: "Light \u2192 Water",
           result: event.frozen ? "Light refracts through the ice." : "Light refracts through the water." }];
       }
       if (event.kind === "propel") {
-        return [{ stage: event.stage, connection: "Force → Water",
-          result: "Force drives the water forward as a " + event.name.toLowerCase() + "." }];
+        const carried = event.state === "Ice" || event.state === "Deep Freeze" ? "ice"
+          : event.state === "Superheated Steam" ? "superheated steam" : undefined;
+        return [{ stage: event.stage, connection: "Force \u2192 Water",
+          result: carried ? `Force drives ${carried} forward.` : `Force drives the water forward as a ${event.name.toLowerCase()}.` }];
       }
       return [];
     });
@@ -224,11 +249,21 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
     return describePair(context, combat);
   }
   if (context.effects.length !== 1) {
+    const projectiles = describeMatterProjectiles(context);
+    if (projectiles) return projectiles;
     const sequence = describeColdWaterLight(context, water);
     if (sequence) return sequence;
+    const stagedPropulsion = water.some(event => event.kind === "propel" &&
+      water.some(thermal => thermal.kind === "thermal" && thermal.target === event.target));
+    if (stagedPropulsion) {
+      const stages = describeManifestationStages(context, combat, water);
+      return stages.map(entry => entry.result).join(" ");
+    }
     const { results } = interpret(context.effects, context.ids, context.links);
     const descriptions = results.flatMap(({ name }) => interactionDescriptions[name] ?? []);
-    return [...new Set(descriptions)].join(" ") || undefined;
+    if (descriptions.length) return [...new Set(descriptions)].join(" ");
+    const stages = describeManifestationStages(context, combat, water);
+    return [...new Set(stages.map(entry => entry.result))].join(" ") || undefined;
   }
   if (context.links.length) return undefined;
 
@@ -264,7 +299,7 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
     case "psychic":
       return effect.intensity > 0 ? "You exert magical influence on the mind." : "This inscription produces no mental influence.";
     case "vitality":
-      if (effect.energy < 0) return "You sap vitality from a living target, causing plants to wilt or flesh to decay. The target takes necrotic damage equal to the spell's Power.";
+      if (effect.energy < 0) return "You sap vitality from a living target, causing plants to wilt or flesh to decay. The spell deals necrotic damage.";
       return combat.healing > 0 ? "You stimulate the target’s natural healing." : "This inscription provides no restorative Power.";
     case "ward":
       return describeWard(context, combat);

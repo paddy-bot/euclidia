@@ -10,12 +10,13 @@ type Props = {
   kind: Exclude<LibraryKind, "all">;
   scope?: SigilScope;
   combined?: boolean;
+  importOnly?: boolean;
   onImport: () => void;
 };
 
 const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells" };
 
-export default function LibraryTransfer({ heading, kind, scope, combined = false, onImport }: Props) {
+export default function LibraryTransfer({ heading, kind, scope, combined = false, importOnly = false, onImport }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ReturnType<typeof planLibraryImport> | null>(null);
   const [descriptionUpdate, setDescriptionUpdate] = useState<ReturnType<typeof planSpellDescriptionUpdate>>();
@@ -106,10 +107,10 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
         <button type="button" title={importLabel} aria-label={importLabel} disabled={reading} onClick={() => input.current?.click()}>
           <TransferIcon direction="import" />
         </button>
-        <button type="button" title={exportLabel} aria-label={exportLabel} onClick={() => download(kind)}>
+        {!importOnly && <button type="button" title={exportLabel} aria-label={exportLabel} onClick={() => download(kind)}>
           <TransferIcon direction="export" />
-        </button>
-        {combined && <button type="button" title="Export All Libraries" aria-label="Export All Libraries" onClick={() => download("all")}>
+        </button>}
+        {combined && !importOnly && <button type="button" title="Export All Libraries" aria-label="Export All Libraries" onClick={() => download("all")}>
           <TransferIcon direction="export" combined />
         </button>}
       </div>

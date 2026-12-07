@@ -26,7 +26,7 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
  const stages = orderedConnectionStages(links);
  const stageInterval = 280;
  const burnDelay = 850 + Math.max(0, stages.length - 1) * stageInterval;
- const burnDuration = 2500;
+ const burnDuration = 1950;
  const paceProfiles = [
    [0, .46, .79, 1],
    [0, .21, .54, 1],
@@ -51,9 +51,9 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
      from: line[previous], to: point, color: strokeColors[part.id]?.[index] ?? "var(--matrix-accent)",
    })));
    if (!strokes.length) return [];
-   return Array.from({ length: 32 }, (_, index) => {
+   return Array.from({ length: 56 }, (_, index) => {
      const stroke = strokes[index % strokes.length];
-     const fraction = ((index * 7) % 37 + 1) / 38;
+     const fraction = ((index * 17) % 59 + 1) / 60;
      return {
        key: `${part.id}:${index}`,
        x: part.x + (stroke.from.x + (stroke.to.x - stroke.from.x) * fraction) * scale,
@@ -64,8 +64,9 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
  }) : [];
  if (animated) {
    const palette = [...new Set(Object.values(strokeColors).flatMap(Object.values))];
-   for (let index = 0; index < 44; index++) {
-     const angle = 2 * Math.PI * index / 44;
+   const rimParticles = 84;
+   for (let index = 0; index < rimParticles; index++) {
+     const angle = 2 * Math.PI * index / rimParticles;
      const orbit = index % 3 === 0 ? 174 : 195;
      const x = 220 + Math.cos(angle) * orbit;
      const y = 220 + Math.sin(angle) * orbit;
@@ -122,14 +123,19 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
    </g>}
    </g>
    {animated && <g aria-hidden="true">
-     {embers.map(({ key, x, y, color }, index) => <circle key={key} className="prepared-cast-ember"
-       cx={x} cy={y} r={1 + index % 4 * .45} stroke="none" fill={color}
-       style={{
-         color,
-         "--ember-x": `${((index * 19) % 61) - 30}px`,
-         "--ember-y": `-${28 + (index * 13) % 54}px`,
-         animationDelay: `${emberDelay(x, y) + index % 3 * 15}ms`,
-       } as CSSProperties} />)}
+     {embers.map(({ key, x, y, color }, index) => {
+       const ash = index % 3 !== 0;
+       const drift = ash ? 93 : 61;
+       return <circle key={key} className={ash ? "prepared-cast-ash" : "prepared-cast-ember"}
+         cx={x} cy={y} r={ash ? .55 + index % 5 * .15 : 1 + index % 4 * .28}
+         stroke="none" fill={ash ? "var(--text-secondary)" : color}
+         style={{
+           color,
+           "--ember-x": `${(index * 19) % drift - Math.floor(drift / 2)}px`,
+           "--ember-y": `-${(ash ? 16 : 28) + (index * 13) % 54}px`,
+           animationDelay: `${emberDelay(x, y) + index % 5 * 11}ms`,
+         } as CSSProperties} />;
+     })}
    </g>}
  </svg>;
 }

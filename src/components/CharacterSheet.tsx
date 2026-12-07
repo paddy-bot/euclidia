@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { addActiveSpell, endActiveSpell, loadActiveSpells, refillInk, remainingInk, withPreparedSpellLock } from "../engine/preparedSpells";
+import { addActiveSpell, endActiveSpell, loadActiveSpells, loadCastHistory, refillInk, remainingInk, withPreparedSpellLock } from "../engine/preparedSpells";
+import CastingCircleHelp from "./CastingCircleHelp";
 
 type InventoryItem = { id: string; name: string; quantity: number };
-type Character = { name: string; health: number; maxHealth: number; inventory: InventoryItem[] };
+type Character = { name: string; health: number; maxHealth: number; inventory: InventoryItem[]; notes?: string };
 const characterKey = "euclidia.character.v1";
 const startingHealth = 24;
 const number = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -21,6 +22,7 @@ function loadCharacter(): Character {
 export default function CharacterSheet({ maxInk }: { maxInk: number }) {
   const [character, setCharacter] = useState(loadCharacter);
   const [itemName, setItemName] = useState("");
+  const [healthAdjustment, setHealthAdjustment] = useState("");
   const [spellName, setSpellName] = useState("");
   const [spellDuration, setSpellDuration] = useState("");
   const [error, setError] = useState("");
@@ -69,6 +71,15 @@ export default function CharacterSheet({ maxInk }: { maxInk: number }) {
     if (save({ ...character, inventory: [...character.inventory, { id: crypto.randomUUID(), name: itemName.trim(), quantity: 1 }] })) setItemName("");
   }
 
+  const adjustment = Number(healthAdjustment);
+  const canAdjustHealth = Number.isSafeInteger(adjustment) && adjustment > 0;
+
+  function adjustHealth(direction: -1 | 1) {
+    if (!canAdjustHealth) return;
+    const health = Math.max(0, Math.min(character.maxHealth, character.health + direction * adjustment));
+    if (save({ ...character, health })) setHealthAdjustment("");
+  }
+
   async function addSpell(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !spellName.trim()) return;
@@ -78,15 +89,15 @@ export default function CharacterSheet({ maxInk }: { maxInk: number }) {
     }
   }
 
-  let resources: { ink: number; active: ReturnType<typeof loadActiveSpells> } | undefined;
+  let resources: { ink: number; active: ReturnType<typeof loadActiveSpells>; history: ReturnType<typeof loadCastHistory> } | undefined;
   try {
-    resources = { ink: remainingInk(localStorage, maxInk), active: loadActiveSpells(localStorage) };
+    resources = { ink: remainingInk(localStorage, maxInk), active: loadActiveSpells(localStorage), history: loadCastHistory(localStorage) };
   } catch {
     // Preserve unreadable Grimoire data and show the error alongside the sheet.
   }
 
   return <section className="character-sheet" aria-label="Character sheet">
-    <div className="dm-section-header"><h2>Character</h2></div>
+    <div className="dm-section-header"><h2>Character</h2><CastingCircleHelp topic="character" /></div>
     <label className="character-field character-name">Name
       <input value={character.name} onChange={event => save({ ...character, name: event.target.value })} />
     </label>
@@ -109,6 +120,14 @@ export default function CharacterSheet({ maxInk }: { maxInk: number }) {
             }} />
           </label>
         </div>
+        <form className="character-controls" onSubmit={event => event.preventDefault()}>
+          <input type="number" min={1} step={1} aria-label="Health adjustment" placeholder="Amount"
+            value={healthAdjustment} onChange={event => setHealthAdjustment(event.target.value)} />
+          <button className="reset-button" type="button" disabled={!canAdjustHealth || character.health === 0}
+            onClick={() => adjustHealth(-1)}>Take Damage</button>
+          <button className="reset-button" type="button" disabled={!canAdjustHealth || character.health === character.maxHealth}
+            onClick={() => adjustHealth(1)}>Heal</button>
+        </form>
         <h3>Ink</h3>
         <div className="character-controls">
           {resources && <p>{number(resources.ink)} / {number(maxInk)}</p>}
@@ -149,6 +168,23 @@ export default function CharacterSheet({ maxInk }: { maxInk: number }) {
           {resources?.active.map(spell => <li key={spell.id}>
             <span>{spell.name}{spell.duration && <small>{spell.duration}</small>}</span>
             <button className="reset-button" type="button" disabled={busy} aria-label={`End ${spell.name}`} onClick={() => void updateResources(() => endActiveSpell(localStorage, spell.id))}>End</button>
+          </li>)}
+        </ul>
+      </section>
+      <section className="dm-panel">
+        <h3>Character Notes</h3>
+        <label className="character-field">
+          <textarea aria-label="Character notes" rows={5} value={character.notes ?? ""}
+            onChange={event => save({ ...character, notes: event.target.value })} />
+        </label>
+      </section>
+      <section className="dm-panel">
+        <h3>Recent Casts</h3>
+        {resources?.history.length === 0 && <p className="dm-panel-note">No spells cast yet.</p>}
+        <ul className="character-list">
+          {resources?.history.map(cast => <li key={cast.id}>
+            <span>{cast.name}<small>{cast.duration} · {number(cast.inkCost)} ink</small></span>
+            <time dateTime={new Date(cast.timestamp).toISOString()}>{new Date(cast.timestamp).toLocaleString()}</time>
           </li>)}
         </ul>
       </section>

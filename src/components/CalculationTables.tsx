@@ -64,10 +64,11 @@ export function SpellThresholds({ context }: { context: PatternContext }) {
     <ElementThresholds elements={context.effects.map(effect => effect.element)} />
     {context.effects.map((effect, index) => effect.element === "matter" && !effect.warnings.length &&
       <MatterDensityCalculation key={context.ids[index]} effect={effect} />)}
-    {interactions.filter(interaction => interaction.kind === "thermal").map(({ target, stage, heat, gallons, state }) => {
+    {interactions.filter(interaction => interaction.kind === "thermal").map(({ target, stage, heat, delta, gallons, state }) => {
       const extraCooling = Math.max(0, heat - iceRatio * gallons);
       return <section key={target + ":" + stage}>
-
+        <p>Stage {stage} · Water sigil {context.ids.indexOf(target) + 1}</p>
+        <p>Prior net heat {fmt(heat - delta)} + this stage’s change ({fmt(delta)}) = {fmt(heat)} net heat.</p>
         <p>Net heat ÷ water volume = {fmt(heat)} ÷ {fmt(gallons)} = {fmt(heat / gallons)} ({state}).</p>
         <p>Ice starts at {fmt(iceRatio * gallons)} net heat. {extraCooling > 0
           ? `${fmt(extraCooling)} more units of cooling needed.`

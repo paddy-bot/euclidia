@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useRef, useState, useEffect } from "react";
 
 import type { PointerEvent } from "react";
@@ -38,6 +39,7 @@ interface Props {
   strokeColors?: Record<number, string>;
   runeGroups?: readonly (readonly number[])[];
   suggestedStrokes?: Stroke[];
+  arrayControls?: HTMLDivElement | null;
 }
 
 /* Geometry helpers */
@@ -103,6 +105,7 @@ export default function MatrixDrawing({
   strokeColors = {},
   runeGroups = [],
   suggestedStrokes,
+  arrayControls,
 }: Props) {
   const [hover, setHover] =
     useState<RunePoint | null>(null);
@@ -704,7 +707,11 @@ export default function MatrixDrawing({
           liftPen();
         }}
       />
-      {selected.length>0&&<g transform="translate(160 424)">{[2,3,6].map((n,i)=><g key={n} transform={`translate(${i*42} 0)`} role="button" tabIndex={0} aria-label={`${n}-fold radial array`} onPointerDown={e=>e.stopPropagation()} onClick={()=>replicate(n)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')replicate(n);}} style={{cursor:'pointer'}}><rect width="38" height="25" rx="4" fill="var(--matrix-background)" stroke="var(--matrix-gold)"/><text x="19" y="17" textAnchor="middle" fontSize="12" fill="var(--matrix-gold)">{n}×</text></g>)}</g>}
+      {selected.length > 0 && (arrayControls ? createPortal(
+        [2, 3, 6].map(count => <button key={count} type="button" aria-label={`${count}-fold radial array`}
+          onClick={() => replicate(count)}>{count}&times;</button>),
+        arrayControls
+      ) : arrayControls === undefined && <g transform="translate(160 424)">{[2,3,6].map((n,i)=><g key={n} transform={`translate(${i*42} 0)`} role="button" tabIndex={0} aria-label={`${n}-fold radial array`} onPointerDown={e=>e.stopPropagation()} onClick={()=>replicate(n)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')replicate(n);}} style={{cursor:'pointer'}}><rect width="38" height="25" rx="4" fill="var(--matrix-background)" stroke="var(--matrix-gold)"/><text x="19" y="17" textAnchor="middle" fontSize="12" fill="var(--matrix-gold)">{n}×</text></g>)}</g>)}
     </g>
   );
 }

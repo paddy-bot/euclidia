@@ -3,9 +3,9 @@ import { connectionStage, orderedConnectionStages } from "./inscription";
 import type { PatternContext } from "./spellPatterns";
 
 type WaterInteraction = { stage: number; source: string; target: string } & (
-  | { kind: "thermal"; state: string; heat: number; gallons: number }
+  | { kind: "thermal"; state: string; heat: number; delta: number; gallons: number }
   | { kind: "refract"; state: string; frozen: boolean }
-  | { kind: "propel"; name: string; power: number }
+  | { kind: "propel"; name: string; power: number; state: string }
 );
 
 export function waterPropulsion(intensity: number) {
@@ -58,8 +58,12 @@ export function resolveWaterInteractions({ effects, ids, links }: Pick<PatternCo
         .filter(({ source }) => source && !source.warnings.length);
       const thermal = active.filter(({ link, source }) => link.kind === "application" && source?.element === "heat");
       if (water.energy > 0 && thermal.length) {
-        heat += thermal.reduce((sum, { source }) => sum + (source?.energy ?? 0), 0);
-        interactions.push({ kind: "thermal", stage, source: thermal[0].link.a.id, target, state: waterNature(heat / water.energy), heat, gallons: water.energy });
+        const delta = thermal.reduce((sum, { source }) => sum + (source?.energy ?? 0), 0);
+        heat += delta;
+        interactions.push({
+          kind: "thermal", stage, source: thermal[0].link.a.id, target,
+          state: waterNature(heat / water.energy), heat, delta, gallons: water.energy,
+        });
       }
       // Read the shared thermal result for the stage. This also preserves legacy same-stage Color Spray.
       for (const { link, source } of active) {
@@ -67,8 +71,11 @@ export function resolveWaterInteractions({ effects, ids, links }: Pick<PatternCo
           const ratio = heat / water.energy;
           interactions.push({ kind: "refract", stage, source: link.a.id, target, state: waterNature(ratio), frozen: ratio <= iceRatio });
         }
-        if (source?.element === "force") {
-          interactions.push({ kind: "propel", stage, source: link.a.id, target, ...waterPropulsion(source.intensity) });
+        if (source?.element === "force" && water.energy > 0) {
+          interactions.push({
+            kind: "propel", stage, source: link.a.id, target,
+            ...waterPropulsion(source.intensity), state: waterNature(heat / water.energy),
+          });
         }
       }
     }

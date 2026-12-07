@@ -1,9 +1,9 @@
 import { resolveRefractingCloak, resolveWaterInteractions } from "./spellResolution";
 import {prismatic,type PatternContext} from './spellPatterns';
 import {isSelfWard,matterProperties,movementDistance} from './elementalLaws';
-export function resolveClash(attack:number,defense:number){const net=Math.max(0,attack)-Math.max(0,defense);return {net,attackDice:Math.floor(Math.max(0,net)),remainingDefense:Math.max(0,-net),perfect:attack>0&&net===0};}
+export function resolveClash(attack:number,defense:number){const net=Math.max(0,attack)-Math.max(0,defense);return {net,remainingAttack:Math.max(0,net),remainingDefense:Math.max(0,-net),perfect:attack>0&&net===0};}
 export function combatProfile(c:PatternContext,_name?:string, water = resolveWaterInteractions(c)){
- const empty={power:0,dice:0,type:'',condition:'',defense:0,healing:0,mental:false,movement:0};if(c.effects.some(e=>e.warnings.length))return empty;
+ const empty={power:0,type:'',condition:'',defense:0,healing:0,mental:false,movement:0};if(c.effects.some(e=>e.warnings.length))return empty;
  if(resolveRefractingCloak(c, water))return {...empty,condition:'Invisible'};
  const es=c.effects, linked=(a:number,b:number)=>c.links.some(l=>l.a.id===c.ids[a]&&l.b.id===c.ids[b]);
  const conditions=new Set<string>(), damage=new Map<string,number>();let movement=0;
@@ -30,5 +30,5 @@ export function combatProfile(c:PatternContext,_name?:string, water = resolveWat
  if(e.element==='air'){const speed=i*5;const earth=neighbors.some(x=>x.element==='matter');if(earth&&speed>=30){add('slashing',i);conditions.add('Obscured');}else if(speed>=75)add('bludgeoning',i);if(speed>=50)conditions.add('Prone');if(speed>=30)conditions.add('Forced movement');if(neighbors.some(x=>x.element==='water')&&speed>=30)conditions.add('Obscured');}
  if(e.element==='matter'&&neighbors.some(x=>x.element==='water'))conditions.add('Potential difficult terrain');
  });
- const power=[...damage.values()].reduce((s,p)=>s+p,0);return {...empty,power,dice:Math.floor(power),type:[...damage.keys()].join(' + '),defense,healing,mental:mental(movement),movement,condition:[...conditions].join('; ')};
+ const power=[...damage.values()].reduce((s,p)=>s+p,0);return {...empty,power,type:[...damage.keys()].join(' + '),defense,healing,mental:mental(movement),movement,condition:[...conditions].join('; ')};
 }

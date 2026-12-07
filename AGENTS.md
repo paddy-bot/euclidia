@@ -42,7 +42,7 @@ Euclidia should feel like an elegant magical manuscript and practical arcane wor
 - Use the final stage's valid receiving sigils for the Manifestation footprint and colors. Use registered names and authored descriptions as library metadata. Keep color and geometry independent of a spell's name.
 - Extend descriptions from existing elemental outcomes and computed Power. Separate narrative interpretation from combat mechanics. Use D&D as inspiration for situations and effects while keeping Euclidia's Power, duration, range, and ink rules.
 - Keep all detailed calculations under Show Calculations. Update the Lab's shared Interactions cheat sheet and DESIGN.md when an interaction or threshold changes.
-- The player Character sheet tracks Health, Ink, Inventory, and Active Spells. Grimoire casts spend ink and one prepared copy. Practice uses unlimited ink.
+- The player Character sheet tracks Health, Ink, Inventory, and Active Spells. Instant casts spend ink. Prepared casts consume one copy and also spend ink unless the copy was issued by the GM. Practice uses unlimited ink.
 
 ## Planned work
 

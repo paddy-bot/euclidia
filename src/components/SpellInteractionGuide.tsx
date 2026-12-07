@@ -1,5 +1,3 @@
-﻿import { useRef } from "react";
-
 const interactions = [
   ["Heat or Cold → Water", "Warm water, steam, chilled water, or ice.", "Ice starts at 1 Cold per gallon. Add cooling delivered to the same Water sigil."],
   ["Heat or Cold → Matter", "Heated material, magma, or frozen material.", "Thermal energy relative to Matter determines the result."],
@@ -13,6 +11,7 @@ const interactions = [
   ["Air + Light", "Atmospheric glow, luminous air, or darkened air.", "Light intensity and sign determine the result."],
   ["Force → Heat or Cold", "Directed flame, heat, or cooling.", "Displacement on Force controls travel. Heat intensity determines the thermal effect."],
   ["Force → Water", "Current, Water Jet, or Pressurized Jet.", "Force intensity 3 starts bludgeoning Power. At 8 it becomes a Pressurized Jet. Water volume is separate."],
+  ["Cold → Water, then Force → Water", "Ice driven forward.", "Force carries the state the water has reached when the connection resolves. Freezing the water later changes the sequence."],
   ["Force → Matter", "Moving material or a projectile.", "Bludgeoning Power starts at Force intensity 4. Matter density scales that Power from near 0 to 2 times its base value."],
   ["Force → Air", "Gust, pressure wave, or shockwave.", "Thunder Power starts at Force intensity 3. Shockwave starts at 8."],
   ["Force → Light", "Directed light or a focused beam.", "Force intensity 4 can produce radiant Power, limited by Light intensity."],
@@ -27,21 +26,13 @@ const interactions = [
 ] as const;
 
 export default function SpellInteractionGuide() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  return <>
-    <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>Interactions</button>
-    <dialog ref={dialog} className="witch-confirm casting-help-dialog spell-interaction-guide" aria-label="Spell interaction cheat sheet">
-      <button type="button" className="casting-help-close" aria-label="Close interaction cheat sheet"
-        onClick={() => dialog.current?.close()}>&times;</button>
-      <section className="short-help-content">
-        <h2>Spell Interaction Cheat Sheet</h2>
-        <p>An arrow points from the acting sigil to its target. Arrowheads set the stage. A plus sign marks an interaction that can be recognized from linked elements.</p>
-        <table className="calculation-table">
+  return <section className="short-help-content spell-interaction-guide">
+    <h2>Spell Interaction Cheat Sheet</h2>
+    <p>An arrow points from the acting sigil to its target. Arrowheads set the stage. A plus sign marks an interaction that can be recognized from linked elements.</p>
+    <table className="calculation-table">
           <thead><tr><th scope="col">Sigils or sequence</th><th scope="col">Possible result</th><th scope="col">What controls it</th></tr></thead>
           <tbody>{interactions.map(([sigils, results, rule]) =>
             <tr key={sigils}><th scope="row">{sigils}</th><td>{results}</td><td>{rule}</td></tr>)}</tbody>
-        </table>
-      </section>
-    </dialog>
-  </>;
+    </table>
+  </section>;
 }
