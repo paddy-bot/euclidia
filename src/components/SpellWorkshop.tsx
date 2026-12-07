@@ -1,41 +1,42 @@
-import { describeManifestation } from "../engine/manifestationDescription";
+import { SigilDrawing, SigilThumbnail } from "./SigilDrawing";
+import CastingCircleHelp from "./CastingCircleHelp";
+import { resolveManifestation } from "../engine/manifestationDescription";
 import { prepareSpell, wasDraftPrepared, withPreparedSpellLock } from "../engine/preparedSpells";
 import CastingOrnaments from "./CastingOrnaments";
 import { castingCircleLayout } from "../engine/castingCircleLayout";
 import LibraryTransfer from "./LibraryTransfer";
-import { inscriptionKey, type Inscription } from "../engine/inscription";
+import { inscriptionKey, DEFAULT_CONNECTION_STAGE_LIMIT, type Inscription } from "../engine/inscription";
 import { openRegisteredInscription, replaceRegisteredInscription } from "../engine/registeredDraft";
 import SpellPreview from "./SpellPreview";
 import {RegistryEditor, SubmissionEditor} from "./SpellRegistry";
 import {candidateRules,type Rule} from "../engine/spellRecognition";
 import Lens from "./Lens";
 import {spellRingInk} from "../engine/ink";
-import {fmt,isSelfWard} from "../engine/elementalLaws";
-import {prismatic} from "../engine/spellPatterns";
-import {combatProfile} from "../engine/combat";
+import {fmt,isSelfWard,originDistance} from "../engine/elementalLaws";
 import {loadRegistry, recognizeSpell, saveRegistry, type RegisteredSpell} from "../engine/spellRecognition";
 import {connectedGroups,interpret} from "../engine/interpretation";
 import {useState,useRef,useEffect,useMemo} from "react";
 import {roundDistance,formatDistance,gridStep} from "../engine/gameplayScale";
 import {spellGeometry} from "../engine/spellGeometry";
 import {readLocal,type RecordedSigil} from "./PlayerBook";
-import {getGridSpacing,getRingLayout,SPELL_TEMPORAL_RADIUS} from "../engine/geometry";
+import {SPELL_TEMPORAL_RADIUS} from "../engine/geometry";
 import {durations,evaluate} from "../engine/evaluation";
 import {recognizeRunes} from "../engine/recognition";
 import {loadRunes} from "../engine/runes";
 type Part={id:string;sigil:RecordedSigil;x:number;y:number};
 type Port={id:string;target:string};
 type RegisteredEdit = { id: string; name: string; originalKey: string };
-type Link={a:Port;b:Port;kind:"synthesis"|"application"};
+type Link={a:Port;b:Port;kind:"synthesis"|"application";stage?:number};
 const gold="var(--matrix-accent)";
 
-export default function SpellWorkshop({scope="practice",allowPreparation=false,detailed=false,feet=5,affinityElement="",affinityMultiplier=1}:{scope?:"practice"|"player"|"dm";allowPreparation?:boolean;detailed?:boolean;feet?:number;affinityElement?:string;affinityMultiplier?:number}){
- const prefix = `witchcraft.${scope === "practice" ? "practice" : scope+"Workshop"}`;
+export default function SpellWorkshop({scope="practice",allowPreparation=false,allowSpellDuplication=false,onPreparedRegisteredSpell,preparedDrawing,onPreparedDrawingOpened,connectionStageLimit=DEFAULT_CONNECTION_STAGE_LIMIT,detailed=false,feet=5,affinityElement="",affinityMultiplier=1}:{scope?:"practice"|"player"|"dm";allowPreparation?:boolean;allowSpellDuplication?:boolean;onPreparedRegisteredSpell?:()=>void;preparedDrawing?:Inscription;onPreparedDrawingOpened?:()=>void;connectionStageLimit?:number;detailed?:boolean;feet?:number;affinityElement?:string;affinityMultiplier?:number}){
+ const prefix = `euclidia.${scope === "practice" ? "practice" : scope+"Workshop"}`;
  const [registration,setRegistration]=useState<{id:string;rules:Rule[];inscription:Inscription}|null>(null);
  const [saved,setSaved]=useState(()=>readLocal<RecordedSigil[]>(`${prefix}Sigils.v1`,[]));
  const [draft] = useState(() => {
-   const empty = { id: crypto.randomUUID(), registeredEdit: null as RegisteredEdit | null, parts: [] as Part[], links: [] as Link[],
+   const empty = { id: crypto.randomUUID(), fromPrepared: false, registeredEdit: null as RegisteredEdit | null, parts: [] as Part[], links: [] as Link[],
      family: "radial" as "radial" | "rectilinear", time: 0, angle: 0 };
+   if (preparedDrawing) return { ...empty, ...openRegisteredInscription(preparedDrawing), fromPrepared: true };
    const stored = readLocal(`${prefix}SpellDraft.v1`, empty);
    if (scope === "player" && stored.id) {
      try {
@@ -44,6 +45,10 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    }
    return { ...stored, id: stored.id ?? empty.id };
  });
+ useEffect(() => {
+   if (preparedDrawing) onPreparedDrawingOpened?.();
+ }, [preparedDrawing, onPreparedDrawingOpened]);
+ const [fromPrepared, setFromPrepared] = useState(draft.fromPrepared ?? false);
  const [draftId, setDraftId] = useState(draft.id);
  const [registeredEdit, setRegisteredEdit] = useState(draft.registeredEdit ?? null);
  const [library, setLibrary] = useState<"sigils" | "registered">("sigils");
@@ -52,16 +57,61 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
  const [registryMessage, setRegistryMessage] = useState("");
  const [registryError, setRegistryError] = useState("");
  const [preparationName, setPreparationName] = useState<string | null>(null);
+ const [preparationNotes, setPreparationNotes] = useState("");
  const [preparationMessage, setPreparationMessage] = useState("");
  const [preparationError, setPreparationError] = useState("");
  const saving = useRef(false);
  const [preparing, setPreparing] = useState(false);
- const [parts,setParts]=useState<Part[]>(()=>draft.parts.map(p=>({...p,sigil:draft.registeredEdit ? p.sigil : saved.find(s=>s.id===p.sigil.id)??p.sigil})));const [links,setLinks]=useState<Link[]>(()=>draft.links.flatMap(l=>l.kind==="application"?[l]:[{...l,kind:"application" as const},{a:l.b,b:l.a,kind:"application" as const}]));const [port,setPort]=useState<Port|null>(null);
+ const [parts,setParts]=useState<Part[]>(()=>draft.parts.map(p=>({...p,sigil:draft.registeredEdit || draft.fromPrepared ? p.sigil : saved.find(s=>s.id===p.sigil.id)??p.sigil})));const [links,setLinks]=useState<Link[]>(()=>draft.links.flatMap(l=>l.kind==="application"?[l]:[{...l,kind:"application" as const},{...l,a:l.b,b:l.a,kind:"application" as const}]));const [port,setPort]=useState<Port|null>(null);
  const capacity=7;
  const [family,setFamily]=useState<"radial"|"rectilinear">(draft.family);
  const [time,setTime]=useState(draft.time);const [angle,setAngle]=useState(draft.angle);const [mode,setMode]=useState<"application"|"erase">("application");
  
- useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.target instanceof HTMLElement&&(e.target.isContentEditable||["INPUT","TEXTAREA","SELECT"].includes(e.target.tagName)))return;if(e.key.toLowerCase()==="e"&&!e.ctrlKey&&!e.metaKey&&!e.altKey){setMode("erase");setPort(null)}if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&["c","a"].includes(e.key.toLowerCase())){setMode("application");setPort(null)}if(e.key==="Escape")setPort(null)};window.addEventListener("keydown",key);return ()=>window.removeEventListener("keydown",key)},[]);
+ const snapshot = useMemo(() => ({ draftId, fromPrepared, registeredEdit, parts, links, family, time, angle }),
+   [draftId, fromPrepared, registeredEdit, parts, links, family, time, angle]);
+ const history = useRef<{ undo: typeof snapshot[]; redo: typeof snapshot[] }>({ undo: [], redo: [] });
+
+ function rememberEdit() {
+   history.current.undo.push(snapshot);
+   history.current.redo = [];
+ }
+
+ useEffect(() => {
+   function key(event: KeyboardEvent) {
+     if (event.target instanceof HTMLElement &&
+       (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName) || event.target.closest("dialog"))) return;
+     const letter = event.key.toLowerCase();
+     if ((event.ctrlKey || event.metaKey) && !event.altKey && (letter === "z" || letter === "y")) {
+       event.preventDefault();
+       const redo = letter === "y" || event.shiftKey;
+       const previous = history.current[redo ? "redo" : "undo"].pop();
+       if (!previous) return;
+       history.current[redo ? "undo" : "redo"].push(snapshot);
+       setDraftId(previous.draftId);
+       setFromPrepared(previous.fromPrepared);
+       setRegisteredEdit(previous.registeredEdit);
+       setParts(previous.parts);
+       setLinks(previous.links);
+       setFamily(previous.family);
+       setTime(previous.time);
+       setAngle(previous.angle);
+       setPort(null);
+       setReplacementId(null);
+       setRegistration(null);
+       setPreparationName(null);
+       setRegistryMessage("");
+       setRegistryError("");
+       return;
+     }
+     if (!event.ctrlKey && !event.metaKey && !event.altKey) {
+       if (letter === "e") { setMode("erase"); setPort(null); }
+       if (letter === "c" || letter === "a") { setMode("application"); setPort(null); }
+     }
+     if (event.key === "Escape") setPort(null);
+   }
+   window.addEventListener("keydown", key);
+   return () => window.removeEventListener("keydown", key);
+ }, [snapshot]);
  const svg=useRef<SVGSVGElement>(null);const [runes,setRunes]=useState(loadRunes);
  const savedRecognition = useMemo(() => new Map(
    saved.map(sigil => [sigil, recognizeRunes(sigil.strokes, runes)] as const),
@@ -73,34 +123,43 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    }
    return results;
  }, [savedRecognition, parts, runes]);
- useEffect(()=>{try{localStorage.setItem(`${prefix}SpellDraft.v1`,JSON.stringify({id:draftId,registeredEdit,parts,links,family,time,angle}));}catch{}},[prefix,draftId,registeredEdit,parts,links,family,time,angle]);
+ useEffect(()=>{try{localStorage.setItem(`${prefix}SpellDraft.v1`,JSON.stringify({id:draftId,fromPrepared,registeredEdit,parts,links,family,time,angle}));}catch{}},[prefix,draftId,fromPrepared,registeredEdit,parts,links,family,time,angle]);
  const recognized=(s:RecordedSigil)=>recognition.get(s)!;
  const n=parts.length;
  const {positioned,radius,outer,endpoint,route}=castingCircleLayout(parts);
  const d=0,c=0,rectified=family==='rectilinear';
  const baseGeometry=spellGeometry(d,c,angle,feet,rectified);
  const g=baseGeometry;
- const shape=rectified&&angle===30?'Square beam':g.rect?g.rect.kind:angle===0?'Self':angle===30?'Cone':angle===180?'Hemisphere':angle===360?(rectified?'Cube':'Sphere'):angle<180?'Cone':'Spherical sector';
+ const shape=rectified&&angle===30?'Square beam':g.rect?g.rect.kind:angle===0?'Point':angle===30?'Cone':angle===180?'Hemisphere':angle===360?(rectified?'Cube':'Sphere'):angle<180?'Cone':'Spherical sector';
  function add(sigil: RecordedSigil) {
    if (replacementId) {
+     rememberEdit();
      setParts(current => current.map(part => part.id === replacementId ? { ...part, sigil } : part));
      setReplacementId(null);
    } else if (parts.length < capacity) {
+     rememberEdit();
      setParts(current => [...current, { id: crypto.randomUUID(), sigil, x: 220, y: 220 }]);
+     setPort(null);
    }
  }
 
- function remove(id:string){if(replacementId===id)setReplacementId(null);setParts(p=>p.filter(q=>q.id!==id));setLinks(l=>l.filter(q=>q.a.id!==id&&q.b.id!==id));setPort(null);}
- const neighbors=(id:string,target:string)=>id!==target&&parts.some(p=>p.id===id)&&parts.some(p=>p.id===target)&&!(n===7&&parts.findIndex(p=>p.id===id)!==6&&parts.findIndex(p=>p.id===target)!==6&&!outer(id,target));
- function connect(p:Port){if(mode==='erase')return;if(!port){setPort(p);return;}if(port.id===p.target&&port.target===p.id){const kind=mode;setLinks(l=>[...l.filter(q=>!(q.a.id===port.id&&q.b.id===p.id)),{a:port,b:p,kind}]);setPort(null);}else setPort(p);}
- const visibleLinks = registeredEdit ? links.filter(({ a, b }) =>
-   a.id !== b.id && parts.some(part => part.id === a.id) && parts.some(part => part.id === b.id)
- ) : links.filter(link => neighbors(link.a.id, link.b.id));
- useEffect(() => {
-   if (!registeredEdit) setLinks(old => old.filter(link => neighbors(link.a.id, link.b.id)));
+ function remove(id: string) {
+   rememberEdit();
+   setParts(current => current.filter(part => part.id !== id));
+   setLinks(current => current.filter(link => link.a.id !== id && link.b.id !== id));
    setPort(null);
- }, [parts, registeredEdit]);
- function drawing(s:RecordedSigil,r:number){const result=recognized(s);const k=r/178;return <><circle r={r} fill="none" stroke={gold}/><circle r={getRingLayout(s.diameter).boundary*k} fill="none" stroke={gold}/>{s.strokes.map((line,j)=><polyline key={j} points={line.map(q=>`${q.x*getGridSpacing(s.diameter)*k},${-q.y*getGridSpacing(s.diameter)*k}`).join(" ")} stroke={result.strokeColors[j]??gold} strokeWidth="1.8" fill="none" style={{filter:result.strokeColors[j]?`drop-shadow(0 0 2px ${result.strokeColors[j]})`:undefined}}/>)}</>}
+   setReplacementId(null);
+   setRegistration(null);
+   setPreparationName(null);
+   setRegistryMessage("");
+   setRegistryError("");
+ }
+ const neighbors=(id:string,target:string)=>id!==target&&parts.some(p=>p.id===id)&&parts.some(p=>p.id===target)&&!(n===7&&parts.findIndex(p=>p.id===id)!==6&&parts.findIndex(p=>p.id===target)!==6&&!outer(id,target));
+ function connect(p:Port){if(mode==='erase')return;if(!port){setPort(p);return;}if(port.id===p.target&&port.target===p.id){const kind=mode;if(!links.some(q=>q.a.id===port.id&&q.b.id===p.id)){rememberEdit();setLinks(l=>[...l.filter(q=>!(q.a.id===port.id&&q.b.id===p.id)),{a:port,b:p,kind,stage:0}]);}setPort(null);}else setPort(p);}
+ const visibleLinks = links.filter(({ a, b }) =>
+   a.id !== b.id && parts.some(part => part.id === a.id) && parts.some(part => part.id === b.id)
+ );
+
 
 
  const effects=useMemo(()=>{const base=parts.map(p=>evaluate(recognition.get(p.sigil)!,p.sigil.strokes,0,p.sigil.diameter,feet));const pure=base.length>0&&base.every(e=>e.element===affinityElement&&!e.warnings.length);return parts.map(p=>evaluate(recognition.get(p.sigil)!,p.sigil.strokes,0,p.sigil.diameter,feet,0,pure?affinityElement:"",affinityMultiplier));},[parts,recognition,feet,affinityElement,affinityMultiplier]);
@@ -110,6 +169,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
  const colors=[...new Set([effect].filter(e=>e.energy!==0&&!e.warnings.length).map(e=>e.color))];
  const color=colors.length===1?colors[0]:gold;
  const projection=groupProjection+travel;
+ const touch = effect.element !== "ward" && projection === 0;
  const round=roundDistance;
  const reach=round(g.radius), width=round(g.rect?.width??5), depth=round(g.rect?.depth??g.radius), height=round(g.rect?.height??5);
  const centered=angle===360, t=angle*Math.PI/360;
@@ -132,8 +192,8 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    : `A ${fmt(width)} wide barrier`
    : angle === 360 ? "A ward dome"
    : `A curved ward covering ${angle} degrees`;
- const description=effect.element==="ward" ? wardDescription : angle===0?'Affects the '+(travel?'destination':groupProjection?'displaced point':'caster'):rectified?(angle===30?`A ${fmt(width)} wide beam extending ${fmt(depth)}`:g.rect?.factor===1/3?`A square pyramid extending ${fmt(depth)} with a ${fmt(width)} wide base`:width===depth&&depth===height?`A ${fmt(width)} cube`:`A ${label(width)} × ${label(depth)} × ${label(height)} ${unit} ${shape.toLowerCase()}`):angle===360?`A sphere with a ${fmt(reach)} radius`:angle===180?`A hemisphere with a ${fmt(reach)} radius`:`A ${angle}° ${shape.toLowerCase()} extending ${fmt(reach)}`;
- return <>{null}<svg viewBox="0 0 240 205" width="100%" style={{display:'block',maxHeight:280,flexShrink:0}} aria-label="Manifestation coordinate plane"><g stroke={gold} strokeWidth=".5" opacity=".25">{ticks(xmin,xmax).map(x=><line key={x} x1={X(x)} x2={X(x)} y1={Y(-ymax)} y2={Y(ymax)}/>)}{ticks(-ymax,ymax).map(y=><line key={y} x1={X(xmin)} x2={X(xmax)} y1={Y(y)} y2={Y(y)}/>)}</g><g stroke={gold} opacity=".65"><line x1={X(xmin)} x2={X(xmax)} y1={oy} y2={oy}/><line x1={X(0)} x2={X(0)} y1={Y(-ymax)} y2={Y(ymax)}/></g>{(rainbow?[]:[...overlays]).sort((a,b)=>b.area-a.area).map((e,i)=>{const z=spellGeometry(0,0,angle,feet,rectified,e.area),r=round(z.radius)*scale,w=round(z.rect?.width??5)*scale,d=round(z.rect?.depth??z.radius)*scale;if(e.element==="ward"){
+ const description=effect.element==="ward" ? wardDescription : touch && angle === 0 ? "Affects a target you touch" : angle===0?'Affects the '+(travel?'destination':groupProjection?'displaced point':'target'):rectified?(angle===30?`A ${fmt(width)} wide beam extending ${fmt(depth)}`:g.rect?.factor===1/3?`A square pyramid extending ${fmt(depth)} with a ${fmt(width)} wide base`:width===depth&&depth===height?`A ${fmt(width)} cube`:`A ${label(width)} × ${label(depth)} × ${label(height)} ${unit} ${shape.toLowerCase()}`):angle===360?`A sphere with a ${fmt(reach)} radius`:angle===180?`A hemisphere with a ${fmt(reach)} radius`:`A ${angle}° ${shape.toLowerCase()} extending ${fmt(reach)}`;
+ return <>{(!touch || angle > 0) && <svg viewBox="0 0 240 205" width="100%" style={{display:'block',maxHeight:280,flexShrink:0}} aria-label="Manifestation coordinate plane"><g stroke={gold} strokeWidth=".5" opacity=".25">{ticks(xmin,xmax).map(x=><line key={x} x1={X(x)} x2={X(x)} y1={Y(-ymax)} y2={Y(ymax)}/>)}{ticks(-ymax,ymax).map(y=><line key={y} x1={X(xmin)} x2={X(xmax)} y1={Y(y)} y2={Y(y)}/>)}</g><g stroke={gold} opacity=".65"><line x1={X(xmin)} x2={X(xmax)} y1={oy} y2={oy}/><line x1={X(0)} x2={X(0)} y1={Y(-ymax)} y2={Y(ymax)}/></g>{(rainbow?[]:[...overlays]).sort((a,b)=>b.area-a.area).map((e,i)=>{const z=spellGeometry(0,0,angle,feet,rectified,e.area),r=round(z.radius)*scale,w=round(z.rect?.width??5)*scale,d=round(z.rect?.depth??z.radius)*scale;if(e.element==="ward"){
    const panelX=angle>=180?w/2:d;
    const rearX=panelX-d;
    return <g key={i} transform={`translate(${ox} ${oy})`} stroke={e.color} strokeWidth="2.5" fill="none">
@@ -144,13 +204,14 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
        :<path d={`M${r*Math.cos(t)} ${-r*Math.sin(t)} A${r} ${r} 0 ${angle>180?1:0} 1 ${r*Math.cos(t)} ${r*Math.sin(t)}`}/>}
    </g>;
  }
- return <g key={i} transform={`translate(${ox} ${oy})`} stroke={e.color} fill={e.color} fillOpacity=".18" strokeWidth="1.4">{angle===0?<circle r="3"/>:rectified?(z.rect?.factor===1/3?<path d={`M0 0L${d} ${-w/2}L${d} ${w/2}Z`}/>:<rect x={centered?-d/2:angle>=180?-(d-w/2):0} y={-w/2} width={d} height={w}/>):angle===360?<circle r={r}/>:<path d={`M0 0L${r*Math.cos(t)} ${-r*Math.sin(t)} A${r} ${r} 0 ${angle>180?1:0} 1 ${r*Math.cos(t)} ${r*Math.sin(t)}Z`}/>}</g>})}{rainbow&&['#ff5050','#ff993b','#ffe36b','#65cf80','#4299ff','#8270df','#b969e8'].map((c,i)=>{const z=spellGeometry(0,0,angle,feet,rectified,overlays.find(e=>e.element==='light')!.area),r=round(z.radius)*scale,a=-t+2*t*i/7,b=-t+2*t*(i+1)/7,w=round(z.rect?.width??5)*scale,d=round(z.rect?.depth??z.radius)*scale;return <path key={c} transform={`translate(${ox} ${oy})`} d={rectified?`M0 0L${d} ${-w/2+w*i/7}L${d} ${-w/2+w*(i+1)/7}Z`:`M0 0L${r*Math.cos(a)} ${r*Math.sin(a)} A${r} ${r} 0 0 1 ${r*Math.cos(b)} ${r*Math.sin(b)}Z`} fill={c} opacity=".65"/>})}{groupProjection>0&&<line x1={X(0)} x2={X(groupProjection)} y1={oy} y2={oy} stroke={gold} strokeDasharray="4 3"/>}{travel>0&&<g stroke={gold} fill="none"><path d={`M${X(groupProjection)} ${oy}H${ox}m-6 -4l6 4l-6 4`}/></g>}<circle cx={X(0)} cy={oy} r="3" fill={gold}/><circle cx={ox} cy={oy} r="2" fill={color}/><g fill="var(--text-secondary)" fontSize="8" textAnchor="middle">{ticks(xmin,xmax).filter((_,i)=>i%Math.max(1,Math.ceil(46/(step*scale)))===0).map(x=><text key={x} x={X(x)} y={Y(-ymax)+10}>{label(x)}</text>)}<text x="120" y="198">{step===5?'5 × 5 ft grid':`${fmt(step)} grid (zoomed out)`} · overhead view</text><text x={X(0)} y={oy-6}>Caster</text></g></svg><p><strong>{description}</strong></p>{groupProjection>0&&<p>Origin displaced {fmt(groupProjection)} from caster.</p>}{travel>0&&<p>Travel distance: {fmt(travel)} (direction chosen at casting).</p>}{detailed&&effect.element!=="ward"&&<p>Exact area: {g.area.toFixed(2)} ft² · radius: {g.radius.toFixed(2)} ft · volume: {g.volume===null?"Undefined":g.volume.toFixed(2)+" ft³"}</p>}</>;};
+ return <g key={i} transform={`translate(${ox} ${oy})`} stroke={e.color} fill={e.color} fillOpacity=".18" strokeWidth="1.4">{angle===0?<circle r="3"/>:rectified?(z.rect?.factor===1/3?<path d={`M0 0L${d} ${-w/2}L${d} ${w/2}Z`}/>:<rect x={centered?-d/2:angle>=180?-(d-w/2):0} y={-w/2} width={d} height={w}/>):angle===360?<circle r={r}/>:<path d={`M0 0L${r*Math.cos(t)} ${-r*Math.sin(t)} A${r} ${r} 0 ${angle>180?1:0} 1 ${r*Math.cos(t)} ${r*Math.sin(t)}Z`}/>}</g>})}{rainbow&&['#ff5050','#ff993b','#ffe36b','#65cf80','#4299ff','#8270df','#b969e8'].map((c,i)=>{const z=spellGeometry(0,0,angle,feet,rectified,overlays.find(e=>e.element==='light')!.area),r=round(z.radius)*scale,a=-t+2*t*i/7,b=-t+2*t*(i+1)/7,w=round(z.rect?.width??5)*scale,d=round(z.rect?.depth??z.radius)*scale;return <path key={c} transform={`translate(${ox} ${oy})`} d={rectified?`M0 0L${d} ${-w/2+w*i/7}L${d} ${-w/2+w*(i+1)/7}Z`:`M0 0L${r*Math.cos(a)} ${r*Math.sin(a)} A${r} ${r} 0 0 1 ${r*Math.cos(b)} ${r*Math.sin(b)}Z`} fill={c} opacity=".65"/>})}{groupProjection>0&&<line x1={X(0)} x2={X(groupProjection)} y1={oy} y2={oy} stroke={gold} strokeDasharray="4 3"/>}{travel>0&&<g stroke={gold} fill="none"><path d={`M${X(groupProjection)} ${oy}H${ox}m-6 -4l6 4l-6 4`}/></g>}<circle cx={X(0)} cy={oy} r="3" fill={gold}/><circle cx={ox} cy={oy} r="2" fill={color}/><g fill="var(--text-secondary)" fontSize="8" textAnchor="middle">{ticks(xmin,xmax).filter((_,i)=>i%Math.max(1,Math.ceil(46/(step*scale)))===0).map(x=><text key={x} x={X(x)} y={Y(-ymax)+10}>{label(x)}</text>)}<text x="120" y="198">{step===5?'5 × 5 ft grid':`${fmt(step)} grid (zoomed out)`} · overhead view</text>{!touch && <text x={X(0)} y={oy-6}>Caster</text>}</g></svg>}<p><strong>{description}</strong></p>{touch && angle > 0 && <p>Range: Touch</p>}{groupProjection>0&&<p>Origin displaced {fmt(groupProjection)} from caster.</p>}{travel>0&&<p>Travel distance: {fmt(travel)} (direction chosen at casting).</p>}{detailed&&effect.element!=="ward"&&<p>Exact area: {g.area.toFixed(2)} ft² · radius: {g.radius.toFixed(2)} ft · volume: {g.volume===null?"Undefined":g.volume.toFixed(2)+" ft³"}</p>}</>;};
  const groups=connectedGroups(parts.map(p=>p.id),visibleLinks);
- const canPrepare = allowPreparation && scope === "player" && parts.length > 0 &&
+ const canPrepare = allowPreparation && (!fromPrepared || allowSpellDuplication) && scope === "player" && parts.length > 0 &&
    !effects.some(effect => effect.warnings.length);
 
  function clearDraft() {
    setDraftId(crypto.randomUUID());
+   setFromPrepared(false);
    setRegisteredEdit(null);
    setReplacementId(null);
    setRegistryMessage("");
@@ -169,6 +230,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    if (!spell.inscription) return;
    const opened = openRegisteredInscription(spell.inscription);
    clearDraft();
+   history.current = { undo: [], redo: [] };
    setRegisteredEdit({ id: spell.id, name: spell.name, originalKey: inscriptionKey(spell.inscription) });
    setParts(opened.parts);
    setLinks(opened.links);
@@ -182,7 +244,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
  function saveRegistryUpdate() {
    if (!registeredEdit || !parts.length || effects.some(effect => effect.warnings.length)) return;
    const ids = parts.map(part => part.id);
-   const projection = 10 * effects.reduce((sum, effect) => sum + (effect.element === "force" ? 0 : effect.projection), 0);
+   const projection = originDistance(effects);
    const facts = candidateRules({ ids, effects, links: visibleLinks, angle, family, projection, duration: time });
    const inscription = { parts: positioned, links: visibleLinks, family, time, angle };
    setRegistryMessage("");
@@ -190,6 +252,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    try {
      const updated = replaceRegisteredInscription(loadRegistry(), registeredEdit.id, registeredEdit.originalKey, inscription, facts);
      saveRegistry(updated);
+     history.current = { undo: [], redo: [] };
      setRegisteredEdit({ ...registeredEdit, originalKey: inscriptionKey(inscription) });
      setRegistered(updated);
      setRegistryMessage(`${registeredEdit.name} updated in the Spell Registry.`);
@@ -198,8 +261,8 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    }
  }
 
- async function savePreparation() {
-   const name = preparationName?.trim();
+ async function savePreparation(registeredSpell?: RegisteredSpell) {
+   const name = (registeredSpell?.name ?? preparationName)?.trim();
    if (!canPrepare || !name || saving.current) return;
    saving.current = true;
    setPreparing(true);
@@ -210,10 +273,10 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    const manifestations = groups.map(ids => {
      const es = ids.map(id => effects[parts.findIndex(part => part.id === id)]);
      const edges = visibleLinks.filter(link => ids.includes(link.a.id) && ids.includes(link.b.id));
-     const projection = 10 * es.reduce((sum, effect) => sum + (effect.element === "force" ? 0 : effect.projection), 0);
-     const combat = combatProfile({ ids, effects: es, links: edges, angle, family, projection, duration: time });
+     const projection = originDistance(es);
+     const { combat, description } = resolveManifestation({ ids, effects: es, links: edges, angle, family, projection, duration: time });
      const results = interpret(es, ids, edges).results;
-     const effectName = combat.mental ? "Mental Ward" : results.map(result => result.name).join(" ? ") || es.map(effect => effect.nature).join(" ? ");
+     const effectName = combat.mental ? "Mental Ward" : results.map(result => result.name).join(" \u00b7 ") || es.map(effect => effect.nature).join(" \u00b7 ");
      const rawPower = Math.max(combat.power, combat.defense);
      const damageType = combat.power >= combat.defense && combat.type ? ` · ${combat.type}` : "";
      const power = rawPower > 0 ? `Power: ${Math.max(1, Math.round(rawPower))}${damageType}` : "";
@@ -224,16 +287,18 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
        if (effect.element === "light") return [`${fmt(Math.abs(effect.energy) * 100)} lumens ${effect.energy < 0 ? "suppressed" : "generated"}`];
        return [];
      });
-     return [effectName, ...quantities, power, combat.condition,
+     return [registeredSpell?.description.trim() || description || effectName, ...quantities, power, combat.condition,
        projection > 0 ? `Origin ${fmt(projection)} ft away` : "",
        combat.movement > 0 ? `Travel ${fmt(combat.movement)} ft` : ""].filter(Boolean).join(" · ");
    });
    try {
      await withPreparedSpellLock(() => prepareSpell(localStorage, draftId, {
        id: crypto.randomUUID(), name, inscription, strokeColors, manifestations,
+       ...(!registeredSpell && preparationNotes.trim() ? { notes: preparationNotes.trim() } : {}),
      }));
      clearDraft();
      setPreparationMessage(`${name} saved to your Grimoire.`);
+     if (registeredSpell) onPreparedRegisteredSpell?.();
    } catch (error) {
      setPreparationError(error instanceof Error ? error.message : "Could not save the prepared spell.");
    } finally {
@@ -241,11 +306,17 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
      setPreparing(false);
    }
  }
- const preview=<>{groups.map((ids,i)=>{const members=ids.map(id=>parts.findIndex(p=>p.id===id));const es=members.map(j=>effects[j]);const p=10*es.reduce((sum,e)=>sum+(e.element==="force"?0:e.projection),0);const edges=visibleLinks.filter(l=>ids.includes(l.a.id)&&ids.includes(l.b.id));const context={ids,effects:es,links:edges,angle,family,projection:p,duration:time};const inscription={parts:positioned.filter(q=>ids.includes(q.id)),links:edges,family,time,angle};const recognizedSpell=recognizeSpell(context,inscription);const combat=combatProfile(context);const description=describeManifestation(context,combat);const rawPower=Math.max(combat.power,combat.defense);const power=rawPower>0?Math.max(1,Math.round(rawPower)):0;return <div key={ids.join("-")} className="spell-math">{recognizedSpell&&<h3>{recognizedSpell.name}</h3>}{scope!=="practice"&&!registeredEdit&&!es.some(e=>e.warnings.length)&&<button onClick={()=>setRegistration({id:ids.join("-"),rules:candidateRules(context),inscription})}>{scope==="dm"?"Register Spell":"Submit Spell"}</button>}{registration?.id===ids.join("-")&&(scope==="dm"?<RegistryEditor inscription={registration.inscription} rules={registration.rules} onSave={()=>setRegistration(null)} onCancel={()=>setRegistration(null)}/>:<SubmissionEditor rules={registration.rules} inscription={registration.inscription} onClose={()=>setRegistration(null)}/>)}{i===0&&<p>Ink Cost: {ink.toFixed(2)} units</p>}<p>{members.map(j=>parts[j].sigil.name).join(" · ")}</p><p>Duration: {durations[time]}</p>{power>0&&<p>Power: {power}{combat.power>=combat.defense&&combat.type&&<> · Damage Type: {combat.type}</>}</p>}{es.filter(e=>["water","matter","air","light"].includes(e.element)).map((e,j)=><p key={j}>{e.element==="water"?`${fmt(e.energy)} gal water`:e.element==="matter"?`${fmt(e.energy*5)} lb matter`:e.element==="air"?`${fmt(e.intensity*5)} mph wind`:`${fmt(Math.abs(e.energy)*100)} lumens ${e.energy<0?"suppressed":"generated"}`}</p>)}{description ? <><p>{description}</p>{recognizedSpell?.description.trim() && recognizedSpell.description !== description && <details>
-   <summary>Registered description</summary>
-   <p>{recognizedSpell.description}</p>
- </details>}</>
- : <p>{recognizedSpell?.description ?? (combat.mental ? "Mental Ward" : interpret(es,ids,edges).results.map(r=>r.name).join(" · ") || es.map(e=>e.nature).join(" · "))} {combat.condition && `Condition: ${combat.condition}.`}</p>}{renderGeometry(prismatic(context)?es.find(e=>e.element==="light")!:(es.find(e=>e.element==="ward")??es.reduce((a,b)=>a.area>=b.area?a:b)),p,prismatic(context)?es.filter(e=>e.element==="light"):es,prismatic(context),combat.movement)}{detailed&&<><h3>Mathematical Analysis</h3>{members.map(j=><p key={parts[j].id}>{parts[j].sigil.name}: {fmt(effects[j].baseEnergy)} × {fmt(effects[j].affinity)} = {fmt(effects[j].energy)}; area factor = {fmt(effects[j].area)}; Intensity = {fmt(effects[j].energy)} / {fmt(effects[j].area)} = {fmt(effects[j].intensity)}</p>)}{power>0&&<p>Power: {fmt(rawPower)} → {power}</p>}</>}</div>})}</>;
+ const preview=<>{groups.map((ids,i)=>{const members=ids.map(id=>parts.findIndex(p=>p.id===id));const es=members.map(j=>effects[j]);const p=originDistance(es);const edges=visibleLinks.filter(l=>ids.includes(l.a.id)&&ids.includes(l.b.id));const context={ids,effects:es,links:edges,angle,family,projection:p,duration:time};const inscription={parts:positioned.filter(q=>ids.includes(q.id)),links:edges,family,time,angle};const recognizedSpell=recognizeSpell(context,inscription);const registeredDescription=recognizedSpell?.description.trim();const {combat,description,stages,refractingSigils,propelledWater}=resolveManifestation(context);const propelled=es.filter((_,index)=>propelledWater.has(ids[index]));const colorSpray=recognizedSpell?.name.trim().toLowerCase()==="color spray";const spectral=es.filter((effect,index)=>refractingSigils.has(ids[index])||(colorSpray&&effect.element==="light"&&effect.energy>0));const rawPower=Math.max(combat.power,combat.defense);const power=rawPower>0?Math.max(1,Math.round(rawPower)):0;return <div key={ids.join("-")} className="spell-math"><div className="spell-manifestation-text">{recognizedSpell&&<h3>{recognizedSpell.name}</h3>}{import.meta.env.MODE!=="player"&&scope!=="practice"&&!registeredEdit&&!recognizedSpell&&!es.some(e=>e.warnings.length)&&<button onClick={()=>setRegistration({id:ids.join("-"),rules:candidateRules(context),inscription})}>{scope==="dm"?"Register Spell":"Submit Spell"}</button>}{!recognizedSpell&&registration?.id===ids.join("-")&&(scope==="dm"?<RegistryEditor inscription={registration.inscription} rules={registration.rules} onSave={()=>setRegistration(null)} onCancel={()=>setRegistration(null)}/>:<SubmissionEditor rules={registration.rules} inscription={registration.inscription} onClose={()=>setRegistration(null)}/>)}{i===0&&<p>Ink Cost: {ink.toFixed(2)} units</p>}<p>{members.map(j=>parts[j].sigil.name).join(" · ")}</p><p>Duration: {durations[time]}</p>{power>0&&<p>Power: {power}{combat.power>=combat.defense&&combat.type&&<> · Damage Type: {combat.type}</>}</p>}{es.filter(e=>["water","matter","air","light"].includes(e.element)).map((e,j)=><p key={j}>{e.element==="water"?`${fmt(e.energy)} gal water`:e.element==="matter"?`${fmt(e.energy*5)} lb matter`:e.element==="air"?`${fmt(e.intensity*5)} mph wind`:`${fmt(Math.abs(e.energy)*100)} lumens ${e.energy<0?"suppressed":"generated"}`}</p>)}<p>{registeredDescription || description ||
+   (combat.mental ? "Mental Ward" : interpret(es,ids,edges).results.map(result => result.name).join(" \u00b7 ") || es.map(effect => effect.nature).join(" \u00b7 "))}</p>
+ {combat.condition && <p>Condition: {combat.condition}.</p>}
+{stages.length > 0 && <details>
+   <summary>Stage breakdown</summary>
+   <ul>
+     {stages.map(({ stage, connection, result }) => <li key={connection}>
+       <strong>Stage {stage} &middot; {connection}</strong><br />{result}
+     </li>)}
+   </ul>
+ </details>}</div><div className="spell-manifestation-geometry">{renderGeometry(spectral[0]??propelled[0]??(es.find(e=>e.element==="ward")??es.reduce((a,b)=>a.area>=b.area?a:b)),p,spectral.length?spectral:es.length===2&&propelled.length?propelled:es,spectral.length>0,combat.movement)}</div>{detailed&&<div className="spell-manifestation-math"><h3>Mathematical Analysis</h3>{members.map(j=><p key={parts[j].id}>{parts[j].sigil.name}: {fmt(effects[j].baseEnergy)} × {fmt(effects[j].affinity)} = {fmt(effects[j].energy)}; area factor = {fmt(effects[j].area)}; Intensity = {fmt(effects[j].energy)} / {fmt(effects[j].area)} = {fmt(effects[j].intensity)}</p>)}{power>0&&<p>Power: {fmt(rawPower)} → {power}</p>}</div>}</div>})}</>;
  return <div className="rune-creator practice-page spell-workshop" inert={preparing}><aside className="rune-library workshop-library">
  {scope === "dm" && <nav className="workshop-library-switch" aria-label="Lab libraries">
    <button type="button" aria-pressed={library === "sigils"} onClick={() => setLibrary("sigils")}>Sigils</button>
@@ -274,7 +345,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    {replacementId && <p role="status">Choose a replacement for {parts.find(part => part.id === replacementId)?.sigil.name}.</p>}
    {!saved.length && <p>Save a sigil in Sigil Creation first.</p>}
    {saved.map(sigil => <div className="workshop-sigil-card" key={sigil.id}>
-     <svg viewBox="-40 -40 80 80" width="64">{drawing(sigil, 36)}</svg>
+     <SigilThumbnail sigil={sigil} colors={recognized(sigil).strokeColors} />
      <div><strong>{sigil.name}</strong></div>
      <div className="sigil-card-actions">
        <button type="button" disabled={!replacementId && parts.length >= capacity} onClick={() => add(sigil)}
@@ -285,10 +356,28 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
      </div>
    </div>)}
  </section>}
- </aside><div className="rune-workspace"><div className="rune-toolbar"><label><select aria-label="Spell border" className="practice-sigil-name" value={family} onChange={e=>setFamily(e.target.value as "radial"|"rectilinear")}><option value="radial">Radial</option><option value="rectilinear">Rectilinear</option></select></label><button className={mode==='application'?'selected':''} onClick={()=>{setMode('application');setPort(null)}} aria-label="Directional connection">→</button><button className={mode==='erase'?'selected':''} onClick={()=>{setMode('erase');setPort(null)}}>Erase</button><button onClick={()=>{clearDraft();setPreparationMessage("");}}>Clear</button></div><section className="matrix-container"><svg ref={svg} viewBox="0 0 440 440" width="100%" style={{maxHeight:"65vh",touchAction:'none'}}>
+ </aside><div className="rune-workspace"><div className="rune-toolbar"><label><select aria-label="Spell border" className="practice-sigil-name" value={family} onChange={e=>{rememberEdit();setFamily(e.target.value as "radial"|"rectilinear")}}><option value="radial">Radial</option><option value="rectilinear">Rectilinear</option></select></label><button className={mode==='application'?'selected':''} onClick={()=>{setMode('application');setPort(null)}} aria-label="Directional connection">→</button><button className={mode==='erase'?'selected':''} onClick={()=>{setMode('erase');setPort(null)}}>Erase</button><button onClick={()=>{if(parts.length || links.length || time || angle || registeredEdit) rememberEdit();clearDraft();setPreparationMessage("");}}>Clear</button>{scope !== "dm" && <CastingCircleHelp />}</div><section className="matrix-container"><svg ref={svg} viewBox="0 0 440 440" width="100%" style={{maxHeight:"65vh",touchAction:'none'}}>
  
- <defs><marker id="spell-arrow" markerWidth="7" markerHeight="7" refX="3" refY="3" orient="auto"><path d="M0 0L4 3L0 6" fill="none" stroke={gold} strokeWidth="1"/></marker><marker id="spell-mutual" markerWidth="16" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M2 4L6 1M2 4L6 7M14 4L10 1M14 4L10 7" fill="none" stroke={gold} strokeWidth="1"/></marker></defs><circle cx="220" cy="220" r="195" fill="none" stroke={gold}/> <CastingOrnaments family={family} /><Lens radius={162} value={angle} onChange={setAngle} label="Aperture Lens" color={gold}/><Lens radius={SPELL_TEMPORAL_RADIUS} value={time*30} onChange={v=>setTime(v/30)} label="Temporal Lens" thick color={gold}/>
- {visibleLinks.map(l=>{const r=route(l.a,l.b);const mutual=visibleLinks.some(q=>q.a.id===l.b.id&&q.b.id===l.a.id);if(mutual&&l.a.id>l.b.id)return null;return <g key={l.a.id+l.b.id}><path d={r.path} fill="none" stroke={gold} strokeWidth="1.8" markerMid={mutual?"url(#spell-mutual)":"url(#spell-arrow)"}/><path d={r.path} fill="none" stroke="transparent" strokeWidth="12" style={{cursor:mode==='erase'?'pointer':'default'}} onClick={()=>{if(mode==='erase')setLinks(old=>old.filter(q=>q!==l&&!(mutual&&q.a.id===l.b.id&&q.b.id===l.a.id)))}}/></g>})}
+ <defs><marker id="spell-arrow" markerWidth="7" markerHeight="7" refX="3" refY="3" orient="auto"><path d="M0 0L4 3L0 6" fill="none" stroke={gold} strokeWidth="1"/></marker></defs><circle cx="220" cy="220" r="195" fill="none" stroke={gold}/> <CastingOrnaments family={family} /><Lens radius={162} value={angle} onChange={(value, firstChange)=>{if(firstChange) rememberEdit();setAngle(value)}} label="Aperture Lens" color={gold}/><Lens radius={SPELL_TEMPORAL_RADIUS} value={time*30} onChange={(value, firstChange)=>{if(firstChange) rememberEdit();setTime(value/30)}} label="Temporal Lens" thick color={gold}/>
+ {visibleLinks.map(link => {
+   const reciprocal = visibleLinks.some(other => other.a.id === link.b.id && other.b.id === link.a.id);
+   const arrows = link.stage ?? 1;
+   const { path, hitPath } = route(link.a, link.b, arrows, reciprocal);
+   function editConnection() {
+     rememberEdit();
+     setPort(null);
+     setLinks(current => mode === "erase" ? current.filter(other => other !== link)
+       : current.map(other => other === link ? { ...other, stage: arrows >= connectionStageLimit ? 0 : arrows + 1 } : other));
+   }
+   return <g key={JSON.stringify([link.a.id, link.b.id])}>
+     <path d={path} fill="none" stroke={gold} strokeWidth="1.8" markerMid="url(#spell-arrow)" pointerEvents="none" />
+     <path d={hitPath} fill="none" stroke="transparent" strokeWidth="14" style={{cursor:"pointer"}}
+       role="button" tabIndex={0} aria-label={`${mode === "erase" ? "Erase" : "Change stage of"} connection from ${parts.find(part => part.id === link.a.id)?.sigil.name} to ${parts.find(part => part.id === link.b.id)?.sigil.name}. Arrowheads: ${arrows}`}
+       onClick={editConnection} onKeyDown={event => {
+         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); editConnection(); }
+       }} />
+   </g>;
+ })}
  {port&&neighbors(port.id,port.target)&&<path d={route(port,{id:port.target,target:port.id}).path} fill="none" stroke={gold} strokeDasharray="4 3" pointerEvents="none"/>}
  {positioned.map(p=><g key={p.id}><g transform={`translate(${p.x} ${p.y})`}><circle r={radius} fill="transparent" stroke={replacementId === p.id ? gold : "none"} strokeDasharray="4 3"
    style={{cursor: mode === "erase" || registeredEdit ? "pointer" : "default"}}
@@ -304,25 +393,36 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
    onClick={() => {
      if (mode === "erase") remove(p.id);
      else if (registeredEdit) setReplacementId(current => current === p.id ? null : p.id);
-   }} /><g pointerEvents="none">{drawing(p.sigil,radius)}</g></g>{positioned.filter(q=>neighbors(p.id,q.id)).map(q=>{const v={id:p.id,target:q.id},xy=endpoint(v);return <g key={q.id} role="button" tabIndex={0} aria-label={`Connection from ${p.sigil.name} toward ${q.sigil.name}`} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();connect(v)}}} onClick={()=>connect(v)} style={{cursor:'pointer'}}><circle cx={xy.x} cy={xy.y} r="6" fill="transparent"/><circle cx={xy.x} cy={xy.y} r={port?.id===p.id&&port.target===q.id?4:2.5} fill={gold}/></g>})}</g>)}
+   }} /><g pointerEvents="none"><SigilDrawing sigil={p.sigil} colors={recognized(p.sigil).strokeColors} radius={radius} glow /></g></g>{positioned.filter(q=>neighbors(p.id,q.id)).map(q=>{const v={id:p.id,target:q.id},xy=endpoint(v);return <g key={q.id} role="button" tabIndex={0} aria-label={`Connection from ${p.sigil.name} toward ${q.sigil.name}`} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();connect(v)}}} onClick={()=>connect(v)} style={{cursor:'pointer'}}><circle cx={xy.x} cy={xy.y} r="6" fill="transparent"/><circle cx={xy.x} cy={xy.y} r={port?.id===p.id&&port.target===q.id?4:2.5} fill={gold}/></g>})}</g>)}
  </svg></section><div className="matrix-information">{effects.some(effect => effect.element === "ward") ? "Ward" : shape} · {angle}° · {durations[time]} · {parts.length}/{capacity} sigils</div></div><aside className="rune-library workshop-analysis"><section className="library-group"><h2>Manifestation</h2>
  {registeredEdit && <div className="prepared-save">
-   <h3>{registeredEdit.name}</h3>
+   <h3>Editing {registeredEdit.name}</h3>
    <p>Select a placed sigil to replace it without changing its links.</p>
    <button type="button" disabled={!parts.length || effects.some(effect => effect.warnings.length)}
      onClick={saveRegistryUpdate}>Update Registered Spell</button>
    {registryMessage && <p role="status">{registryMessage}</p>}
    {registryError && <p role="alert">{registryError}</p>}
  </div>}
- {canPrepare && preparationName === null && <button type="button" onClick={() => {
-   setPreparationName(groups.length === 1 ? recognizeSpell({
-     ids: groups[0], effects, links: visibleLinks, angle, family, projection: 0, duration: time,
-   }, { parts: positioned, links: visibleLinks, family, time, angle })?.name ?? "" : "");
+ {fromPrepared && !allowSpellDuplication && parts.length > 0 && <p>Opened from Grimoire. Clear the circle to draw and prepare another copy.</p>}
+ {!parts.length?<p>Add a sigil to begin.</p>:<>{preview}</>}
+ <div className="preparation-footer">
+ {canPrepare && preparationName === null && <button type="button" disabled={preparing} onClick={() => {
+   const registeredSpell = groups.length === 1 ? recognizeSpell({
+     ids: groups[0], effects, links: visibleLinks, angle, family, projection: originDistance(effects), duration: time,
+   }, { parts: positioned, links: visibleLinks, family, time, angle }) : undefined;
+   if (registeredSpell) {
+     void savePreparation(registeredSpell);
+     return;
+   }
+   setPreparationNotes("");
+   setPreparationName("");
    setPreparationMessage("");
+   setPreparationError("");
  }}>Save to Grimoire</button>}
- {canPrepare && preparationName !== null && <form className="registry-editor prepared-save"
+ {canPrepare && preparationName !== null && <form className="registry-editor prepared-save inscription"
    onSubmit={event => { event.preventDefault(); void savePreparation(); }}>
    <label>Spell name<input autoFocus value={preparationName} onChange={event => setPreparationName(event.target.value)} /></label>
+   <label>Notes (optional)<textarea value={preparationNotes} onChange={event => setPreparationNotes(event.target.value)} rows={3} /></label>
    <div className="registry-editor-actions">
      <button type="submit" disabled={!preparationName.trim() || preparing}>Save Spell</button>
      <button type="button" onClick={() => {setPreparationName(null);setPreparationError("");}}>Cancel</button>
@@ -330,5 +430,6 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,d
  </form>}
  {preparationMessage && <p role="status">{preparationMessage}</p>}
  {preparationError && <p role="alert">{preparationError}</p>}
- {!parts.length?<p>Add a sigil to begin.</p>:<>{preview}</>}</section></aside></div>
+ </div>
+ </section></aside></div>
 }

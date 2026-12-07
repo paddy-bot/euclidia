@@ -14,7 +14,7 @@ export default function Navigation({
   page,
   section, allowGrimoire, onChange,
 }: NavigationProps) {
-  const tabs: {id:Section;label:string}[] = page === "dm" ? [
+  const tabs: {id:Section;label:string}[] = page !== "player" ? [
     {id:"lab",label:"Lab"},{id:"runes",label:"Rune Registry"},{id:"registry",label:"Spell Registry"},{id:"settings",label:"Game Settings"}
   ] : [{id:"lab",label:"Lab"}, ...(allowGrimoire ? [{id:"book" as const,label:"Grimoire"}] : [])];
 

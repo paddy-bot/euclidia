@@ -26,10 +26,10 @@ export const DEFAULT_APPEARANCE: AppearanceSettings = {
 
 /* Persistent storage */
 
-const STORAGE_KEY = "witchcraft.appearance.v2";
+const STORAGE_KEY = "euclidia.appearance.v2";
 
 const LEGACY_STORAGE_KEY =
-  "witchcraft.appearance.v1";
+  "euclidia.appearance.v1";
 
 /* Load appearance settings */
 

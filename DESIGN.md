@@ -1,8 +1,8 @@
-# Witchcraft — Magic System Design
+# Euclidia — Magic System Design
 
 ## 1. Design Philosophy
 
-Witchcraft is a geometric, rule-based magic system inspired by Witch Hat Atelier.
+Euclidia is a geometric, rule-based magic system inspired by Witch Hat Atelier.
 
 Magic is not a collection of predetermined abilities. It is a language that can be learned, understood, and manipulated.
 
@@ -232,7 +232,7 @@ Concentration may increase intensity without increasing total available magical 
 
 Displaces a manifestation or contributes to directed travel.
 
-Each Displacement rune contributes 10 feet.
+Each Displacement rune contributes 15 feet.
 
 The distinction between origin displacement and travel distance is important:
 
@@ -701,7 +701,7 @@ The Spell Registry manages active spells, inactive spells, and pending submissio
 
 The following combat mechanics are established design intentions. Their complete implementation is planned.
 
-Witchcraft does not rely on conventional Dungeons & Dragons saving throws.
+Euclidia does not rely on conventional Dungeons & Dragons saving throws.
 
 Instead, magical combat emphasizes preparation, understanding, positioning, and counterplay.
 
@@ -861,7 +861,7 @@ The long-term goal is synchronized inscription data rather than ordinary screen 
 
 ## 22. Design Authority and Implementation Status
 
-This document records the intended design of Witchcraft.
+This document records the intended design of Euclidia.
 
 It distinguishes established principles from proposed mechanics that require further development.
 
@@ -876,4 +876,4 @@ If the implementation conflicts with this document:
 
 Do not silently resolve substantial design discrepancies.
 
-Witchcraft is intended to remain an extensible system in which complex magical behavior emerges from consistent fundamental laws.
+Euclidia is intended to remain an extensible system in which complex magical behavior emerges from consistent fundamental laws.

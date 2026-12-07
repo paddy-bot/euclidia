@@ -1,10 +1,10 @@
 import {THEME_AFFINITY} from "./settings/themes";
-import { useEffect, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 
 import Navigation from "./components/Navigation";
 import SettingsPanel from "./components/SettingsPanel";
-import DungeonMaster from "./components/DungeonMaster";
 import PlayerArea from "./components/PlayerArea";
+import Wordmark from "./components/Wordmark";
 
 import type { Page, Section } from "./components/Navigation";
 
@@ -22,10 +22,12 @@ import {
 
 import "./App.css";
 
+const DungeonMaster = import.meta.env.MODE === "player" ? null : lazy(() => import("./components/DungeonMaster"));
+
 // Preserve the retired Practice workspace in the DM lab if no DM copy exists.
-function migratePractice(){for(const suffix of ['Sigils','Drawing','Mode','Workshop','Name','Edit','SpellDraft']){const old=`witchcraft.practice${suffix}.v1`,next=`witchcraft.dmWorkshop${suffix}.v1`;try{const value=localStorage.getItem(old);if(value!==null&&localStorage.getItem(next)===null)localStorage.setItem(next,value)}catch{}}}
+function migratePractice(){for(const suffix of ['Sigils','Drawing','Mode','Workshop','Name','Edit','SpellDraft']){const old=`euclidia.practice${suffix}.v1`,next=`euclidia.dmWorkshop${suffix}.v1`;try{const value=localStorage.getItem(old);if(value!==null&&localStorage.getItem(next)===null)localStorage.setItem(next,value)}catch{}}}
 migratePractice();
-export default function App() {
+export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSignOut?: () => void }) {
   const [appearance, setAppearance] =
     useState(loadAppearance);
 
@@ -35,10 +37,17 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] =
     useState(false);
 
-  const [page, setPage] =
-    useState<Page>(() => {try{return localStorage.getItem("witchcraft.interfaceView.v1")==="player"?"player":"dm"}catch{return "dm"}});
+  const [localPage, setPage] =
+    useState<Page>(() => {try{return localStorage.getItem("euclidia.interfaceView.v1")==="player"?"player":"dm"}catch{return "dm"}});
   const [section,setSection]=useState<Section>("lab");
-  function switchView(next:Page){if(next===page)return;setPage(next);setSection("lab");try{localStorage.setItem("witchcraft.interfaceView.v1",next)}catch{}setSettingsOpen(false)}
+  const page = accessPage ?? localPage;
+  function switchView(next: Page) {
+    if (next === page || accessPage) return;
+    setPage(next);
+    try { localStorage.setItem("euclidia.interfaceView.v1", next); } catch { /* View is still available for this session. */ }
+    setSection("lab");
+    setSettingsOpen(false);
+  }
 
   /* Apply and save appearance settings */
 
@@ -169,9 +178,7 @@ export default function App() {
         {/* Application header */}
 
         <header className="app-header">
-          <h1 className="app-title">
-            WΙΤCHCRΛFT
-          </h1>
+          <Wordmark />
 
           <Navigation
             page={page}
@@ -179,6 +186,7 @@ export default function App() {
             allowGrimoire={gameSettings.allowGrimoire}
             onChange={setSection}
           />
+
 
           <p className="app-subtitle">
             {page === "player" ? "Player" : "Game Master"}
@@ -188,13 +196,15 @@ export default function App() {
         {page === "player" && <PlayerArea section={section} onSectionChange={setSection} settings={gameSettings} affinityElement={THEME_AFFINITY[appearance.theme]}/>}
         {/* Game Master dashboard */}
 
-        {page === "dm" && (
+        {DungeonMaster && page === "dm" && (
+          <Suspense fallback={null}>
           <DungeonMaster
             section={section}
             settings={gameSettings}
             affinityElement={THEME_AFFINITY[appearance.theme]}
             onChange={setGameSettings}
           />
+          </Suspense>
         )}
 
       </main>
@@ -205,7 +215,8 @@ export default function App() {
         <SettingsPanel
           settings={appearance}
           page={page}
-          onViewChange={switchView}
+          onViewChange={accessPage ? undefined : switchView}
+          onSignOut={onSignOut}
           onChange={setAppearance}
           onClose={() => setSettingsOpen(false)}
         />

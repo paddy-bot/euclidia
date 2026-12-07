@@ -20,7 +20,7 @@ const { evaluate } = await import("../src/engine/evaluation.ts");
 const { combatProfile } = await import("../src/engine/combat.ts");
 const { inferRuneCategory } = await import("../src/engine/runes.ts");
 const { interpret } = await import("../src/engine/interpretation.ts");
-const { describeManifestation, describeWard } = await import("../src/engine/manifestationDescription.ts");
+const { describeManifestation, describeManifestationStages, describeWard, resolveManifestation } = await import("../src/engine/manifestationDescription.ts");
 hooks.deregister();
 
 const vertices = new Map(generateMatrixPoints(5).map(({ id, x, y }) => [id, { x, y }]));
@@ -266,7 +266,7 @@ test("Force still propels effects and only Ward provides linked mental defense",
   const context = { ids: ["source", "target"], links: [{ a: { id: "source" }, b: { id: "target" }, kind: "application" }],
     angle: 30, family: "rectilinear", projection: 0 };
   const propelled = combatProfile({ ...context, effects: [forceEffect, water] });
-  assert.equal(propelled.movement, 20);
+  assert.equal(propelled.movement, 30);
   assert.equal(propelled.power, 4);
   assert.equal(propelled.defense, 0);
   assert.equal(combatProfile({ ...context, effects: [forceEffect, psychic] }).mental, false);
@@ -295,7 +295,7 @@ test("only a caster-centered zero-aperture ward becomes mental without Psychic",
   const forceEffect = { ...effect, element: "force", projection: 1 };
   const carried = combatProfile({ ...ward, ids: ["ward", "force"], effects: [effect, forceEffect],
     links: [{ a: { id: "force" }, b: { id: "ward" }, kind: "application" }] });
-  assert.equal(carried.movement, 10);
+  assert.equal(carried.movement, 15);
   assert.equal(carried.mental, false);
 });
 
@@ -323,19 +323,21 @@ test("Create Water wording stays general as volume changes", () => {
   assert.equal(describeManifestation(empty, combatProfile(empty)), "This inscription produces no water.");
 });
 
-test("linked Force and Heat leave combination wording to the existing interpretation", () => {
+test("directed Force and Heat generate prose only when Force drives Heat", () => {
   const heat = { element: "heat", energy: 6, intensity: 6, projection: 0, area: 1, nature: "Fire", warnings: [] };
   const force = { ...heat, element: "force", projection: 6, nature: "Directed Force" };
   const context = { ids: ["force", "heat"], effects: [force, heat], angle: 0, family: "radial", projection: 0,
     links: [{ a: { id: "force" }, b: { id: "heat" }, kind: "application" }] };
-  assert.equal(describeManifestation(context, combatProfile(context)), undefined);
+  assert.equal(describeManifestation(context, combatProfile(context)), "You use magical force to propel fire.");
+  const reversed = { ...context, links: [{ a: { id: "heat" }, b: { id: "force" }, kind: "application" }] };
+  assert.equal(describeManifestation(reversed, combatProfile(reversed)), undefined);
 });
 
 test("every fundamental element has generic wording for a valid standalone sigil", () => {
   const base = { energy: 2, intensity: 2, projection: 0, area: 1, nature: "", warnings: [] };
   const cases = [
     ["heat", /warm the affected area/], ["water", /conjure water/], ["matter", /conjure solid matter/],
-    ["air", /flow of air/], ["light", /create light/], ["force", /impart motion/],
+    ["air", /flow of air/], ["light", /emit light/], ["force", /impart motion/],
     ["psychic", /influence on the mind/], ["ward", /magical barrier/],
   ];
   const context = { ids: ["sigil"], links: [], angle: 30, family: "radial", projection: 0 };
@@ -344,9 +346,70 @@ test("every fundamental element has generic wording for a valid standalone sigil
     assert.match(describeManifestation(spell, combatProfile(spell)), wording);
   }
   const negativeLight = { ...context, effects: [{ ...base, element: "light", energy: -1 }] };
-  assert.match(describeManifestation(negativeLight, combatProfile(negativeLight)), /suppress ambient light/);
+  assert.match(describeManifestation(negativeLight, combatProfile(negativeLight)), /magical darkness/);
   const negativeHeat = { ...context, effects: [{ ...base, element: "heat", intensity: -1 }] };
   assert.match(describeManifestation(negativeHeat, combatProfile(negativeHeat)), /cooling the affected area/);
   const invalid = { ...context, effects: [{ ...base, element: "heat", warnings: ["Invalid Geometry"] }] };
   assert.equal(describeManifestation(invalid, combatProfile(invalid)), undefined);
+});
+
+test("Cold before Light refracts through ice only if the existing freezing threshold is met", () => {
+  const base = { energy: 1, intensity: 1, projection: 0, area: 1, nature: "", warnings: [] };
+  const cold = { ...base, element: "heat", energy: -5, intensity: -5 };
+  const water = { ...base, element: "water" };
+  const light = { ...base, element: "light" };
+  const context = { ids: ["cold", "water", "light"], effects: [cold, water, light], angle: 60, family: "radial", projection: 0,
+    links: [
+      { a: { id: "cold" }, b: { id: "water" }, kind: "application", stage: 1 },
+      { a: { id: "light" }, b: { id: "water" }, kind: "application", stage: 2 },
+    ] };
+  assert.equal(describeManifestation(context, combatProfile(context)), "You freeze the water, then refract light through the ice.");
+  assert.equal(combatProfile(context).condition, "Blinded while exposed");
+
+  const chilled = { ...context, effects: [{ ...cold, energy: -3 }, water, light] };
+  assert.equal(describeManifestation(chilled, combatProfile(chilled)), "You cool the water, then refract light through it.");
+  const reversed = { ...context, links: context.links.map(link => ({ ...link, stage: 3 - link.stage })) };
+  assert.equal(describeManifestation(reversed, combatProfile(reversed)), "You refract light through the water, then freeze it.");
+  assert.equal(combatProfile(reversed).condition, "");
+  assert.deepEqual(describeManifestationStages(context, combatProfile(context)).map(step => step.result),
+    ["The result is ice.", "Light refracts through the ice."]);
+  assert.deepEqual(describeManifestationStages(chilled, combatProfile(chilled)).map(step => step.result),
+    ["The result is chilled water.", "Light refracts through the chilled water."]);
+  assert.deepEqual(describeManifestationStages(reversed, combatProfile(reversed)).map(step => step.result),
+    ["Light refracts through the water.", "The result is ice."]);
+});
+
+test("Light with no displacement targets by touch regardless of aperture", () => {
+  const light = { element: "light", energy: 1, intensity: 1, projection: 0, area: 1, nature: "Light", warnings: [] };
+  const context = { ids: ["light"], effects: [light], links: [], angle: 0, family: "radial", projection: 0 };
+  assert.equal(describeManifestation(context, combatProfile(context)), "You cause a target you touch to emit light.");
+  const area = { ...context, angle: 60 };
+  assert.equal(describeManifestation(area, combatProfile(area)), "You cause a target you touch to emit light.");
+  const distant = { ...area, projection: 10 };
+  assert.equal(describeManifestation(distant, combatProfile(distant)), "You create light.");
+
+  const darkness = { ...area, angle: 360, duration: 7, effects: [{ ...light, energy: -2 }] };
+  assert.match(describeManifestation(darkness, combatProfile(darkness)), /spreads from an object or point you touch and fills the area.*moves with it/);
+  const displaced = { ...darkness, projection: 60 };
+  assert.equal(describeManifestation(displaced, combatProfile(displaced)),
+    "For the duration, magical darkness spreads from a point within range and fills the area. Light of greater strength can dispel this darkness.");
+});
+
+test("Water Jet uses Force intensity for Power and Displacement for travel", () => {
+  const water = { element: "water", energy: 1, intensity: 1, projection: 0, area: 1, nature: "Water", warnings: [] };
+  const force = { ...water, element: "force", energy: 3, intensity: 3, projection: 6 };
+  const context = { ids: ["force", "water"], effects: [force, water], angle: 0, family: "radial", projection: 0,
+    links: [{ a: { id: "force" }, b: { id: "water" }, kind: "application", stage: 2 }] };
+  const jet = resolveManifestation(context);
+  assert.equal(jet.combat.power, 3);
+  assert.equal(jet.combat.type, "bludgeoning");
+  assert.equal(jet.combat.movement, 90);
+  assert.deepEqual([...jet.propelledWater], ["water"]);
+  assert.equal(jet.stages[0].stage, 2);
+  assert.equal(jet.stages[0].connection, "Force \u2192 Water");
+  assert.match(jet.description, /water jet/);
+  const current = resolveManifestation({ ...context, effects: [{ ...force, intensity: 2 }, { ...water, energy: 15 }] });
+  assert.equal(current.combat.power, 0);
+  assert.equal(current.combat.movement, 90);
+  assert.match(current.description, /current/);
 });

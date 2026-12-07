@@ -1,10 +1,13 @@
-﻿import type { Inscription } from "./inscription";
+import { DISPLACEMENT_FEET } from "./elementalLaws";
+import type { Inscription } from "./inscription";
 
-const key = "witchcraft.preparedSpells.v1";
+const key = "euclidia.preparedSpells.v1";
 
 export interface PreparedSpell {
   id: string;
   name: string;
+  notes?: string;
+  copyOf?: string;
   inscription: Inscription;
   manifestations: string[];
   strokeColors: Record<string, Record<number, string>>;
@@ -14,6 +17,7 @@ interface PreparedLibrary {
   version: 1;
   spells: PreparedSpell[];
   savedDrafts: string[];
+  displacementFeetPerRune?: number;
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -25,7 +29,20 @@ function readLibrary(storage: Store): PreparedLibrary {
   if (library?.version !== 1 || !Array.isArray(library.spells) || !Array.isArray(library.savedDrafts)) {
     throw new Error("The prepared spell library could not be read.");
   }
-  return library;
+  const priorDistance = library.displacementFeetPerRune ?? 10;
+  if (priorDistance === DISPLACEMENT_FEET) return library;
+  return {
+    ...library,
+    displacementFeetPerRune: DISPLACEMENT_FEET,
+    spells: library.spells.map(spell => ({
+      ...spell,
+      manifestations: spell.manifestations.map(text => text.replace(
+        /(^| ? )(Origin|Travel) ([\d,]+) ft( away)?(?= ? |$)/g,
+        (_, prefix, label, distance, suffix) =>
+          `${prefix}${label} ${(Number(distance.replaceAll(",", "")) * DISPLACEMENT_FEET / priorDistance).toLocaleString("en-US")} ft${suffix ?? ""}`,
+      )),
+    })),
+  };
 }
 
 export function loadPreparedSpells(storage: Store): PreparedSpell[] {
@@ -44,9 +61,35 @@ export function prepareSpell(storage: Store, draftId: string, spell: PreparedSpe
 
   storage.setItem(key, JSON.stringify({
     version: library.version,
+    displacementFeetPerRune: DISPLACEMENT_FEET,
     spells: [...library.spells, spell],
     savedDrafts: [...library.savedDrafts, draftId],
   }));
+}
+
+const stackId = (spell: PreparedSpell) => spell.copyOf ?? spell.id;
+
+export function groupPreparedSpells(spells: PreparedSpell[]) {
+  const stacks = new Map<string, { id: string; spell: PreparedSpell; quantity: number }>();
+  for (const spell of spells) {
+    const id = stackId(spell);
+    const stack = stacks.get(id);
+    if (stack) stack.quantity++;
+    else stacks.set(id, { id, spell, quantity: 1 });
+  }
+  return [...stacks.values()];
+}
+
+export function changePreparedQuantity(storage: Store, id: string, change: 1 | -1, allowed: boolean) {
+  if (!allowed) throw new Error("Spell duplication is disabled.");
+  const library = readLibrary(storage);
+  const copies = library.spells.filter(spell => stackId(spell) === id);
+  if (!copies.length) throw new Error("This prepared spell is no longer available.");
+  if (change === -1 && copies.length === 1) return;
+  const spells = change === 1
+    ? [...library.spells, { ...copies[0], id: crypto.randomUUID(), copyOf: id }]
+    : library.spells.filter(spell => spell.id !== copies[copies.length - 1].id);
+  storage.setItem(key, JSON.stringify({ ...library, spells }));
 }
 
 export function consumePreparedSpell(storage: Store, id: string): PreparedSpell {

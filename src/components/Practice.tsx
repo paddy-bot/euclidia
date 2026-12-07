@@ -1,3 +1,5 @@
+import CastingCircleHelp from "./CastingCircleHelp";
+import type { Inscription } from "../engine/inscription";
 import { saveOnEnter } from "./saveOnEnter";
 import { suggestEquilibriumMove } from "../engine/equilibriumHelp";
 import {elementalOutput} from "../engine/elementalLaws";
@@ -7,7 +9,7 @@ import ManifestationPreview from "./ManifestationPreview";
 import CastRelease from "./CastRelease";
 import ConfirmDialog from "./ConfirmDialog";
 import PlayerBook, { type RecordedSpell, type RecordedRune, readLocal } from "./PlayerBook";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
 import { evaluate } from "../engine/evaluation";
 
@@ -44,11 +46,16 @@ interface Props {
   diameter: number;
   geometryMode: GeometryMode;
   feetPerUnit?: number;
+  connectionStageLimit?: number;
   unrestricted?: boolean;
   player?: boolean;
   dm?: boolean;
   scope?: "practice"|"player"|"dm";
   allowPreparation?: boolean;
+  allowSpellDuplication?: boolean;
+  onPreparedRegisteredSpell?: () => void;
+  preparedDrawing?: Inscription;
+  onPreparedDrawingOpened?: () => void;
   allowGrimoire?: boolean;
   allowReference?: boolean;
   detailed?: boolean;
@@ -398,21 +405,21 @@ function RecognitionCard({
 
 export default function Practice({
   
-  geometryMode, feetPerUnit = 5, player = false, dm = false, scope = "practice", allowPreparation = false, allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
+  geometryMode, feetPerUnit = 5, connectionStageLimit, player = false, dm = false, scope = "practice", allowPreparation = false, allowSpellDuplication, onPreparedRegisteredSpell, preparedDrawing, onPreparedDrawingOpened, allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
 }: Props) {
-  const prefix = `witchcraft.${scope === "practice" ? "practice" : scope+"Workshop"}`;
+  const prefix = `euclidia.${scope === "practice" ? "practice" : scope+"Workshop"}`;
   const [page,setPage] = useState("Sigil");
-  const [workshop,setWorkshop]=useState(()=>player?"Sigil Creation":readLocal(`${prefix}Workshop.v1`,"Sigil Creation"));
+  const [workshop,setWorkshop]=useState(()=>preparedDrawing?"Spell Creation":player?"Sigil Creation":readLocal(`${prefix}Workshop.v1`,"Sigil Creation"));
   const [practiceSaved,setPracticeSaved]=useState<RecordedSpell[]>(()=>readLocal(`${prefix}Sigils.v1`,[]));
   const currentPage = (!allowGrimoire && page === "Grimoire") || (!allowReference && page === "Runes") ? "Sigil" : page;
-  const [book,setBook] = useState<RecordedSpell[]>(()=>readLocal("witchcraft.grimoire.v1", []));
-  const [personalRunes,setPersonalRunes]=useState<RecordedRune[]>(()=>readLocal("witchcraft.personalSigils.v1",[]));
-  function updatePersonalRunes(next:RecordedRune[]){localStorage.setItem("witchcraft.personalSigils.v1",JSON.stringify(next));setPersonalRunes(next);}
+  const [book,setBook] = useState<RecordedSpell[]>(()=>readLocal("euclidia.grimoire.v1", []));
+  const [personalRunes,setPersonalRunes]=useState<RecordedRune[]>(()=>readLocal("euclidia.personalSigils.v1",[]));
+  function updatePersonalRunes(next:RecordedRune[]){localStorage.setItem("euclidia.personalSigils.v1",JSON.stringify(next));setPersonalRunes(next);}
   const [release,setRelease]=useState<{strokes:Stroke[];colors:Record<number,string>;energy:number}|null>(null);
   const [latest,setLatest] = useState<string>("");
   const diameter = 5;
   const [confirmation,setConfirmation] = useState<{title:string;action?:()=>void}|null>(null);
-  const [casts,setCasts] = useState<{id:number; text:string}[]>(()=>{try{return JSON.parse(localStorage.getItem("witchcraft.casts.v1")??"[]")}catch{return []}});
+  const [casts,setCasts] = useState<{id:number; text:string}[]>(()=>{try{return JSON.parse(localStorage.getItem("euclidia.casts.v1")??"[]")}catch{return []}});
   const [history, setHistory] =
     useState(()=>player?emptyHistory():readLocal(`${prefix}Drawing.v1`,emptyHistory()));
 
@@ -498,24 +505,27 @@ export default function Practice({
   const elements=recognition.matches.filter(m=>m.rune.category==="Element");
   const heat=evaluation.element==="heat", psychic=evaluation.element==="psychic", signed=heat||psychic||evaluation.element==="light";
   const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evaluate>|null>(null);
-  function cast(){if(release)return;const next=[{id:Date.now(),text:evaluation.warnings.length ? "Spell geometry warning: "+evaluation.warnings.join(" ") : `${recognition.matches.map(m=>m.rune.name).join(" + ")} — ${evaluation.nature} · ${evaluation.projection?`Displacement ×${evaluation.projection}`:"Self"} · ${aperture}° aperture · ${evaluation.duration}`},...casts];setLatest(next[0].text);setLastManifestation(evaluation);setCasts(next);localStorage.setItem("witchcraft.casts.v1",JSON.stringify(next));if(evaluation.warnings.length){clear();return;}setRelease({strokes,colors:recognition.strokeColors,energy:evaluation.energy});setStart(null);}
+  function cast(){if(release)return;const next=[{id:Date.now(),text:evaluation.warnings.length ? "Spell geometry warning: "+evaluation.warnings.join(" ") : `${recognition.matches.map(m=>m.rune.name).join(" + ")} — ${evaluation.nature} · ${evaluation.projection?`Displacement ×${evaluation.projection}`:"Self"} · ${aperture}° aperture · ${evaluation.duration}`},...casts];setLatest(next[0].text);setLastManifestation(evaluation);setCasts(next);localStorage.setItem("euclidia.casts.v1",JSON.stringify(next));if(evaluation.warnings.length){clear();return;}setRelease({strokes,colors:recognition.strokeColors,energy:evaluation.energy});setStart(null);}
 
-  function updateBook(next: RecordedSpell[]) {localStorage.setItem("witchcraft.grimoire.v1",JSON.stringify(next));setBook(next);}
-  const [editing,setEditing]=useState<{id:string;history:History;name:string;mode:DrawingMode}|null>(()=>player?null:readLocal(`${prefix}Edit.v1`,null));
+  function updateBook(next: RecordedSpell[]) {localStorage.setItem("euclidia.grimoire.v1",JSON.stringify(next));setBook(next);}
+  const [editing,setEditing]=useState<{id:string;history:History;name:string;notes?:string;mode:DrawingMode}|null>(()=>player?null:readLocal(`${prefix}Edit.v1`,null));
   const [recordName,setRecordName]=useState(()=>player?"":readLocal(`${prefix}Name.v1`,""));
   useEffect(()=>{if(!player){try{localStorage.setItem(`${prefix}Workshop.v1`,JSON.stringify(workshop));localStorage.setItem(`${prefix}Drawing.v1`,JSON.stringify(history));localStorage.setItem(`${prefix}Mode.v1`,JSON.stringify(mode));}catch{}}},[player,workshop,history,mode]);
   useEffect(()=>{if(!player)localStorage.setItem(`${prefix}Name.v1`,JSON.stringify(recordName));},[player,recordName]);
   useEffect(()=>{if(!player)localStorage.setItem(`${prefix}Edit.v1`,JSON.stringify(editing));},[player,editing]);
   function editSigil(s:RecordedSpell){
     if(editing?.id===s.id)return;
-    const action=()=>{setEditing(editing?{...editing,id:s.id}:{id:s.id,history,name:recordName,mode});setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:0,aperture:0}});setRecordName(s.name);setStart(null);setMode("draw");setRecordFeedback("");};
+    const action=()=>{setEditing(editing?{...editing,id:s.id}:{id:s.id,history,name:recordName,notes:recordNotes,mode});setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:0,aperture:0}});setRecordName(s.name);setRecordNotes(s.notes);setStart(null);setMode("draw");setRecordFeedback("");};
     if(editing){setConfirmation({title:"Discard current sigil edits and open another?",action});}else action();
   }
-  function finishEdit(){if(!editing)return;setHistory(editing.history);setRecordName(editing.name);setMode(restoredMode(editing.mode));setStart(null);setEditing(null);}
+  function finishEdit(){if(!editing)return;setHistory(editing.history);setRecordName(editing.name);setRecordNotes(editing.notes??"");setMode(restoredMode(editing.mode));setStart(null);setEditing(null);}
   const [recordNotes,setRecordNotes]=useState("");
   const [recordFeedback,setRecordFeedback]=useState("");
-  function recordRune(){if(!recordName.trim())return;updatePersonalRunes([...personalRunes,{id:crypto.randomUUID(),name:recordName.trim(),notes:recordNotes,strokes}]);setRecordFeedback("Rune recorded.");setRecordName("");setRecordNotes("");}
-  function recordSigil(asNew=false){if(!recordName.trim()||!strokes.length)return;const key=player?"witchcraft.savedSigils.v1":`${prefix}Sigils.v1`;const saved=readLocal<RecordedSpell[]>(key,[]);const existing=!asNew&&!player&&editing?saved.find(s=>s.id===editing.id):undefined;if(!asNew&&!player&&editing&&!existing){setRecordFeedback("This sigil no longer exists.");return;}const entry={...existing,id:existing?.id??crypto.randomUUID(),name:recordName.trim(),notes:existing?.notes??recordNotes,diameter,strokes,temporalIndex:0,aperture:0};const next=existing?saved.map(s=>s.id===entry.id?entry:s):[...saved,entry];localStorage.setItem(key,JSON.stringify(next));if(!player)setPracticeSaved(next);setRecordFeedback("Sigil saved.");if(editing&&!player)finishEdit();else setRecordName("");setRecordNotes("");}
+  const canSaveWorkshopSigil = scope !== "player" || allowPreparation;
+  const canRecordWorkshopRune = scope === "player" && allowReference;
+  const canRecordDrawing = strokes.length > 0 && recordName.trim().length > 0;
+  function recordRune(){if(!allowReference||!recordName.trim()||!strokes.length)return;updatePersonalRunes([...readLocal<RecordedRune[]>("euclidia.personalSigils.v1",[]),{id:crypto.randomUUID(),name:recordName.trim(),notes:recordNotes,strokes}]);setRecordFeedback("Rune recorded.");setRecordName("");setRecordNotes("");}
+  function recordSigil(asNew=false){if((scope==="player"&&!player&&!allowPreparation)||!recordName.trim()||!strokes.length)return;const key=player?"euclidia.savedSigils.v1":`${prefix}Sigils.v1`;const saved=readLocal<RecordedSpell[]>(key,[]);const existing=!asNew&&!player&&editing?saved.find(s=>s.id===editing.id):undefined;if(!asNew&&!player&&editing&&!existing){setRecordFeedback("This sigil no longer exists.");return;}const entry={...existing,id:existing?.id??crypto.randomUUID(),name:recordName.trim(),notes:recordNotes || (scope === "player" ? "" : existing?.notes ?? ""),diameter,strokes,temporalIndex:0,aperture:0};const next=existing?saved.map(s=>s.id===entry.id?entry:s):[...saved,entry];localStorage.setItem(key,JSON.stringify(next));if(!player)setPracticeSaved(next);setRecordFeedback("Sigil saved.");if(editing&&!player)finishEdit();else setRecordName("");setRecordNotes("");}
   function recordSpell(){if(!recordName.trim())return;updateBook([...book,{id:crypto.randomUUID(),name:recordName.trim(),notes:recordNotes,diameter,strokes,temporalIndex,aperture}]);setRecordFeedback("Spell recorded.");setRecordName("");setRecordNotes("");}
   function openSpell(s:RecordedSpell){if(s.diameter!==diameter){setConfirmation({title:"This spell was recorded on a different Sigil diameter."});return;}const action=()=>{setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:s.temporalIndex,aperture:s.aperture??0}});setStart(null);setMode("draw");setPage("Sigil");};if(strokes.length){setConfirmation({title:"Replace the current drawing?",action});return;}action();}
 
@@ -699,19 +709,26 @@ export default function Practice({
         ? `Pen down at (${start.x}, ${start.y}) — select the next vertex.`
         : "Pen lifted — select a starting vertex.";
 
+  const separateNotes = scope === "player" && !player;
+  const DrawingColumn = separateNotes ? "div" : Fragment;
+
   return (
     <div className={player ? "player-shell manuscript" : "practice-shell"} data-player-page={player ? currentPage : undefined}>
       {confirmation && <ConfirmDialog title={confirmation.title} confirmLabel={confirmation.action ? "Replace" : "OK"} onCancel={()=>setConfirmation(null)} onConfirm={()=>{const action=confirmation.action;setConfirmation(null);action?.();}}/>}
       {!player && <nav className="player-nav" aria-label="Practice workshops">{["Sigil Creation","Spell Creation"].map(t=><button key={t} className={workshop===t?"selected":""} onClick={()=>setWorkshop(t)}>{t}</button>)}</nav>}
       {player && <nav className="player-nav" inert={!!release} aria-label="Player pages">{["Sigil", ...(allowGrimoire ? ["Grimoire"] : []),  "Notes"].map(tab => <button key={tab} className={currentPage === tab ? "selected" : ""} aria-current={currentPage === tab ? "page" : undefined} onClick={()=>setPage(tab)}>{tab}</button>)}</nav>}
-      {!player && workshop==="Spell Creation" ? <SpellWorkshop scope={scope} allowPreparation={allowPreparation} feet={feetPerUnit} detailed={detailed} affinityElement={affinityElement} affinityMultiplier={affinityMultiplier}/> : player && currentPage !== "Sigil" ? <div className="player-subpage"><PlayerBook page={currentPage} book={book} onChange={updateBook} onOpen={openSpell} allowGrimoire={allowGrimoire} allowReference={allowReference} personalRunes={personalRunes} onRunesChange={updatePersonalRunes}/></div> : <div className={`rune-creator practice-page${player?"":" sigil-workshop"}`}>
+      {!player && workshop==="Spell Creation" ? <SpellWorkshop scope={scope} preparedDrawing={preparedDrawing} onPreparedDrawingOpened={onPreparedDrawingOpened} connectionStageLimit={connectionStageLimit} allowPreparation={allowPreparation} allowSpellDuplication={allowSpellDuplication} onPreparedRegisteredSpell={onPreparedRegisteredSpell} feet={feetPerUnit} detailed={detailed} affinityElement={affinityElement} affinityMultiplier={affinityMultiplier}/> : player && currentPage !== "Sigil" ? <div className="player-subpage"><PlayerBook page={currentPage} book={book} onChange={updateBook} onOpen={openSpell} allowGrimoire={allowGrimoire} allowReference={allowReference} personalRunes={personalRunes} onRunesChange={updatePersonalRunes}/></div> : <div className={`rune-creator practice-page${player?"":" sigil-workshop"}`}>
       {!player && <PracticeSigilLibrary scope={scope} onImport={()=>{setPracticeSaved(readLocal(`${prefix}Sigils.v1`,[]));setRunes(loadRunes())}} runes={runes} saved={practiceSaved} editingId={editing?.id} onEdit={editSigil} onChange={next=>{localStorage.setItem(`${prefix}Sigils.v1`,JSON.stringify(next));setPracticeSaved(next)}}/>}
 
       {/* Casting workspace */}
 
-      <div className="rune-workspace sigil-drawing-workspace" onKeyDown={event => saveOnEnter(event, () => {
-        if (!release && !confirmation && (!player || allowGrimoire)) recordSigil();
-      })}>
+      <DrawingColumn {...(separateNotes ? { className: "player-sigil-column" } : {})}>
+      <div className={`rune-workspace sigil-drawing-workspace${scope === "player" && !player ? " player-sigil-drawing" : ""}`} onKeyDown={event => {
+        if (scope === "player" && !player) return;
+        saveOnEnter(event, () => {
+          if (!release && !confirmation && (!player || allowGrimoire)) recordSigil();
+        });
+      }}>
 
         {/* Drawing toolbar */}
 
@@ -771,6 +788,7 @@ export default function Practice({
           <button type="button" aria-pressed={!!help} onClick={toggleEquilibriumHelp}>
             Equilibrium Help
           </button>
+          {scope === "player" && <CastingCircleHelp topic="sigil" />}
         </div>}
         </div>
 
@@ -784,6 +802,7 @@ export default function Practice({
           className="matrix-container"
         >
           <CastingMatrix
+            sigilEditor
             diameter={diameter}
             temporalIndex={player?temporalIndex:0}
             aperture={player?aperture:undefined}
@@ -808,7 +827,17 @@ export default function Practice({
         </section>
 
         {player && <div className="player-actions" inert={!!release}>{allowReference && <button onClick={recordRune} disabled={!strokes.length || !recordName.trim()}><span aria-hidden="true">◇</span> Record Rune</button>}{allowGrimoire && <button onClick={()=>recordSigil()} disabled={!strokes.length || !recordName.trim()}>Save Sigil</button>}{allowGrimoire && <button onClick={recordSpell} disabled={!strokes.length || !recordName.trim()}><span aria-hidden="true">✧</span> Record Spell</button>}<button className="cast-action" onClick={cast} disabled={!strokes.length}><span aria-hidden="true">✦</span> Cast Spell</button></div>}
-        {!player && <div className="player-actions"><input className="practice-sigil-name" aria-label="Sigil name" placeholder="Sigil name" value={recordName} onChange={e=>setRecordName(e.target.value)}/><button onClick={()=>recordSigil()} disabled={!strokes.length||!recordName.trim()}>Save Sigil</button>{editing&&<><button onClick={()=>recordSigil(true)} disabled={!strokes.length||!recordName.trim()}>Save as New Sigil</button><button onClick={()=>{finishEdit();setRecordFeedback("");}}>Cancel</button></>}<small role="status">{recordFeedback}</small></div>}
+        {!player && scope !== "player" && <div className="player-actions">
+          <input className="practice-sigil-name" aria-label="Sigil name"
+            placeholder="Sigil name" value={recordName}
+            onChange={event => { setRecordName(event.target.value); setRecordFeedback(""); }} />
+          <button type="button" onClick={() => recordSigil()} disabled={!canRecordDrawing}>Save Sigil</button>
+          {editing && <>
+            <button type="button" onClick={() => recordSigil(true)} disabled={!canRecordDrawing}>Save as New Sigil</button>
+            <button type="button" onClick={() => { finishEdit(); setRecordFeedback(""); }}>Cancel</button>
+          </>}
+          <small role="status">{recordFeedback}</small>
+        </div>}
         {/* Matrix information */}
 
         <div className="matrix-information">
@@ -824,6 +853,30 @@ export default function Practice({
           </span>
         </div>
       </div>
+        {separateNotes && (canRecordWorkshopRune || canSaveWorkshopSigil) && <form className="library-group inscription lab-notes"
+          onSubmit={event => {
+            event.preventDefault();
+            if (confirmation || !canRecordDrawing) return;
+            if (canSaveWorkshopSigil) recordSigil();
+            else recordRune();
+          }}>
+          <h3>Lab Notes</h3>
+          <div className="lab-notes-fields">
+          <label>Name<input value={recordName} onChange={event => { setRecordName(event.target.value); setRecordFeedback(""); }} /></label>
+          <label>Notes (optional)<textarea value={recordNotes} onChange={event => setRecordNotes(event.target.value)} rows={2} /></label>
+          </div>
+          <div className="registry-editor-actions">
+            {canSaveWorkshopSigil && <button type="submit" disabled={!canRecordDrawing}>Save Sigil</button>}
+            {canRecordWorkshopRune && <button type={canSaveWorkshopSigil ? "button" : "submit"}
+              onClick={canSaveWorkshopSigil ? recordRune : undefined} disabled={!canRecordDrawing}>Record Rune</button>}
+            {editing && <>
+              {canSaveWorkshopSigil && <button type="button" onClick={() => recordSigil(true)} disabled={!canRecordDrawing}>Save as New Sigil</button>}
+              <button type="button" onClick={() => { finishEdit(); setRecordFeedback(""); }}>Cancel Edit</button>
+            </>}
+          </div>
+          {recordFeedback && <small role="status">{recordFeedback}</small>}
+        </form>}
+      </DrawingColumn>
 
       {/* Live recognition sidebar */}
 

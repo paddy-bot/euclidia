@@ -18,8 +18,10 @@ const { inscriptionKey } = await import("../src/engine/inscription.ts");
 const { RUNE_STORAGE_KEY } = await import("../src/engine/runes.ts");
 const { SPELL_REGISTRY_KEY } = await import("../src/engine/spellRecognition.ts");
 const { castingCircleLayout } = await import("../src/engine/castingCircleLayout.ts");
-const { loadPreparedSpells, prepareSpell, consumePreparedSpell, wasDraftPrepared } = await import("../src/engine/preparedSpells.ts");
+const { changePreparedQuantity, groupPreparedSpells, loadPreparedSpells, prepareSpell, consumePreparedSpell, wasDraftPrepared } = await import("../src/engine/preparedSpells.ts");
 const { openRegisteredInscription, replaceRegisteredInscription } = await import("../src/engine/registeredDraft.ts");
+const { exportGrimoireSpells, parseGrimoireSpells, mergeGrimoireReferences, GRIMOIRE_REFERENCE_KEY } = await import("../src/engine/grimoireTransfer.ts");
+const { migratePreviousStorage, previousLibraryFormat } = await import("../src/settings/storageMigration.ts");
 hooks.deregister();
 
 const makeStore = (records = {}) => {
@@ -53,9 +55,9 @@ const source = () => makeStore({
   [sigilLibraryKey("dm")]: [sigil],
   [sigilLibraryKey("player")]: [separatePlayerSigil],
   [SPELL_REGISTRY_KEY]: [spell],
-  "witchcraft.submissions.v1": [{ id: "submission-1", name: "Steam", status: "Approved" }],
-  "witchcraft.game.v1": { setting: true },
-  "witchcraft.dmWorkshopSpellDraft.v1": { parts: [] },
+  "euclidia.submissions.v1": [{ id: "submission-1", name: "Steam", status: "Approved" }],
+  "euclidia.game.v1": { setting: true },
+  "euclidia.dmWorkshopSpellDraft.v1": { parts: [] },
 });
 const parsedExport = (store, kind, scope) => parseLibrary(JSON.stringify(exportLibrary(store, kind, scope)));
 const get = (store, key) => JSON.parse(store.getItem(key));
@@ -63,7 +65,7 @@ const get = (store, key) => JSON.parse(store.getItem(key));
 test("combined export and clean-store import preserve library records and graph relationships", () => {
   const exported = parsedExport(source(), "all");
   assert.deepEqual(Object.keys(exported).sort(), ["coordinateSystem", "format", "kind", "runes", "schemaVersion", "sigils", "spells"]);
-  const destination = makeStore({ "witchcraft.game.v1": { destination: true } });
+  const destination = makeStore({ "euclidia.game.v1": { destination: true } });
   const plan = planLibraryImport(destination, exported);
   assert.equal(destination.getItem(RUNE_STORAGE_KEY), null);
   assert.equal(plan.summary.length, 4);
@@ -73,10 +75,23 @@ test("combined export and clean-store import preserve library records and graph 
   assert.deepEqual(get(destination, sigilLibraryKey("player")), [separatePlayerSigil]);
   assert.deepEqual(get(destination, SPELL_REGISTRY_KEY), [spell]);
   assert.equal(inscriptionKey(get(destination, SPELL_REGISTRY_KEY)[0].inscription), inscriptionKey(inscription));
-  assert.deepEqual(get(destination, "witchcraft.game.v1"), { destination: true });
-  assert.equal(destination.getItem("witchcraft.submissions.v1"), null);
-  assert.equal(destination.getItem("witchcraft.dmWorkshopSpellDraft.v1"), null);
+  assert.deepEqual(get(destination, "euclidia.game.v1"), { destination: true });
+  assert.equal(destination.getItem("euclidia.submissions.v1"), null);
+  assert.equal(destination.getItem("euclidia.dmWorkshopSpellDraft.v1"), null);
   assert.equal(planLibraryImport(destination, exported).changes.length, 0);
+});
+
+test("player imports place shared sigils in the player Lab and reject conflicting copies", () => {
+  const exported = parsedExport(source(), "all");
+  const destination = makeStore();
+  assert.throws(() => planLibraryImport(destination, exported, "player"), /Player sigil ID conflict/);
+  assert.equal(destination.getItem(RUNE_STORAGE_KEY), null);
+
+  exported.sigils.player = [exported.sigils.dm[0], { ...exported.sigils.player[0], id: "player-steam" }];
+  applyLibraryImport(destination, planLibraryImport(destination, exported, "player"));
+  assert.deepEqual(get(destination, sigilLibraryKey("player")).map(item => item.id), ["steam", "player-steam"]);
+  assert.equal(destination.getItem(sigilLibraryKey("dm")), null);
+  assert.deepEqual(get(destination, SPELL_REGISTRY_KEY), [spell]);
 });
 
 test("individual sigil and spell files include rune dependencies and retain embedded sigils", () => {
@@ -102,7 +117,7 @@ test("old rune downloads and legacy authorship can be imported", () => {
 
   const old = makeStore({
     [SPELL_REGISTRY_KEY]: [{ ...spell, source: undefined }],
-    "witchcraft.submissions.v1": [{ name: spell.name, status: "Approved" }],
+    "euclidia.submissions.v1": [{ name: spell.name, status: "Approved" }],
   });
   const exported = parsedExport(old, "spells");
   assert.equal(exported.spells[0].source, "player");
@@ -236,4 +251,94 @@ test("updating a registered inscription preserves its identity and current metad
   assert.throws(() => replaceRegisteredInscription([updated], spell.id, inscriptionKey(inscription), edited, facts), /changed/);
   assert.throws(() => replaceRegisteredInscription([original, { ...updated, id: "another" }],
     spell.id, inscriptionKey(inscription), edited, facts), /another registered spell/);
+});
+
+test("spell identity follows the directed staged graph regardless of sigil slots", () => {
+  const staged = {
+    ...inscription,
+    parts: [...inscription.parts, { id: "c", sigil: { ...sigil, strokes: [[{ x: 0, y: 0 }, { x: 0, y: 1 }]] } }],
+    links: [
+      { ...inscription.links[0], stage: 1 },
+      { a: { id: "c" }, b: { id: "b" }, kind: "application", stage: 2 },
+    ],
+  };
+  const mirrored = { ...staged, parts: [staged.parts[0], staged.parts[2], staged.parts[1]] };
+  assert.equal(inscriptionKey(staged), inscriptionKey(mirrored));
+  const [first, second] = staged.links;
+  assert.notEqual(inscriptionKey(staged), inscriptionKey({ ...staged, links: [first, { ...second, stage: 1 }] }));
+  assert.notEqual(inscriptionKey(staged), inscriptionKey({ ...staged, links: [first, { ...second, a: second.b, b: second.a }] }));
+  assert.notEqual(inscriptionKey(staged), inscriptionKey({ ...staged, angle: 90 }));
+  assert.equal(inscriptionKey(inscription), inscriptionKey({ ...inscription, links: [{ ...first, stage: 0 }] }));
+  const store = source();
+  store.setItem(SPELL_REGISTRY_KEY, JSON.stringify([{ ...spell, inscription: staged }]));
+  const imported = parsedExport(store, "spells").spells[0].inscription;
+  assert.deepEqual(imported.links.map(link => link.stage), [1, 2]);
+  assert.deepEqual(openRegisteredInscription(imported).links.map(link => link.stage), [1, 2]);
+});
+
+test("prepared spell summaries upgrade old displacement distances once", () => {
+  const first = { id: "prepared-1", name: "Steam", inscription,
+    manifestations: ["Steam ? Origin 60 ft away ? Travel 20 ft"], strokeColors: {} };
+  const storage = makeStore({
+    "euclidia.preparedSpells.v1": { version: 1, spells: [first], savedDrafts: ["draft-1"] },
+  });
+  const [updated] = loadPreparedSpells(storage);
+  assert.equal(updated.manifestations[0], "Steam ? Origin 90 ft away ? Travel 30 ft");
+  prepareSpell(storage, "draft-2", { ...updated, id: "prepared-2" });
+  assert.equal(consumePreparedSpell(storage, first.id).manifestations[0], updated.manifestations[0]);
+  assert.equal(loadPreparedSpells(storage)[0].manifestations[0], updated.manifestations[0]);
+});
+
+test("prepared quantity respects the GM setting and casts consume one copy", () => {
+  const storage = makeStore();
+  const spell = { id: "original", name: "Steam", notes: "Remember the aperture", inscription, manifestations: ["Steam"], strokeColors: {} };
+  prepareSpell(storage, "draft", spell);
+  assert.throws(() => changePreparedQuantity(storage, spell.id, 1, false), /disabled/);
+  changePreparedQuantity(storage, spell.id, 1, true);
+  changePreparedQuantity(storage, spell.id, 1, true);
+  assert.equal(groupPreparedSpells(loadPreparedSpells(storage))[0].quantity, 3);
+  changePreparedQuantity(storage, spell.id, -1, true);
+  assert.equal(consumePreparedSpell(storage, spell.id).id, spell.id);
+  changePreparedQuantity(storage, spell.id, -1, true);
+  const [remaining] = groupPreparedSpells(loadPreparedSpells(storage));
+  assert.equal(remaining.id, spell.id);
+  assert.equal(remaining.quantity, 1);
+  assert.equal(remaining.spell.notes, spell.notes);
+  assert.deepEqual(remaining.spell.inscription, inscription);
+  consumePreparedSpell(storage, remaining.spell.id);
+  assert.deepEqual(loadPreparedSpells(storage), []);
+});
+
+test("Grimoire files transfer reference pages without adding prepared copies", () => {
+  const prepared = { id: "original", name: "Steam", notes: "Open the aperture", inscription, manifestations: ["Steam"], strokeColors: {} };
+  const file = exportGrimoireSpells([prepared, { ...prepared, id: "copy", copyOf: "original" }], []);
+  assert.equal(file.spells.length, 1);
+  const references = parseGrimoireSpells(JSON.stringify(file));
+  const store = makeStore();
+  assert.equal(mergeGrimoireReferences(store, references), 1);
+  assert.equal(mergeGrimoireReferences(store, references), 0);
+  assert.equal(get(store, GRIMOIRE_REFERENCE_KEY)[0].notes, "Open the aperture");
+  assert.equal(inscriptionKey(get(store, GRIMOIRE_REFERENCE_KEY)[0].inscription), inscriptionKey(inscription));
+  assert.deepEqual(loadPreparedSpells(store), []);
+  assert.throws(() => mergeGrimoireReferences(store, [{ ...references[0], notes: "Other notes" }]), /conflicts/);
+  assert.equal(parseGrimoireSpells(JSON.stringify(exportLibrary(source(), "spells")))[0].name, spell.name);
+});
+
+test("the rebrand preserves existing local records and recognizes old library exports", () => {
+  const oldPrefix = previousLibraryFormat("").slice(0, -1);
+  const oldRunes = oldPrefix + ".sigils.v1";
+  const oldSpells = oldPrefix + ".spellRegistry.v1";
+  const storage = makeStore({ [oldRunes]: [rune], [oldSpells]: [spell], [SPELL_REGISTRY_KEY]: [] });
+  const keys = [oldRunes, oldSpells, SPELL_REGISTRY_KEY];
+  const migrationStorage = { ...storage, length: keys.length, key: index => keys[index] ?? null };
+  migratePreviousStorage(migrationStorage);
+  assert.deepEqual(get(storage, RUNE_STORAGE_KEY), [rune]);
+  assert.deepEqual(get(storage, SPELL_REGISTRY_KEY), []);
+  storage.removeItem(RUNE_STORAGE_KEY);
+  migratePreviousStorage(migrationStorage);
+  assert.equal(storage.getItem(RUNE_STORAGE_KEY), null);
+  const library = exportLibrary(source(), "spells");
+  assert.equal(parseLibrary(JSON.stringify({ ...library, format: previousLibraryFormat("magical-library") })).spells[0].id, spell.id);
+  const notebook = exportGrimoireSpells([], [{ id: spell.id, name: spell.name, description: spell.description, inscription }]);
+  assert.equal(parseGrimoireSpells(JSON.stringify({ ...notebook, format: previousLibraryFormat("grimoire-spells") }))[0].id, spell.id);
 });

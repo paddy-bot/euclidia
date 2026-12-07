@@ -33,12 +33,52 @@
 }
 
 .app-title {
+  display: inline-flex;
   margin: 0;
   color: var(--matrix-accent);
   font-size: 1.9rem;
   font-weight: 400;
   letter-spacing: 0.2em;
   text-transform: uppercase;
+}
+
+.app-title-letter {
+  display: grid;
+  perspective: 200px;
+}
+
+.app-title-letter > span {
+  grid-area: 1 / 1;
+  text-align: center;
+  backface-visibility: hidden;
+  transition: transform 400ms ease-in-out;
+  transition-delay: var(--flip-delay, 0ms);
+}
+
+.app-title-letter:nth-child(2) { --flip-delay: 90ms; }
+.app-title-letter:nth-child(3) { --flip-delay: 180ms; }
+.app-title-letter:nth-child(4) { --flip-delay: 270ms; }
+.app-title-letter:nth-child(5) { --flip-delay: 360ms; }
+.app-title-letter:nth-child(6) { --flip-delay: 450ms; }
+.app-title-letter:nth-child(7) { --flip-delay: 540ms; }
+.app-title-letter:nth-child(8) { --flip-delay: 630ms; }
+
+.app-title-letter > span:last-child {
+  transform: rotateY(-180deg);
+}
+
+.app-title:hover .app-title-letter > span:first-child {
+  transform: rotateY(180deg);
+}
+
+.app-title:hover .app-title-letter > span:last-child {
+  transform: rotateY(0deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-title-letter > span {
+    transition: none;
+  }
 }
 
 .app-header nav {
@@ -127,7 +167,7 @@
   max-width: calc(100vw - 56px);
   max-height: calc(100dvh - 100px);
   overflow-y: auto;
-  padding: 24px;
+  padding: 18px;
   box-sizing: border-box;
   background: var(--panel-background);
   border: 1px solid var(--border-color);
@@ -139,7 +179,7 @@
 
 .settings-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
@@ -151,13 +191,6 @@
   font-weight: 400;
 }
 
-.settings-header p {
-  margin: 8px 0 0;
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-
 .close-button {
   width: 32px;
   height: 32px;
@@ -165,8 +198,8 @@
 }
 
 .settings-section {
-  margin-top: 24px;
-  padding-top: 20px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--border-color);
 }
 
@@ -188,13 +221,13 @@
 .theme-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .theme-option {
   position: relative;
-  padding: 8px;
+  padding: 6px;
   background: transparent;
   color: var(--text-primary);
   border: 1px solid var(--border-color);
@@ -211,18 +244,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 90px;
+  height: clamp(48px, 7dvh, 68px);
   border-radius: 5px;
 }
 
 .theme-preview .casting-matrix {
-  width: 80px;
-  height: 80px;
+  width: auto;
+  height: 90%;
 }
 
 .theme-name {
   display: block;
-  margin: 10px 0 4px;
+  margin: 5px 0 2px;
   font-size: 0.95rem;
 }
 
@@ -285,6 +318,9 @@
   margin-bottom: 0;
   text-align: center;
 }
+
+.settings-panel .reset-button { padding: 8px 10px; }
+.settings-sign-out { margin-top: 8px; }
 
 /* Dungeon Master layout */
 
@@ -553,7 +589,6 @@
   flex-direction: row;
   align-items: center;
   gap: 6px;
-  height: 78px;
   min-height: 78px;
   padding: 8px;
   box-sizing: border-box;
@@ -637,9 +672,7 @@
   color: var(--matrix-accent);
   font-size: 1.05rem;
   font-weight: 400;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .library-entry-details span {
@@ -662,7 +695,7 @@
   justify-content: flex-end;
   flex-shrink: 0;
   gap: 2px;
-  width: 100px;
+  width: auto;
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms ease;
@@ -675,7 +708,9 @@
   pointer-events: auto;
 }
 
-.rune-library .library-action {
+.rune-library .library-action,
+.tile-actions .library-action,
+.prepared-quantity .library-action {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -694,13 +729,16 @@
     border-color 150ms ease;
 }
 
-.rune-library .library-action:hover {
+.rune-library .library-action:hover,
+.tile-actions .library-action:hover,
+.prepared-quantity .library-action:hover:not(:disabled) {
   color: var(--matrix-accent);
   border-color: var(--border-color);
   background: var(--matrix-background);
 }
 
-.rune-library .delete-action:hover {
+.rune-library .delete-action:hover,
+.tile-actions .delete-action:hover {
   color: #c97b7b;
   border-color: #c97b7b;
 }
@@ -879,7 +917,6 @@
   .library-entry {
     gap: 4px;
     padding: 6px;
-    height: 72px;
     min-height: 72px;
   }
 
@@ -901,7 +938,6 @@
   }
 
   .library-actions {
-    width: 88px;
     gap: 2px;
   }
 
@@ -1045,6 +1081,7 @@
 .range-setting { display:flex; flex-direction:column; gap:8px; margin-top:16px; color:var(--text-secondary); }
 .range-setting input, .matrix-appearance select { font:inherit; color:var(--text-primary); background:var(--matrix-background); border:1px solid var(--border-color); border-radius:6px; padding:10px 12px; }
 .range-setting input { width:100px; appearance:textfield; -moz-appearance:textfield; }
+.range-setting input[type="range"] { width:100%; accent-color:var(--matrix-accent); padding:0; }
 .range-setting input::-webkit-inner-spin-button,.range-setting input::-webkit-outer-spin-button { appearance:none; margin:0; }
 .matrix-appearance label { display:block; margin:12px 0; }
 .matrix-appearance input[type=range] { display:block; width:100%; accent-color:#C9B47D; }
@@ -1254,9 +1291,17 @@
 .library-transfer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .library-transfer-heading .library-transfer-actions button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
 .library-transfer > p { margin: 6px 0; overflow-wrap: anywhere; }
-.library-transfer .witch-confirm-preview ul { text-align: left; }
+.library-transfer .witch-confirm { width: min(440px, calc(100% - 24px)); }
+.library-transfer .witch-confirm-preview { width: 100%; }
+.library-merge-summary { width: 100%; border-collapse: collapse; }
+.library-merge-summary :is(th, td) { padding: 8px 6px; text-align: right; }
+.library-merge-summary th:first-child { text-align: left; }
+.library-merge-summary thead th { color: var(--text-secondary); font-size: .9rem; font-weight: 400; }
+.library-merge-summary tbody tr { border-top: 1px solid var(--border-color); }
+.library-merge-summary tbody th { font-weight: 400; }
+.library-merge-summary td { font-variant-numeric: tabular-nums; }
 .spell-workshop .workshop-analysis .library-group > h2 { margin-bottom: 12px; }
-.spell-workshop .spell-math > h3:first-child { margin-bottom: 8px; }
+.spell-workshop .spell-manifestation-text > h3:first-child { margin-bottom: 8px; }
 .matrix-turn-handle:hover, .matrix-turn-handle:focus-visible, .matrix-turn-arrow:hover, .matrix-turn-arrow:focus-visible { filter: drop-shadow(0 0 4px #d7a86e); outline: none; }
 
 /* Inline glow picker */
@@ -1278,7 +1323,11 @@
 .role-section{flex:1 1 0;min-height:0;width:100%;overflow:auto}
 .rune-creator>[hidden]{display:none!important}
 .registry-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:20px;align-items:start}
-@media(min-width:851px) and (min-height:480px){.app[data-page="dm"]{height:100dvh;min-height:0;overflow:hidden}.app[data-page="dm"] .main-content{flex:1 1 0;min-height:0}.app[data-page="dm"] .app-header{flex:0 0 auto;margin-bottom:12px}}
+@media (min-width: 851px) and (min-height: 480px) {
+  .app[data-page="dm"] { height: 100dvh; min-height: 0; overflow: hidden; }
+  .app[data-page="dm"] .main-content { flex: 1 1 0; min-height: 0; }
+  .app[data-page="dm"] .app-header { flex: 0 0 auto; margin-bottom: 12px; }
+}
 @media(max-width:850px),(max-height:479px){.role-dashboard,.role-dashboard>.practice-shell,.role-section{flex:0 0 auto;min-height:auto;overflow:visible}.registry-columns{grid-template-columns:1fr}}
 
 /* Role-specific primary navigation */
@@ -1315,7 +1364,7 @@
 .registry-tabs button{font:inherit;color:var(--text-secondary);background:transparent;border:0;border-bottom:2px solid transparent;padding:10px 14px;border-radius:0;cursor:pointer;}
 .registry-tabs button[aria-selected=true]{color:var(--matrix-accent);border-bottom-color:var(--matrix-accent);}
 .spell-registry .registry-columns>.library-group{min-height:160px;min-width:0;}
-.spell-registry .library-actions{width:70px;}
+
 .spell-registry .registry-detail{padding:12px;overflow-wrap:anywhere;color:var(--text-secondary);}
 .registry-inscription{display:block;width:min(100%,300px);margin:12px auto;}
 .registry-editor-layout.has-inscription {
@@ -1354,43 +1403,63 @@
 
 .prepared-save { margin-block: 12px; }
 .prepared-spells { margin-block: 12px; }
-.prepared-inspection { margin: 12px auto; max-width: 680px; }
-.prepared-cast-dialog { text-align: center; width: min(460px, calc(100vw - 32px)); }
-.prepared-cast-dialog .registry-inscription { width: min(100%, 360px); overflow: visible; }
-.prepared-cast-animation .prepared-cast-sigil polyline {
-  animation: prepared-ignition 1.75s ease-in-out both;
+.grimoire-detail .prepared-cast-animation {
+  overflow: visible;
+  animation: prepared-cast-lifetime calc(var(--burn-delay) + var(--burn-duration) + 1150ms) linear;
+}
+.prepared-cast-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.prepared-glow-reveal {
+  transform-box: view-box;
+  transform-origin: 0 100%;
+  animation: prepared-glow-rise .68s .10s linear both;
+}
+.prepared-sweeping-glow {
+  filter: brightness(1.35) drop-shadow(0 0 2px var(--matrix-accent));
+  stroke-width: 3;
 }
 .prepared-cast-animation .prepared-cast-link {
-  animation: prepared-link-light 1.5s ease-in-out both;
+  animation: prepared-link-light .5s ease-in-out both;
 }
-.prepared-cast-wave, .prepared-cast-spark {
+.prepared-unburnt {
   transform-box: view-box;
-  transform-origin: center;
-  opacity: 0;
+  transform-origin: 0 0;
+  animation: prepared-burn-away var(--burn-duration) var(--burn-delay) var(--burn-easing, linear) both;
 }
-.prepared-cast-wave { animation: prepared-wave 1.25s ease-out both; }
-.prepared-cast-spark { animation: prepared-spark .95s cubic-bezier(.15,.65,.3,1) both; }
-@keyframes prepared-ignition {
-  0% { opacity: .45; filter: drop-shadow(0 0 0 transparent); }
-  52% { opacity: 1; stroke-width: 4; filter: drop-shadow(0 0 8px var(--matrix-accent)); }
-  100% { opacity: 1; filter: none; }
+.prepared-cast-ember {
+  opacity: 0;
+  filter: drop-shadow(0 0 2px currentColor);
+  animation: prepared-ember 1s ease-out both;
+}
+@keyframes prepared-cast-lifetime {
+  from, to { opacity: 1; }
+}
+@keyframes prepared-glow-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
 }
 @keyframes prepared-link-light {
   0%, 100% { opacity: .7; }
   56% { opacity: 1; stroke-width: 3; filter: drop-shadow(0 0 6px var(--matrix-accent)); }
 }
-@keyframes prepared-wave {
-  0% { opacity: 0; transform: scale(.2); }
-  28% { opacity: .9; }
-  100% { opacity: 0; transform: scale(3.7); }
+@keyframes prepared-burn-away {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0); }
 }
-@keyframes prepared-spark {
+@keyframes prepared-ember {
   0% { opacity: 0; transform: translate(0, 0); }
-  20% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--spark-x), var(--spark-y)); }
+  14% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--ember-x), var(--ember-y)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .prepared-cast-animation *, .prepared-cast-animation { animation: none; }
+  .prepared-cast-animation * { animation: none; }
+  .grimoire-detail .prepared-cast-animation { animation-duration: 900ms; }
 }
 
 .workshop-library-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
@@ -1398,3 +1467,498 @@
 .workshop-registered-spell { margin-block: 4px; }
 .workshop-registered-spell > .registry-inscription-thumbnail { width: 56px; }
 .workshop-registered-spell .sigil-card-actions svg { display: block; width: 20px; }
+
+.library-group.collection-grid:is(.sigil-tiles, .rune-tiles),
+.manuscript .player-subpage .collection-grid:is(.sigil-tiles, .rune-tiles) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 144px));
+  gap: 10px;
+  align-content: start;
+}
+.library-group.sigil-tiles .book-row,
+.manuscript .sigil-tiles .book-row {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+}
+.sigil-tiles .book-row > .book-page {
+  gap: 4px;
+  justify-content: center;
+  min-height: 108px;
+  padding: 8px 12px;
+  border: 0;
+  text-align: center;
+}
+.sigil-tiles .book-page .book-preview {
+  width: min(100%, 72px);
+}
+
+
+.casting-circle-guide {
+  max-width: 960px;
+  margin: 12px auto 0;
+  padding: 20px;
+}
+.casting-guide-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+}
+.casting-guide-layout svg {
+  display: block;
+  width: 100%;
+  max-height: 440px;
+}
+.casting-guide-layout ol {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+.casting-guide-layout li {
+  padding-inline-start: 4px;
+}
+.casting-guide-layout li + li {
+  margin-block-start: 12px;
+}
+.casting-guide-layout li::marker {
+  color: var(--matrix-accent);
+}
+.casting-guide-layout li p {
+  margin: 4px 0 0;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+@media (max-width: 740px) {
+  .casting-guide-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lab-entry-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.rune-toolbar .casting-help-button {
+  align-self: center;
+  width: 32px;
+  height: 32px;
+  margin-inline-start: 4px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--matrix-accent);
+}
+.witch-confirm.casting-help-dialog {
+  position: fixed;
+  width: min(960px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  box-sizing: border-box;
+}
+.casting-help-dialog .casting-circle-guide {
+  border: 0;
+  padding: 2px 14px 10px;
+  margin: 0;
+}
+.casting-help-dialog .casting-circle-guide h2 { padding-inline-end: 36px; }
+.casting-help-dialog .casting-help-close {
+  float: right;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.rune-reference-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 20px 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rune-reference-tile p { margin: 0; color: var(--text-secondary); white-space: pre-wrap; }
+.tile-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+:is(.rune-reference-tile, .sigil-tiles .book-row):hover .tile-actions,
+:is(.rune-reference-tile, .sigil-tiles .book-row):focus-within .tile-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .tile-actions { opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-actions { transition: none; }
+}
+
+.preparation-footer {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.preparation-footer:not(:empty) { margin-block-start: 16px; }
+.preparation-footer .prepared-save { width: 100%; box-sizing: border-box; }
+.preparation-footer p { margin: 0; }
+
+.prepared-inspection .prepared-inspection-actions { justify-content: flex-start; }
+
+.prepared-quantity {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  color: var(--matrix-accent);
+}
+.prepared-quantity .library-action { color: inherit; cursor: pointer; }
+.prepared-quantity .library-action:disabled { opacity: .35; cursor: default; }
+.prepared-quantity span { text-align: center; }
+
+
+.grimoire-spread {
+  --grimoire-paper: color-mix(in srgb, var(--panel-background) 94%, var(--matrix-accent));
+  display: grid;
+  grid-template-columns: minmax(235px, .85fr) minmax(0, 1.15fr);
+  width: min(calc(100% - 24px), 1500px);
+  margin: 16px auto;
+  min-height: clamp(480px, 72dvh, 900px);
+  background: var(--grimoire-paper);
+  border: 1px solid var(--border-color);
+  border-radius: 14px 14px 8px 8px;
+  box-shadow: 0 3px 0 var(--matrix-background), 0 5px 0 var(--border-color), 0 16px 32px #0005;
+}
+.grimoire-page { padding: clamp(16px, 3vw, 40px); min-width: 0; }
+.grimoire-page h2 { margin-block: 0 12px; color: var(--matrix-accent); }
+.grimoire-index {
+  border-radius: 14px 0 0 8px;
+  background: linear-gradient(to left, #0006, transparent 26px);
+}
+.grimoire-detail {
+  border-left: 1px solid var(--border-color);
+  border-radius: 0 14px 8px 0;
+  background: linear-gradient(to right, #0005, transparent 24px);
+}
+.grimoire-index-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-color);
+}
+.grimoire-index-row .book-page {
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 5px;
+}
+.grimoire-index-row .book-page[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--matrix-accent) 12%, transparent);
+  color: var(--matrix-accent);
+}
+.grimoire-index-row .book-page small,
+.grimoire-meta { color: var(--text-secondary); }
+.grimoire-detail .prepared-inspection-close {
+  align-self: flex-start;
+  color: var(--matrix-accent);
+  border-radius: 5px;
+  padding: 5px 10px;
+}
+.grimoire-detail .registry-inscription { width: min(100%, clamp(300px, 43dvh, 440px)); }
+.grimoire-spell-text { max-width: 52ch; margin-inline: auto; line-height: 1.55; }
+.grimoire-annotation { color: var(--text-secondary); font-style: italic; border-left: 1px solid var(--matrix-accent); padding-inline-start: 12px; }
+.grimoire-blank { display: grid; place-items: center; color: var(--text-secondary); }
+@media (max-width: 740px) {
+  .grimoire-spread { grid-template-columns: minmax(0, 1fr); min-height: auto; width: calc(100% - 16px); }
+  .grimoire-page { background: none; border: 0; }
+  .grimoire-spread[data-open="true"] .grimoire-index,
+  .grimoire-spread[data-open="false"] .grimoire-detail { display: none; }
+}
+
+.grimoire-spell-nav {
+  width: min(calc(100% - 24px), 1500px);
+  margin: 0 auto;
+  padding-inline: 16px;
+  box-sizing: border-box;
+  justify-content: flex-start;
+}
+.grimoire-index .library-transfer-actions button,
+.grimoire-detail .prepared-inspection-close {
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  background: var(--matrix-background);
+  color: var(--matrix-accent);
+  cursor: pointer;
+}
+.grimoire-index .library-transfer-actions button:hover:not(:disabled),
+.grimoire-detail .prepared-inspection-close:hover { border-color: var(--matrix-accent); }
+.grimoire-index .library-transfer-actions button:disabled { opacity: .4; cursor: default; }
+
+/* Give the canvas a full column on split-screen layouts. */
+@media (max-width: 1440px), (max-height: 720px) {
+  .app:is([data-page="dm"], [data-page="player"], [data-page="practice"]) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .app:is([data-page="dm"], [data-page="player"], [data-page="practice"]) .main-content,
+  .role-dashboard,
+  .role-dashboard > .practice-shell,
+  .role-dashboard .role-section {
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .app { padding: 12px clamp(10px, 2vw, 22px); }
+  .practice-shell { padding: 8px; }
+  .rune-creator.permanent-editor,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 32%);
+    grid-template-rows: max-content minmax(min-content, auto);
+    align-items: start;
+    flex: 0 0 auto;
+    height: auto;
+  }
+  .rune-creator.permanent-editor > .rune-workspace,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .rune-workspace {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    min-height: 0;
+    overflow: visible;
+  }
+  .rune-creator.permanent-editor > .rune-controls,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .workshop-library {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .rune-creator.permanent-editor > .rune-library,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .rune-library:not(.workshop-library) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .rune-creator.permanent-editor > .rune-controls,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .rune-library {
+    align-self: start;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+  }
+  .rune-creator.permanent-editor > .rune-library,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .workshop-library {
+    max-height: clamp(220px, 38dvh, 440px);
+    overflow-y: auto;
+  }
+  .rune-creator.permanent-editor .rune-workspace .matrix-container,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) .rune-workspace .matrix-container {
+    flex: none;
+    container-type: normal;
+    width: min(100%, 680px);
+    overflow: visible;
+  }
+  .rune-creator.permanent-editor .matrix-container > .casting-matrix,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) .matrix-container > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: min(66dvh, 680px) !important;
+  }
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .rune-library:not(.workshop-library) {
+    overflow-y: visible;
+  }
+  .player-shell.manuscript {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  .player-shell.manuscript > .practice-page {
+    flex: 0 0 auto;
+    grid-template-rows: auto;
+    align-items: start;
+  }
+  .player-shell.manuscript .practice-page > .player-library {
+    align-self: start;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .player-shell.manuscript .rune-workspace .matrix-container {
+    flex: none;
+    container-type: normal;
+    width: min(100%, 680px);
+  }
+  .player-shell.manuscript .rune-workspace .casting-matrix {
+    width: 100%;
+    height: auto;
+    max-height: min(66dvh, 680px);
+  }
+  .rune-library .library-action { width: 28px; height: 30px; }
+  .library-preview { width: 42px; height: 42px; }
+  .library-entry, .library-entry-main, .rune-library .library-select { gap: 6px; }
+  .library-entry { min-height: 64px; }
+  .section-heading, .library-transfer-heading { flex-wrap: wrap; gap: 8px; }
+}
+
+@media (max-width: 900px) {
+  .rune-creator.permanent-editor,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop),
+  .registry-columns,
+  .player-shell.manuscript > .practice-page { grid-template-columns: minmax(0, 1fr); }
+  .player-shell.manuscript .practice-page > .rune-workspace { grid-column: 1; grid-row: 1; }
+  .player-shell.manuscript .practice-page > .player-library { grid-column: 1; grid-row: 2; }
+  .rune-creator.permanent-editor > :is(.rune-workspace, .rune-controls, .rune-library),
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > :is(.rune-workspace, .rune-library) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .rune-creator.permanent-editor > .rune-workspace,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .rune-workspace { grid-column: 1; grid-row: 1; }
+  .rune-creator.permanent-editor > .rune-controls,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .workshop-library { grid-column: 1; grid-row: 2; }
+  .rune-creator.permanent-editor > .rune-library,
+  .practice-shell > :is(.sigil-workshop, .spell-workshop) > .rune-library:not(.workshop-library) { grid-column: 1; grid-row: 3; }
+  .app-header { gap: 8px; padding-inline-end: 52px; }
+  .app-header nav { justify-content: flex-start !important; }
+  .practice-sigil-name { max-width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .app-header nav {
+    flex-basis: 100%;
+    padding-inline-end: 0;
+    margin-inline-end: -42px !important;
+  }
+  .app-header nav button { padding: 7px 8px !important; font-size: .88rem !important; }
+  .grimoire-page { padding-inline: 14px; }
+  .grimoire-index-row .book-page { flex-basis: 130px; }
+  .prepared-quantity { margin-inline-start: auto; }
+  .witch-confirm { max-width: calc(100% - 24px); padding: 14px; box-sizing: border-box; }
+  .witch-confirm-actions { flex-wrap: wrap; }
+}
+
+.sigil-tiles .sigil-thumbnail { display: block; width: 100%; height: auto; }
+
+.grimoire-collections {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 0;
+}
+.grimoire-collections.single-collection { grid-template-columns: minmax(0, 1fr); }
+.grimoire-collections .collection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 144px));
+  align-content: start;
+  gap: 10px;
+}
+.grimoire-collections:not(.single-collection) > .grimoire-page + .grimoire-page {
+  border-inline-start: 1px solid var(--border-color);
+  background: linear-gradient(to right, #0005, transparent 24px);
+}
+.grimoire-collections .sigil-tiles .book-row { position: relative; min-height: 0; padding: 0; }
+@media (max-width: 740px) {
+  .grimoire-collections { grid-template-columns: minmax(0, 1fr); }
+  .grimoire-collections:not(.single-collection) > .grimoire-page + .grimoire-page {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--border-color);
+    background: none;
+  }
+}
+
+.player-sigil-column {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+.player-sigil-column > .rune-workspace { flex: 1 1 auto; min-height: 0; }
+.player-sigil-column > .lab-notes {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--panel-background);
+}
+.lab-notes h3 { margin: 0; color: var(--matrix-accent); font-weight: 500; }
+.lab-notes-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.lab-notes-fields label { margin: 6px 0; }
+.lab-notes .registry-editor-actions button {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--matrix-background);
+  color: var(--matrix-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.lab-notes .registry-editor-actions button:hover:not(:disabled) { border-color: var(--matrix-accent); }
+.lab-notes .registry-editor-actions button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 1440px), (max-height: 720px) {
+  .player-sigil-column { grid-column: 1; grid-row: 1 / span 2; }
+  .practice-shell > .sigil-workshop .player-sigil-drawing .matrix-container { width: min(100%, 530px); }
+  .practice-shell > .sigil-workshop .player-sigil-drawing .matrix-container > svg { max-height: min(53dvh, 530px) !important; }
+}
+@media (max-width: 900px) {
+  .player-sigil-column { grid-row: 1; }
+}
+@media (max-width: 480px) {
+  .lab-notes-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+
+@media (min-width: 901px) and (max-width: 1440px), (min-width: 901px) and (max-height: 720px) {
+  .practice-shell > .spell-workshop > .rune-workspace {
+    grid-row: 1;
+  }
+  .practice-shell > .spell-workshop > .workshop-library {
+    align-self: stretch;
+    max-height: none;
+    contain: size;
+    overflow-y: auto;
+  }
+  .practice-shell > .spell-workshop > .rune-library.workshop-analysis:not(.workshop-library) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .spell-workshop .spell-math {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .85fr);
+    align-items: start;
+    gap: 12px 24px;
+  }
+  .spell-workshop .spell-manifestation-math { grid-column: 1 / -1; }
+  .spell-workshop .spell-manifestation-geometry > svg { max-width: 360px; margin-inline: auto; }
+}
+
+@media (min-width: 901px) and (max-width: 1440px), (min-width: 901px) and (max-height: 720px) {
+  .player-sigil-column:has(> .lab-notes) { align-self: stretch; }
+  .player-sigil-column:has(> .lab-notes) > .rune-workspace { flex: 0 0 auto; }
+  .player-sigil-column > .lab-notes {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+  }
+  .player-sigil-column .lab-notes-fields { flex: 1 0 auto; }
+  .player-sigil-column .lab-notes-fields label:first-child { align-content: start; }
+  .player-sigil-column .lab-notes-fields label:last-child { grid-template-rows: auto 1fr; }
+  .player-sigil-column .lab-notes-fields textarea { min-height: 3.5rem; }
+}
+
+.witch-confirm.short-help-dialog { width: min(580px, calc(100% - 24px)); }
+.short-help-content h2 { margin-block: 0 16px; padding-inline-end: 36px; color: var(--matrix-accent); }
+.short-help-content ol { margin: 0; padding-inline-start: 1.25em; line-height: 1.55; }
+.short-help-content li + li { margin-block-start: 10px; }
+
+.grimoire-circle-reference { margin-block-start: 16px; }
+.grimoire-circle-reference summary { cursor: pointer; color: var(--matrix-accent); }
+.grimoire-circle-reference .casting-guide-layout { grid-template-columns: minmax(0, 1fr); }

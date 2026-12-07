@@ -15,14 +15,15 @@ import type {
 
 interface Props {
   page: Page;
-  onViewChange: (page:Page)=>void;
+  onViewChange?: (page:Page)=>void;
+  onSignOut?: () => void;
   settings: AppearanceSettings;
   onChange: (settings: AppearanceSettings) => void;
   onClose: () => void;
 }
 
 export default function SettingsPanel({
-  settings, page, onViewChange,
+  settings, page, onViewChange, onSignOut,
   onChange,
   onClose,
 }: Props) {
@@ -32,13 +33,7 @@ export default function SettingsPanel({
       {/* Settings header */}
 
       <div className="settings-header">
-        <div>
-          <h2>Settings</h2>
-
-          <p>
-            Customize your personal experience.
-          </p>
-        </div>
+        <h2>Settings</h2>
 
         <button
           className="icon-button close-button"
@@ -60,13 +55,13 @@ export default function SettingsPanel({
         </button>
       </div>
 
-      <section className="settings-section">
+      {onViewChange && <section className="settings-section">
         <h3>Interface view</h3>
         <div className="view-switch" role="group" aria-label="Interface view">
           <button type="button" aria-pressed={page==="player"} onClick={()=>onViewChange("player")}>Player</button>
           <button type="button" aria-pressed={page==="dm"} onClick={()=>onViewChange("dm")}>Game Master</button>
         </div>
-      </section>
+      </section>}
       {/* Appearance themes */}
 
       <section className="settings-section">
@@ -160,9 +155,9 @@ export default function SettingsPanel({
           Restore Default Appearance
         </button>
 
-        <p className="save-notice">
-          Personal settings are saved automatically.
-        </p>
+        {onSignOut && (
+          <button className="reset-button settings-sign-out" type="button" onClick={onSignOut}>Sign out</button>
+        )}
       </section>
 
     </aside>

@@ -1,11 +1,15 @@
 {
-  "name": "witchcraft",
+  "name": "euclidia",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "play": "vite --mode player --port 5173 --strictPort",
+    "access": "vite --mode access --port 5173 --strictPort",
+    "setup:codes": "node scripts/configure-codes.mjs",
     "build": "tsc -b && vite build",
+    "build:player": "tsc -b && vite build --mode player --outDir dist-player && node -e \"require('node:fs').copyFileSync('scripts/start-player.mjs', 'dist-player/start-player.mjs')\"",
     "lint": "oxlint",
     "preview": "vite preview"
   },

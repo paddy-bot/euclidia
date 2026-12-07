@@ -1,4 +1,5 @@
-﻿import { inscriptionKey, type Inscription } from "./inscription";
+import { previousLibraryFormat } from "../settings/storageMigration";
+﻿import { inscriptionKey, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
 import { inferRuneCategory, RUNE_CATEGORIES, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
 import { SPELL_REGISTRY_KEY, type RegisteredSpell, type Rule } from "./spellRecognition";
 
@@ -9,14 +10,14 @@ type SavedSigil = {
   temporalIndex: number; aperture?: number;
 };
 type LibraryFile = {
-  format: "witchcraft-magical-library"; schemaVersion: 1; coordinateSystem: "polar";
+  format: "euclidia-magical-library"; schemaVersion: 1; coordinateSystem: "polar";
   kind: LibraryKind; runes: Rune[]; sigils?: Partial<Record<SigilScope, SavedSigil[]>>;
   spells?: RegisteredSpell[];
 };
 
 const scopes = ["dm", "player", "practice"] as const;
 export const sigilLibraryKey = (scope: SigilScope) => scope === "practice"
-  ? "witchcraft.practiceSigils.v1" : `witchcraft.${scope}WorkshopSigils.v1`;
+  ? "euclidia.practiceSigils.v1" : `euclidia.${scope}WorkshopSigils.v1`;
 
 function invalid(path: string): never {
   throw new Error(`Invalid library data at ${path}.`);
@@ -92,7 +93,7 @@ function sigil(value: unknown, path: string): SavedSigil {
     ...(s.aperture === undefined ? {} : { aperture: indexed(s.aperture, `${path}.aperture`, 30) }),
   };
 }
-function inscription(value: unknown, path: string): Inscription {
+export function validateInscription(value: unknown, path: string): Inscription {
   const i = object(value, path);
   const parts = array(i.parts, `${path}.parts`, (item, at) => {
     const p = object(item, at);
@@ -118,7 +119,9 @@ function inscription(value: unknown, path: string): Inscription {
     const b = endpoint(edge.b, `${at}.b`);
     if (a.id === b.id || (a.target !== undefined && a.target !== b.id) ||
       (b.target !== undefined && b.target !== a.id)) invalid(at);
-    return { a, b, kind: choice(edge.kind, ["application", "synthesis"], `${at}.kind`) };
+    const stage = edge.stage;
+    if (stage !== undefined && (typeof stage !== "number" || !Number.isInteger(stage) || stage < 0 || stage > MAX_CONNECTION_STAGE)) invalid(`${at}.stage`);
+    return { a, b, kind: choice(edge.kind, ["application", "synthesis"], `${at}.kind`), ...(stage === undefined ? {} : { stage }) };
   });
   if (new Set(links.map(l => JSON.stringify([l.a.id, l.b.id, l.kind]))).size !== links.length) invalid(`${path}.links`);
   return {
@@ -141,12 +144,12 @@ function spell(value: unknown, path: string): RegisteredSpell {
     ...(s.facts === undefined ? {} : { facts: array(s.facts, `${path}.facts`, rule) }),
     ...(s.source === undefined ? {} : { source: choice(s.source, ["dm", "player"] as const, `${path}.source`) }),
     ...(s.submissionId === undefined ? {} : { submissionId: string(s.submissionId, `${path}.submissionId`, true) }),
-    ...(s.inscription === undefined ? {} : { inscription: inscription(s.inscription, `${path}.inscription`) }),
+    ...(s.inscription === undefined ? {} : { inscription: validateInscription(s.inscription, `${path}.inscription`) }),
   };
 }
 
 function file(kind: LibraryKind, runes: Rune[], sections: Pick<LibraryFile, "sigils" | "spells"> = {}): LibraryFile {
-  return { format: "witchcraft-magical-library", schemaVersion: 1, coordinateSystem: "polar", kind, runes, ...sections };
+  return { format: "euclidia-magical-library", schemaVersion: 1, coordinateSystem: "polar", kind, runes, ...sections };
 }
 
 export function parseLibrary(json: string): LibraryFile {
@@ -160,7 +163,7 @@ export function parseLibrary(json: string): LibraryFile {
   if (data.format === undefined && data.kind === undefined && data.sigils === undefined && data.spells === undefined) {
     return file("runes", array(data.runes, "runes", rune));
   }
-  if (data.format !== "witchcraft-magical-library") invalid("format");
+  if (data.format !== "euclidia-magical-library" && data.format !== previousLibraryFormat("magical-library")) invalid("format");
   const kind = choice(data.kind, ["runes", "sigils", "spells", "all"] as const, "kind");
   const runes = array(data.runes, "runes", rune);
   const sections: Pick<LibraryFile, "sigils" | "spells"> = {};
@@ -195,7 +198,7 @@ function withStoredAuthorship(storage: Store) {
   // Older approved spells were classified by the registry using the submission name.
   let approved: Set<string>;
   try {
-    approved = new Set(stored(storage.getItem("witchcraft.submissions.v1"), "Submission").flatMap(value => {
+    approved = new Set(stored(storage.getItem("euclidia.submissions.v1"), "Submission").flatMap(value => {
       const row = object(value, "submission");
       return row.status === "Approved" && typeof row.name === "string" ? [row.name] : [];
     }));
@@ -270,12 +273,26 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
 
   if (incoming.runes.length) append(RUNE_STORAGE_KEY, "Runes", incoming.runes, rune);
   if (incoming.sigils) {
-    for (const scope of scopes) {
-      const entries = incoming.sigils[scope];
-      if (!entries?.length) continue;
-      const destination = incoming.kind === "sigils" ? target : scope;
-      const label = destination === "dm" ? "GM sigils" : destination === "player" ? "Player sigils" : "Practice sigils";
-      append(sigilLibraryKey(destination), label, entries, sigil);
+    if (target === "player" && incoming.kind === "all") {
+      const shared = new Map<string, SavedSigil>();
+      for (const scope of scopes) {
+        for (const entry of incoming.sigils[scope] ?? []) {
+          const match = shared.get(entry.id);
+          if (match && JSON.stringify(match) !== JSON.stringify(entry)) {
+            throw new Error(`Player sigil ID conflict for ${entry.name} (${entry.id}).`);
+          }
+          shared.set(entry.id, entry);
+        }
+      }
+      if (shared.size) append(sigilLibraryKey("player"), "Player sigils", [...shared.values()], sigil);
+    } else {
+      for (const scope of scopes) {
+        const entries = incoming.sigils[scope];
+        if (!entries?.length) continue;
+        const destination = incoming.kind === "sigils" ? target : scope;
+        const label = destination === "dm" ? "GM sigils" : destination === "player" ? "Player sigils" : "Practice sigils";
+        append(sigilLibraryKey(destination), label, entries, sigil);
+      }
     }
   }
   if (incoming.spells?.length) {

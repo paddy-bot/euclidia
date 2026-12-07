@@ -1,6 +1,6 @@
 ﻿import { MATRIX_CENTER } from "./geometry";
 import type { Inscription } from "./inscription";
-import { inscriptionKey } from "./inscription";
+import { inscriptionKey, legacyInscriptionKey } from "./inscription";
 import type { RegisteredSpell, Rule } from "./spellRecognition";
 
 export function openRegisteredInscription(inscription: Inscription) {
@@ -17,7 +17,7 @@ export function openRegisteredInscription(inscription: Inscription) {
   const links = inscription.links.flatMap(link => {
     const a = { id: link.a.id, target: link.b.id };
     const b = { id: link.b.id, target: link.a.id };
-    const directed = { a, b, kind: "application" as const };
+    const directed = { a, b, kind: "application" as const, ...(link.stage === undefined ? {} : { stage: link.stage }) };
     return link.kind === "synthesis" ? [directed, { ...directed, a: b, b: a }] : [directed];
   });
   const family = inscription.family === "rectilinear" ? "rectilinear" as const : "radial" as const;
@@ -28,7 +28,10 @@ export function replaceRegisteredInscription(
   registry: RegisteredSpell[], id: string, originalKey: string, inscription: Inscription, facts: Rule[],
 ): RegisteredSpell[] {
   const existing = registry.find(spell => spell.id === id);
-  if (!existing?.inscription || inscriptionKey(existing.inscription) !== originalKey) {
+  const previous = existing?.inscription;
+  const matchesLegacyKey = previous && previous.links.every(link => link.stage === undefined) &&
+    legacyInscriptionKey(previous) === originalKey;
+  if (!previous || (inscriptionKey(previous) !== originalKey && !matchesLegacyKey)) {
     throw new Error("The registered inscription changed. Load it again before saving.");
   }
   const nextKey = inscriptionKey(inscription);

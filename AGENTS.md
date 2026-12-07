@@ -1,8 +1,8 @@
-# Witchcraft — Development Instructions
+# Euclidia — Development Instructions
 
 ## Project Overview
 
-Witchcraft is a custom tabletop roleplaying magic system and companion web application inspired by Witch Hat Atelier.
+Euclidia is a custom tabletop roleplaying magic system and companion web application inspired by Witch Hat Atelier.
 
 Magic is constructed through geometric inscriptions rather than selected from a predetermined list of abilities. Players learn fundamental runes, combine them into sigils, and assemble sigils into spells.
 
@@ -24,7 +24,7 @@ The application uses React, TypeScript, Vite, and a custom mathematical engine b
 
 ## User Interface and Visual Design
 
-Witchcraft should feel like an elegant magical manuscript and practical arcane workshop, not a conventional administrative dashboard.
+Euclidia should feel like an elegant magical manuscript and practical arcane workshop, not a conventional administrative dashboard.
 
 - Preserve the established typography, theme system, muted colors, gold accents, and subtle borders.
 - Use existing theme variables instead of hardcoded interface colors.

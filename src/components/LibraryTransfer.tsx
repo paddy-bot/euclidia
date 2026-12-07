@@ -21,6 +21,7 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  const playerLibrary = kind === "sigils" && scope === "player";
 
   function reportError(cause: unknown) {
     setError(cause instanceof Error ? cause.message : "The library transfer could not be completed.");
@@ -35,7 +36,7 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `witchcraft-${selection === "all" ? "magical-libraries" : selection}.json`;
+      link.download = `euclidia-${selection === "all" ? "magical-libraries" : selection}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -52,7 +53,7 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     setMessage("");
     try {
       const library = parseLibrary(await selected.text());
-      if (library.kind !== kind && !(combined && library.kind === "all")) {
+      if (library.kind !== kind && !playerLibrary && !(combined && library.kind === "all")) {
         throw new Error(`Choose a ${labels[kind].toLowerCase()} library file${combined ? " or a combined library file" : ""}.`);
       }
       const plan = planLibraryImport(localStorage, library, scope);
@@ -75,7 +76,7 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     } catch (cause) { reportError(cause); }
   }
 
-  const importLabel = `Import ${labels[kind]}${combined ? " or All Libraries" : ""}`;
+  const importLabel = playerLibrary ? "Import Magical Library" : `Import ${labels[kind]}${combined ? " or All Libraries" : ""}`;
   const exportLabel = `Export ${labels[kind]}`;
 
   return <div className="library-transfer">
@@ -97,12 +98,21 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
     {pending && <ConfirmDialog title="Merge magical library?" confirmLabel="Merge" onCancel={() => setPending(null)} onConfirm={merge}>
-      <ul>{pending.summary.map(row => <li key={row.label}>{row.label}: {row.added} new, {row.identical} already present</li>)}</ul>
+      <table className="library-merge-summary">
+        <thead><tr><th scope="col">Library</th><th scope="col">New</th><th scope="col">Already present</th></tr></thead>
+        <tbody>{pending.summary.map(row => (
+          <tr key={row.label}>
+            <th scope="row">{row.label}</th>
+            <td>{row.added}</td>
+            <td>{row.identical}</td>
+          </tr>
+        ))}</tbody>
+      </table>
     </ConfirmDialog>}
   </div>;
 }
 
-function TransferIcon({ direction, combined }: { direction: "import" | "export"; combined?: boolean }) {
+export function TransferIcon({ direction, combined }: { direction: "import" | "export"; combined?: boolean }) {
   return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M4 14v5h16v-5" />

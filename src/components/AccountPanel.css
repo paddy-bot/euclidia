@@ -1,0 +1,89 @@
+.account-screen {
+  --matrix-accent: #d9c28a;
+  --account-muted: #c3cbb8;
+  color-scheme: dark;
+  color: #eee3cb;
+  background: radial-gradient(ellipse at 50% 38%, #303a2b, #1b231c 42%, #121713 78%);
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.account-panel {
+  width: min(100%, 26rem);
+  padding: 1.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.account-screen .account-panel {
+  padding: clamp(18px, 5vw, 32px);
+  background: linear-gradient(150deg, #2b3529, #242c23 45%, #1d261e);
+  border-color: #746548;
+  box-shadow: 0 24px 70px #0008, inset 0 1px #e4c98925;
+}
+
+.account-panel .app-title {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  font-size: clamp(1.55rem, 7vw, 2.65rem);
+  text-shadow: 0 0 20px #dcc48030;
+}
+
+.account-circle {
+  display: block;
+  width: min(100%, 220px);
+  margin: 16px auto;
+  color: var(--matrix-accent);
+  background: radial-gradient(circle, #d8bd6b14, transparent 68%);
+  filter: drop-shadow(0 0 12px #d9c28a26);
+}
+
+.account-circle-runes {
+  filter: drop-shadow(0 0 3px #d9c28a8a);
+}
+
+.account-panel p,
+.account-panel label {
+  color: var(--account-muted, var(--text-secondary));
+}
+
+.account-panel form {
+  display: grid;
+  gap: .75rem;
+}
+
+.account-panel button,
+.account-panel input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid;
+  border-radius: 5px;
+  font: inherit;
+}
+
+.account-panel input {
+  background: #151e17;
+  color: inherit;
+  border-color: #59654f;
+}
+
+.account-panel button {
+  appearance: none;
+  color-scheme: only light;
+  background: #d9bf85;
+  color: #1b2117;
+  border-color: #e0c588;
+  box-shadow: 0 3px 10px #0004;
+  font-weight: 600;
+}
+
+.account-panel button:hover:not(:disabled) {
+  background: #e1ca94;
+}
+
+.account-panel button:disabled {
+  opacity: .65;
+}

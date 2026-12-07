@@ -1,6 +1,6 @@
 import {sigilEquilibriumAnalysis} from "./equilibrium";
 import {sigilInk} from "./ink";
-import {thermalNature,airNature,lightNature,matterNature} from "./elementalLaws";
+import {thermalNature,airNature,lightNature,matterNature,movementDistance} from "./elementalLaws";
 import {thermalColor} from "./thermalColor";
 import type { RecognitionResult } from './recognition';
 import type { Stroke } from './runes';
@@ -31,5 +31,5 @@ export function evaluate(result:RecognitionResult,_strokes:Stroke[],index:number
  if(!elements.length)warnings.push('No elemental manifestation recognized.');
  if(elements.length>1)warnings.push('Multiple elements are not yet supported.');
  const inkBreakdown=sigilInk(_strokes,warnings.length ? 1 : equilibrium);
- return {element,baseEnergy,affinity,equilibrium,localEquilibrium,equilibriumScores,ink:inkBreakdown.total,inkBreakdown,center:elements[0]?.center??null,radial:0,angle:null,energy,area,intensity:energy/area,range:projection*10,projection,aperture,color:isHeat?thermalColor(energy/area):isLight&&energy<0?'#B36BFF':isLight&&energy===0?'#888888':(elements[0]?.color??'#C9B47D'),nature,duration:durations[index]??durations[0],warnings};
+ return {element,baseEnergy,affinity,equilibrium,localEquilibrium,equilibriumScores,ink:inkBreakdown.total,inkBreakdown,center:elements[0]?.center??null,radial:0,angle:null,energy,area,intensity:energy/area,range:movementDistance(projection),projection,aperture,color:isHeat?thermalColor(energy/area):isLight&&energy<0?'#B36BFF':isLight&&energy===0?'#888888':(elements[0]?.color??'#C9B47D'),nature,duration:durations[index]??durations[0],warnings};
 }

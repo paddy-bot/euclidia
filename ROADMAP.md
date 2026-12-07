@@ -1,10 +1,10 @@
-# Witchcraft — Development Roadmap
+# Euclidia — Development Roadmap
 
 ## Project Objective
 
 Develop a complete multiplayer companion application for a custom tabletop roleplaying magic system inspired by Witch Hat Atelier.
 
-Witchcraft should support magical education, experimentation, spell discovery, resource management, and interactive magical combat.
+Euclidia should support magical education, experimentation, spell discovery, resource management, and interactive magical combat.
 
 The project should evolve incrementally, with each development phase producing a stable and usable application.
 
@@ -170,7 +170,7 @@ The fundamental magical laws should be stable before a large official spell libr
 - [ ] Verify Condense reverses Disperse.
 - [ ] Verify sub-baseline condensation.
 - [ ] Verify the relationship between area and intensity.
-- [ ] Verify Displacement contributes 10 feet per rune.
+- [x] Verify Displacement contributes 15 feet per rune.
 - [ ] Distinguish origin displacement from directed movement.
 - [ ] Verify Force transfers movement to connected manifestations.
 
@@ -260,7 +260,7 @@ Players can reliably predict the effects of inscriptions using consistent mathem
 
 Priority: High
 
-Transition Witchcraft from a local prototype to a persistent multiplayer application.
+Transition Euclidia from a local prototype to a persistent multiplayer application.
 
 Supabase is the preferred initial backend candidate, subject to architectural review.
 
@@ -378,7 +378,7 @@ These are inspiration for possible spells, not mandatory engine-defined recognit
 
 The Game Master determines the final catalogue.
 
-Spell effectiveness must emerge from Witchcraft's own magical laws rather than matching the original damage dice or statistics of similarly named spells.
+Spell effectiveness must emerge from Euclidia's own magical laws rather than matching the original damage dice or statistics of similarly named spells.
 
 ### Recognition Testing
 

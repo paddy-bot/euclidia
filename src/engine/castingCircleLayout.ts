@@ -45,21 +45,31 @@ export function castingCircleLayout<T extends { id: string }>(parts: T[]) {
     return { x: from.x + radius * dx / length, y: from.y + radius * dy / length };
   }
 
-  function route(a: Port, b: Port) {
+  function route(a: Port, b: Port, arrowCount = 1, reciprocal = false) {
     const from = endpoint(a), to = endpoint(b);
-    const start = `M${from.x} ${from.y}`;
-    if (!outer(a.id, b.id)) {
-      const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-      return { path: `${start} L${mid.x} ${mid.y} L${to.x} ${to.y}`, length: Math.hypot(to.x - from.x, to.y - from.y) };
-    }
+    const dx = to.x - from.x, dy = to.y - from.y;
     const startAngle = Math.atan2(from.x - center, center - from.y);
     const endAngle = Math.atan2(to.x - center, center - to.y);
     const direction = arcDirection(a);
     const turn = 2 * Math.PI;
     const delta = ((direction * (endAngle - startAngle)) % turn + turn) % turn;
-    const mid = polar(startAngle + direction * delta / 2);
-    const arc = `A${arcRadius} ${arcRadius} 0 0 ${direction === 1 ? 1 : 0}`;
-    return { path: `${start} ${arc} ${mid.x} ${mid.y} ${arc} ${to.x} ${to.y}`, length: arcRadius * delta };
+    const curved = outer(a.id, b.id);
+    const point = (t: number) => curved ? polar(startAngle + direction * delta * t)
+      : { x: from.x + dx * t, y: from.y + dy * t };
+    const command = curved ? `A${arcRadius} ${arcRadius} 0 0 ${direction === 1 ? 1 : 0}` : "L";
+    const pathThrough = (stops: number[]) => stops.map((stop, index) => {
+      const { x, y } = point(stop);
+      return `${index === 0 ? "M" : command}${x} ${y}`;
+    }).join(" ");
+    const midpoint = reciprocal ? .74 : .5;
+    const spacing = Math.min(reciprocal ? .10 : .12, (reciprocal ? .38 : .84) / Math.max(1, arrowCount - 1));
+    const marks = Array.from({ length: arrowCount }, (_, index) =>
+      midpoint + (index - (arrowCount - 1) / 2) * spacing);
+    return {
+      path: pathThrough([0, ...marks, 1]),
+      hitPath: pathThrough([reciprocal ? .5 : 0, 1]),
+      length: curved ? arcRadius * delta : Math.hypot(dx, dy),
+    };
   }
 
   return { positioned, radius, outer, endpoint, route };

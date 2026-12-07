@@ -10,6 +10,7 @@ import {
 
 interface CastingMatrixProps {
   diameter?: number;
+  sigilEditor?: boolean;
   temporalIndex?: number;
   onTemporalIndexChange?: (index: number) => void;
   children?: ReactNode;
@@ -21,6 +22,7 @@ interface CastingMatrixProps {
 
 export default function CastingMatrix({
   diameter = 7,
+  sigilEditor = false,
   temporalIndex = 0,
   onTemporalIndexChange,
   children, aperture, onApertureChange,
@@ -28,6 +30,9 @@ export default function CastingMatrix({
   const points = generateMatrixPoints(diameter);
   const spacing = getGridSpacing(diameter);
   const layout = getRingLayout(diameter);
+  const ringStroke = sigilEditor ? "var(--matrix-accent)" : "var(--matrix-gold, #C9B47D)";
+  // The sigil editor draws on a smaller canvas than the spell editor.
+  const editorRingWidth = sigilEditor ? 1.4 : undefined;
 
   return (
     <svg
@@ -42,12 +47,12 @@ export default function CastingMatrix({
         cy={MATRIX_CENTER}
         r="var(--inner-radius, 178)"
         fill="none"
-        stroke="var(--matrix-gold, #C9B47D)"
-        strokeOpacity={0.55}
-        strokeWidth="var(--circle-weight, 1)"
+        stroke={ringStroke}
+        strokeOpacity={sigilEditor ? 1 : 0.55}
+        strokeWidth={editorRingWidth ?? "var(--circle-weight, 1)"}
       />
 
-      {aperture===undefined?<circle cx="220" cy="220" r={layout.boundary} fill="none" stroke="var(--matrix-gold)"/>:<Lens radius={layout.boundary} value={aperture} label="Aperture Lens"/>}
+      {aperture===undefined?<circle cx="220" cy="220" r={layout.boundary} fill="none" stroke={ringStroke} strokeWidth={editorRingWidth}/>:<Lens radius={layout.boundary} value={aperture} label="Aperture Lens"/>}
 
       <g className="appearance-grid" pointerEvents="none" stroke="var(--matrix-gold, #C9B47D)" strokeWidth="0.5" opacity="0.3">
         {[...layout.elementRadii,...layout.modifierRadii].map((r,i)=><circle key={i} cx={MATRIX_CENTER} cy={MATRIX_CENTER} r={r} fill="none"/>)}

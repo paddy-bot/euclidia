@@ -72,7 +72,7 @@ export function RegistryEditor({
   </form>;
 }
 type Submission={id:string;name:string;description:string;rules:Rule[];inscription:Inscription;status:'Pending'|'Approved'|'Rejected'};
-const submissionKey='witchcraft.submissions.v1';
+const submissionKey='euclidia.submissions.v1';
 function loadSubmissions():Submission[]{try{return JSON.parse(localStorage.getItem(submissionKey)||'[]')}catch{return []}}
 function saveSubmissions(s:Submission[]){localStorage.setItem(submissionKey,JSON.stringify(s))}
 export function SubmissionEditor({ rules, inscription, onClose }: {

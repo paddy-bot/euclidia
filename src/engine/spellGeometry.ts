@@ -3,7 +3,7 @@ export function spellGeometry(disperse:number,condense:number,angle:number,feet=
  const radius=areaFactor===undefined?(net>=0?5*(1+net):5*2**net):5*Math.sqrt(areaFactor),area=Math.PI*radius**2;
  void feet;
  const omega=2*Math.PI*(1-Math.cos(angle*Math.PI/360));
- // Self and line have no defined physical thickness yet.
+ // Point effects and lines have no defined physical thickness yet.
  const volume=angle<=30?null:omega*radius**3/3;
  const fraction=omega/(4*Math.PI);
  const side=Math.cbrt(4*Math.PI*radius**3/3);

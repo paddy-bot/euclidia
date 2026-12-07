@@ -1,3 +1,4 @@
+import { waterPropulsion } from "./spellResolution";
 import {prismatic,type SpellEdge} from './spellPatterns';
 import {waterNature} from './elementalLaws';
 export type ElementEffect={element:string;energy:number;area:number;intensity:number;projection:number;nature:string;warnings:string[]};
@@ -30,7 +31,7 @@ export function interpret(effects:ElementEffect[],ids:string[]=[],links:SpellEdg
  case 'light+matter':name=x<0?'Darkened Matter':forward?(a.intensity>=6?'Radiant Matter':'Luminous Matter'):'Illuminated Matter';break;
  case 'air+light':name=y<0?(b.intensity<=-3?'Atmospheric Darkness':'Dimmed Air'):b.intensity>=6?'Radiant Air':b.intensity>=3?'Luminous Air':'Atmospheric Glow';break;
  case 'force+heat':if(forceOut)name=force.intensity>=4?'Thermal Blast':'Directed Heat';break;
- case 'force+water':if(forceOut)name=force.intensity>=8?'Pressurized Jet':force.intensity>=3?'Water Jet':'Current';break;
+ case 'force+water':if(forceOut)name=waterPropulsion(force.intensity).name;break;
  case 'force+matter':if(forceOut)name=force.intensity>=4?'Matter Projectile':'Moving Matter';break;
  case 'air+force':if(forceOut)name=force.intensity>=8?'Shockwave':force.intensity>=3?'Pressure Wave':'Gust';break;
  case 'force+light':if(forceOut)name=force.intensity>=4?'Focused Light Beam':'Directed Light';break;

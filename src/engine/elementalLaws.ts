@@ -10,5 +10,8 @@ export const fmt=(n:number)=>Number(n.toPrecision(5)).toLocaleString('en-US');
 const whole=(n:number)=>Math.round(n).toLocaleString("en-US");
 const power=(n:number)=>whole(n===0?0:Math.max(1,Math.abs(n)));
 export const isSelfWard=(aperture:number,origin:number,travel=0)=>aperture===0 && origin===0 && travel===0;
-export const movementDistance=(i:number)=>Math.max(0,i)*10;
+export const DISPLACEMENT_FEET = 15;
+export const movementDistance = (runes: number) => Math.max(0, runes) * DISPLACEMENT_FEET;
+export const originDistance = (effects: ElementEffect[]) =>
+  movementDistance(effects.reduce((total, effect) => total + (effect.element === "force" ? 0 : effect.projection), 0));
 export function elementalOutput(e:ElementEffect){if(e.warnings.length)return '';const n=e.energy,i=e.intensity;switch(e.element){case 'water':return `${fmt(n)} gal water`;case 'matter':return `${matterNature(n)} · ${fmt(matterMass(n))} lb · ${fmt(matterMass(n))} lb/ft³ (1 ft³ material)`;case 'air':return `${airNature(i*5)} · ${fmt(i*5)} mph wind${i*5>=75?` · ${power(i)} Power · Bludgeoning`:''}`;case 'light':return `${lightNature(i)} · ${fmt(Math.abs(n)*100)} lumens ${n<0?'suppressed':'generated'}`;case 'force':return `${fmt(movementDistance(e.projection))} ft potential movement`;case 'ward':return `${power(n)} Power`;case 'psychic':return i>0?`${power(i)} Power · Psychic`:'';case 'heat':return `${thermalNature(i)}${Math.abs(i)>=5?` · ${power(i)} Power · ${i<0?'Cold':'Fire'}`:''}`;default:return '';}}
