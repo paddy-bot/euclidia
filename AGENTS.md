@@ -34,3 +34,19 @@ Euclidia should feel like an elegant magical manuscript and practical arcane wor
 - Use contextual controls that appear when hovering over or selecting an item.
 - Prefer drag-and-drop organization where appropriate.
 - Preserve independent scrolling within library
+
+## Current development baseline
+
+- Euclidia is distributed as a local GM workshop and a separate player build. Browser storage is device-local. Exchange versioned library JSON through the app and preserve identifiers and relationships on merge.
+- Keep fixed rune recognition, symmetric casting layouts, and uniform arrowheads. Increase the available space by shrinking all placed sigils equally for a crowded layout. Geometry rendering must preserve arrows, stages, saved geometry, and existing mathematical laws.
+- Use the final stage's valid receiving sigils for the Manifestation footprint and colors. Use registered names and authored descriptions as library metadata. Keep color and geometry independent of a spell's name.
+- Extend descriptions from existing elemental outcomes and computed Power. Separate narrative interpretation from combat mechanics. Use D&D as inspiration for situations and effects while keeping Euclidia's Power, duration, range, and ink rules.
+- Keep all detailed calculations under Show Calculations. Update the Lab's shared Interactions cheat sheet and DESIGN.md when an interaction or threshold changes.
+- The player Character sheet tracks Health, Ink, Inventory, and Active Spells. Grimoire casts spend ink and one prepared copy. Practice uses unlimited ink.
+
+## Planned work
+
+- Generalize staged resolution so each recipient can use the prior stage's output. Add regression examples for mixed stages, multiple recipients, and independent effects.
+- Playtest Power and area scaling, ink recovery, and prepared versus timed response casting.
+- Design a local GM battlemap and encounter flow. Enemy actions alternate with a player response window in which each player gets one chance to act before the enemies act again.
+- Expand interactive teaching aids and player-facing guides as features stabilize.

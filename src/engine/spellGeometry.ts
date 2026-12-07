@@ -1,3 +1,24 @@
+import type { ElementEffect } from "./interpretation";
+import type { SpellEdge } from "./spellPatterns";
+
+export function pooledManifestationArea(
+  effects: readonly (ElementEffect & { spread: number })[],
+  links: readonly SpellEdge[],
+) {
+  const first = effects[0];
+  if (effects.length < 2 || !first.element || effects.some(effect =>
+    effect.warnings.length || effect.element !== first.element || effect.nature !== first.nature ||
+    Math.sign(effect.energy) !== Math.sign(first.energy) || effect.projection !== first.projection
+  )) return undefined;
+
+  const stages = new Set(links.map(link => Math.max(1, link.stage ?? 1)));
+  if (stages.size !== 1) return undefined;
+
+  // Each net Disperse contributes five feet. Preserve the largest individual footprint.
+  const spread = effects.reduce((total, effect) => total + Math.max(0, effect.spread), 0);
+  return Math.max(spread ** 2, ...effects.map(effect => effect.area));
+}
+
 export function spellGeometry(disperse:number,condense:number,angle:number,feet=5,rectified=false,areaFactor?:number){
  const net=disperse-condense;
  const radius=areaFactor===undefined?(net>=0?5*(1+net):5*2**net):5*Math.sqrt(areaFactor),area=Math.PI*radius**2;

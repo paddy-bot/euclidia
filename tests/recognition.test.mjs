@@ -21,6 +21,8 @@ const { combatProfile } = await import("../src/engine/combat.ts");
 const { inferRuneCategory } = await import("../src/engine/runes.ts");
 const { interpret } = await import("../src/engine/interpretation.ts");
 const { describeManifestation, describeManifestationStages, describeWard, resolveManifestation } = await import("../src/engine/manifestationDescription.ts");
+const { pooledManifestationArea, spellGeometry } = await import("../src/engine/spellGeometry.ts");
+const { matterWeight, matterProperties } = await import("../src/engine/elementalLaws.ts");
 hooks.deregister();
 
 const vertices = new Map(generateMatrixPoints(5).map(({ id, x, y }) => [id, { x, y }]));
@@ -285,6 +287,29 @@ test("rune category comes from the drawn vertices and rejects mixed regions", ()
   assert.equal(inferRuneCategory([]), undefined);
 });
 
+test("Vitality grants two Power per net modifier for healing or decay", () => {
+  const vitality = { ...force, id: "vitality", name: "Vitality" };
+  const triangles = [0, 3, 6, 9, 12, 15].map(i => stroke(`m2:${i}`, `m2:${i + 1}`, `m1:${i + 1}`, `m2:${i}`));
+  const amplify = { id: "amplify", name: "Amplify", category: "Modifier", active: true, temporalIndex: 0, strokes: [triangles[0]] };
+  for (const count of [0, 1, 6]) {
+    const drawing = [...vitality.strokes, ...triangles.slice(0, count)];
+    const recognition = recognizeRunes(drawing, [vitality, amplify]);
+    const effect = evaluate(recognition, drawing, 0, 5, 5, 0, "vitality", 2);
+    const context = { ids: ["life"], effects: [effect], links: [], angle: 0, family: "radial", projection: 0 };
+    assert.equal(combatProfile(context).healing, 2 * count);
+    assert.equal(combatProfile(context).power, 0);
+  }
+  const attenuate = { ...amplify, id: "attenuate", name: "Attenuate" };
+  const drawing = [...vitality.strokes, ...triangles.slice(0, 3)];
+  const effect = evaluate(recognizeRunes(drawing, [vitality, attenuate]), drawing, 0, 5, 5);
+  const context = { ids: ["life"], effects: [effect], links: [], angle: 0, family: "radial", projection: 0 };
+  const result = resolveManifestation(context);
+  assert.equal(result.combat.power, 6);
+  assert.equal(result.combat.type, "necrotic");
+  assert.equal(result.combat.healing, 0);
+  assert.match(result.description, /plants to wilt or flesh to decay/);
+});
+
 test("only a caster-centered zero-aperture ward becomes mental without Psychic", () => {
   const effect = { element: "ward", energy: 4, intensity: 4, projection: 0, area: 1, nature: "Ward", warnings: [] };
   const ward = { ids: ["ward"], effects: [effect], links: [], angle: 0, family: "rectilinear", projection: 0 };
@@ -353,9 +378,38 @@ test("every fundamental element has generic wording for a valid standalone sigil
   assert.equal(describeManifestation(invalid, combatProfile(invalid)), undefined);
 });
 
+test("staged Cold and Light through Water feed a touch-range invisibility cloak", () => {
+  const base = { energy: 1, intensity: 1, projection: 0, area: 1, nature: "", warnings: [] };
+  const context = {
+    ids: ["water", "cold", "light", "cloak"],
+    effects: [{ ...base, element: "water" }, { ...base, element: "heat", energy: -3, intensity: -3 },
+      { ...base, element: "light" }, { ...base, element: "ward" }],
+    links: [["cold", "water"], ["light", "water"], ["water", "cloak"]].map(([a, b], index) => ({
+      a: { id: a }, b: { id: b }, kind: "application", stage: index + 1,
+    })),
+    angle: 0, family: "radial", projection: 0, duration: 9,
+  };
+  const result = resolveManifestation(context);
+  assert.equal(result.invisibility, true);
+  assert.equal(result.combat.mental, false);
+  assert.equal(result.combat.defense, 0);
+  assert.equal(result.combat.condition, "Invisible");
+  assert.match(result.description, /creature you touch becomes invisible/);
+  assert.deepEqual(result.stages.map(stage => stage.stage), [1, 2, 3]);
+
+  const [cold, light, cloak] = context.links;
+  for (const variation of [
+    { ...context, links: [cold, light, { ...cloak, a: cloak.b, b: cloak.a }] },
+    { ...context, links: [cold, light, { ...cloak, stage: 2 }] },
+    { ...context, links: [{ ...cold, stage: 2 }, light, cloak] },
+    { ...context, angle: 60 },
+    { ...context, projection: 15 },
+  ]) assert.equal(resolveManifestation(variation).invisibility, false);
+});
+
 test("Cold before Light refracts through ice only if the existing freezing threshold is met", () => {
   const base = { energy: 1, intensity: 1, projection: 0, area: 1, nature: "", warnings: [] };
-  const cold = { ...base, element: "heat", energy: -5, intensity: -5 };
+  const cold = { ...base, element: "heat", energy: -1, intensity: -1 };
   const water = { ...base, element: "water" };
   const light = { ...base, element: "light" };
   const context = { ids: ["cold", "water", "light"], effects: [cold, water, light], angle: 60, family: "radial", projection: 0,
@@ -366,8 +420,21 @@ test("Cold before Light refracts through ice only if the existing freezing thres
   assert.equal(describeManifestation(context, combatProfile(context)), "You freeze the water, then refract light through the ice.");
   assert.equal(combatProfile(context).condition, "Blinded while exposed");
 
-  const chilled = { ...context, effects: [{ ...cold, energy: -3 }, water, light] };
+  const chilled = { ...context, effects: [{ ...cold, energy: -0.75, intensity: -0.75 }, water, light] };
   assert.equal(describeManifestation(chilled, combatProfile(chilled)), "You cool the water, then refract light through it.");
+  const wardLink = { a: { id: "water" }, b: { id: "ward" }, kind: "application", stage: 3 };
+  const barrier = { ...context, family: "rectilinear", angle: 180,
+    ids: [...context.ids, "ward"], effects: [...context.effects, { ...base, element: "ward" }],
+    links: [...context.links, wardLink] };
+  assert.equal(resolveManifestation(barrier).prismaticWard, "ward");
+  assert.equal(resolveManifestation(context).prismaticWard, undefined);
+  assert.equal(resolveManifestation({ ...barrier, links: [...context.links, { ...wardLink, stage: 2 }] }).prismaticWard, undefined);
+
+  const thirtyGallons = { ...water, energy: 30 };
+  const belowThreshold = { ...context, effects: [{ ...cold, energy: -29 }, thirtyGallons, light] };
+  const atThreshold = { ...context, effects: [{ ...cold, energy: -30 }, thirtyGallons, light] };
+  assert.equal(resolveManifestation(belowThreshold).refractingSigils.size, 0);
+  assert.equal(resolveManifestation(atThreshold).refractingSigils.has("light"), true);
   const reversed = { ...context, links: context.links.map(link => ({ ...link, stage: 3 - link.stage })) };
   assert.equal(describeManifestation(reversed, combatProfile(reversed)), "You refract light through the water, then freeze it.");
   assert.equal(combatProfile(reversed).condition, "");
@@ -412,4 +479,63 @@ test("Water Jet uses Force intensity for Power and Displacement for travel", () 
   assert.equal(current.combat.power, 0);
   assert.equal(current.combat.movement, 90);
   assert.match(current.description, /current/);
+});
+
+test("linked matching manifestations add five feet per net Disperse", () => {
+  const heal = { element: "vitality", nature: "Vitality", energy: 12, intensity: 0.75, area: 16,
+    spread: 3, projection: 0, warnings: [] };
+  const links = Array.from({ length: 5 }, (_, i) => ({
+    a: { id: String(i) }, b: { id: String(i + 1) }, kind: "synthesis",
+  }));
+  const effects = Array(6).fill(heal);
+  const area = pooledManifestationArea(effects, links);
+  assert.equal(spellGeometry(0, 0, 360, 5, false, area).radius, 90);
+  assert.equal(pooledManifestationArea([heal], []), undefined);
+  assert.equal(pooledManifestationArea([heal, { ...heal, element: "water" }], links.slice(0, 1)), undefined);
+  assert.equal(pooledManifestationArea(effects, [...links, { ...links[0], stage: 2 }]), undefined);
+});
+
+test("final staged recipients determine diagram targets regardless of sigil order", () => {
+  const effect = element => ({ element, energy: 1, intensity: 1, area: 1, projection: 0, nature: "", warnings: [] });
+  const context = {
+    ids: ["ward", "water", "light"], effects: ["ward", "water", "light"].map(effect),
+    angle: 180, family: "rectilinear", projection: 0,
+    links: [
+      { a: { id: "water" }, b: { id: "ward" }, kind: "application", stage: 3 },
+      { a: { id: "light" }, b: { id: "water" }, kind: "application", stage: 2 },
+    ],
+  };
+  assert.deepEqual(resolveManifestation(context).finalTargets, ["ward"]);
+  const reversed = { ...context, links: context.links.map(link => ({ ...link, stage: 5 - link.stage })) };
+  assert.deepEqual(resolveManifestation(reversed).finalTargets, ["water"]);
+});
+
+test("recognized mixtures produce descriptions from their existing thresholds", () => {
+  const base = { energy: 1, intensity: 1, area: 1, projection: 0, nature: "", warnings: [] };
+  const context = {
+    ids: ["water", "matter"], effects: [{ ...base, element: "water" }, { ...base, element: "matter" }],
+    angle: 360, family: "radial", projection: 0,
+    links: [{ a: { id: "water" }, b: { id: "matter" }, kind: "application", stage: 1 }],
+  };
+  const mud = resolveManifestation(context);
+  assert.equal(mud.description, "Water and solid material mix into mud.");
+  assert.equal(mud.stages[0].result, mud.description);
+  assert.equal(mud.combat.power, 0);
+});
+
+test("Matter weight and density scale propelled impact without changing the Force threshold", () => {
+  assert.deepEqual([-3, -2, -1, 0, 1, 2, 6].map(matterWeight), [0.125, 0.25, 0.5, 1, 5, 10, 30]);
+  const base = { energy: 1, area: 1, intensity: 1, projection: 0, nature: "", warnings: [] };
+  const matter = { ...base, element: "matter", mass: 1, spread: 0 };
+  const force = { ...base, element: "force", intensity: 4 };
+  const context = { ids: ["force", "matter"], effects: [force, matter], angle: 0, family: "radial", projection: 0,
+    links: [{ a: { id: "force" }, b: { id: "matter" }, kind: "application" }] };
+  assert.equal(combatProfile(context).power, 4);
+  assert.equal(combatProfile({ ...context, effects: [{ ...force, intensity: 3 }, matter] }).power, 0);
+  assert.equal(matterProperties({ ...matter, mass: 30, spread: -6 }).density, 210);
+  const densePower = combatProfile({ ...context, effects: [force, { ...matter, mass: 30, spread: -6 }] }).power;
+  assert.equal(densePower, 8);
+  assert.equal(combatProfile({ ...context, effects: [{ ...force, intensity: 64 }, { ...matter, mass: 30, spread: -6 }] }).power, 128);
+  assert.equal(matterProperties({ ...matter, mass: 0.5 }).impactMultiplier, 0.7);
+  assert.equal(matterProperties({ ...matter, mass: 0 }).impactMultiplier, 0);
 });

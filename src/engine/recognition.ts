@@ -6,10 +6,6 @@ import type {
   Stroke,
 } from "./runes";
 
-import type { 
-    GeometryMode 
-} from "../settings/game";
-
 /* Recognition types */
 
 interface Point {
@@ -26,7 +22,6 @@ interface Segment {
 export interface RecognizedRune {
   rune: Rune;
   fidelity: number;
-  potency: number;
   strokeIndices: number[];
   center: Point;
   scale: number;
@@ -266,14 +261,6 @@ function mergeCollinear(
 
 /* Geometry transformations */
 
-function calculatePotency(
-  fidelity: number
-): number {
-  if (fidelity >= 1 - EPSILON) return 1;
-
-  return fidelity * fidelity;
-}
-
 function createRecognition(
   rune: Rune,
   segments: Segment[],
@@ -284,7 +271,6 @@ function createRecognition(
   return {
     rune,
     fidelity,
-    potency: calculatePotency(fidelity),
 
     strokeIndices: [
       ...new Set(
@@ -506,7 +492,6 @@ function recognizePolar(rune: Rune, components: Segment[][]): RecognizedRune[] {
 export function recognizeRunes(
   strokes: Stroke[],
   runes: Rune[],
-  _mode: GeometryMode = "exact",
   temporalIndex = 0
 ): RecognitionResult {
   const candidates = polarSegments(strokes);
@@ -555,40 +540,4 @@ export function recognizeRunes(
 
 export function countRuneSegments(strokes: Stroke[]): number {
   return mergeCollinear(createSegments(strokes)).length;
-}
-
-/* Display helpers */
-
-export function formatPotency(
-  potency: number
-): string {
-  return `${Math.round(potency * 100)}%`;
-}
-
-export function formatFidelity(
-  fidelity: number
-): string {
-  return `${Math.round(fidelity * 100)}%`;
-}
-
-export function getFidelityLabel(
-  fidelity: number
-): string {
-  if (fidelity >= 1 - EPSILON) {
-    return "Perfect";
-  }
-
-  if (fidelity >= 0.9) {
-    return "Excellent";
-  }
-
-  if (fidelity >= 0.8) {
-    return "Good";
-  }
-
-  if (fidelity >= 0.7) {
-    return "Distorted";
-  }
-
-  return "Unstable";
 }

@@ -94,9 +94,9 @@ The intended amplification progression is:
 | 4 | 20 gallons |
 | 5 | 25 gallons |
 
-Additional amplification continues this progression.
+Additional amplification adds 5 gallons per net Amplify. With zero net Amplify the output is 1 gallon. Negative net Amplify yields no generated water.
 
-Water may interact with other elements to produce ice, steam, mist, fog, mud, and other manifestations.
+Water may interact with other elements to produce ice, steam, mist, fog, mud, and other manifestations. The thermal ratio is cumulative net Heat divided by gallons of water. Cooling reaches Chilled Water at -0.5, Ice at -1, and Deep Freeze at -8. Heating reaches Boiling Water at +5 and Superheated Steam at +8.
 
 ### Matter
 
@@ -106,9 +106,9 @@ Matter replaces the former Earth element.
 
 An unmodified Matter sigil produces a baseline solid substance.
 
-Amplification increases material density.
+Matter supplies corporeal substance. At neutral Amplify it contributes 1 lb. Positive net Amplify contributes 5 lb per rune (5, 10, 15, and so on); each net Attenuate halves the 1 lb baseline.
 
-Attenuation decreases material density.
+Mass and volume determine material density.
 
 Possible manifestations range from lightweight substances to extremely dense metallic materials.
 
@@ -120,7 +120,9 @@ The relationship between mass, density, and volume is:
 
 Mass = Density × Volume
 
-Specific material classifications and density thresholds require further refinement.
+The material body has a 1-cubic-foot reference volume. Net Condense divides that volume by one plus the net Condense count. With neutral spread or net Disperse, multiply the reference volume by the cube of the relative extent. Divide mass by material volume to get density. This body volume also applies to Point projectiles, whose casting footprint has no modeled volume.
+
+For Force acting on Matter at Force intensity 4 or higher, multiply Force intensity by 2 times density divided by (density plus 1 lb/ft³). Neutral density gives a multiplier of 1. Round the multiplier up to the next 0.05, with a maximum of 2, before calculating Power. This does not modify Displacement, the spread of the casting footprint, or other elemental interaction ratios.
 
 Matter may eventually combine with Water and Light to produce plant-related manifestations. The precise rules for biological creation remain undecided.
 
@@ -186,6 +188,14 @@ Potential applications include:
 The detailed mechanics distinguishing charm, fear, sleep, and other mental effects remain undecided.
 
 Psychic linked to Ward produces mental protection.
+
+### Vitality
+
+Vitality governs biological processes. Its signed energy is twice the number of net Amplify runes. Positive energy contributes healing Power, while negative energy contributes necrotic Power. Regeneration, growth, and living creation need further design.
+
+### Void
+
+Void represents the geometry of space. A proposed spatial scale is d_effective = lambda * d_original, with neutral space at lambda = 1 and strictly positive contracted distances. The progression, teleportation, portals, and pocket dimensions remain design work.
 
 ## 4. Modifying Runes
 
@@ -278,6 +288,8 @@ Each additional Disperse rune should increase the characteristic extent by 5 fee
 | 4 | 25 ft |
 | 5 | 30 ft |
 
+When a connected group produces the same effect at a shared origin and stage, add the positive net Disperse counts of its sigils. Each contributes 5 feet to the shared extent. The result has a minimum equal to the largest individual extent. The aperture determines the shape of that footprint. Point spells retain point targeting.
+
 Condensation must allow manifestations smaller than the baseline without producing negative dimensions.
 
 The current engine's sub-baseline condensation behavior should be documented and verified.
@@ -338,7 +350,7 @@ Each stroke segment contributes its ink units multiplied by its midpoint vector 
 
 Symmetry is the highest ink-weighted fraction of connections that overlap their original geometry after a nonzero grid rotation or a reflection across a compatible axis through the center. Rune identities and stroke drawing direction do not affect the comparison.
 
-Raw Equilibrium = 0.5 + 1.5 ? (0.75 ? Balance + 0.25 ? Symmetry)
+Raw Equilibrium = 0.5 + 1.5 * (0.75 * Balance + 0.25 * Symmetry)
 
 Round raw equilibrium up to the next 0.05. The maximum is 2.00, and both balance and symmetry must be at least 95% to reach it. Otherwise, the score is capped at 1.95. An unmodified sigil has a neutral score of 1. Rotating the complete inscription does not change the score. Equilibrium reduces the cost of rune strokes, as defined in section 8.
 
@@ -579,6 +591,23 @@ The following table represents established interaction concepts and possible man
 
 Interactions depend on direction, relative strength, geometry, and other relevant properties.
 
+The Spell Creation Lab has a shared **Interactions** cheat sheet for players and the GM. It lists the combinations currently interpreted and identifies the thresholds or inputs that explain their results. Narration describes the computed effect. The Power, ink, targeting, and duration rules remain the mechanical authority.
+
+For directed spells, the diagram shows the valid receiving sigils at the highest connection stage, using their normal rune colors and footprints. For example, a later Ward produces a Ward-colored barrier. Independent groups have separate previews. A group with only undirected connections uses the participating sigils' footprints. Decorative spectral bands are deferred until they can be expressed as a general rule.
+
+| Working interaction | Result and governing input |
+|---|---|
+| Matter + Water | The ratio of Water energy to combined Water and Matter energy determines dampness, saturation, mud, slurry, or muddy water. Mud begins at 30%, slurry at 65%, and muddy water at 90%. |
+| Air + Water | Water intensity changes fog density. At 30 mph wind the mixture becomes spray or driving rain. |
+| Air + Matter | Wind carries dust and may become a sandstorm at 50 mph. |
+| Force → Water | Force intensity 3 begins bludgeoning Power; intensity 8 produces a pressurized jet. Water volume and travel are separate. |
+| Force → Matter, Air, or Light | Force drives the target effect, with Power derived from the existing interaction thresholds. |
+| Light, Air, Matter, Water, or Heat + Psychic | The companion sigil supplies the sensory modality. Thermal pain has its existing Power threshold. |
+| Light or another element + Ward | The linked effect contributes to the barrier's description. Ward determines its protective Power. |
+| Cold → Water, then Light → Water, then Water → Ward | Cooling and refraction recognize a spectral interaction. When Ward receives the final link, the diagram uses its barrier geometry and its gray rune color. This is a playtest recipe; layered wall mechanics remain open. |
+
+Inspirational examples include wind, fog, and protective walls from the [D&D Free Rules spell descriptions](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions). Euclidia resolves those kinds of effects with its own inscriptions, Power, and resource rules.
+
 Multiple thermal effects applied to the same target should be combined before determining the resulting temperature or phase.
 
 Equal opposing thermal effects may cancel.
@@ -809,7 +838,7 @@ Progression should not depend exclusively on unlocking predetermined spells.
 
 ## 19. Player Grimoire
 
-The Grimoire is the player's personal record of magical knowledge.
+The Grimoire is the player's personal record of magical knowledge. Players can record runes and sigils in Lab Notes and prepare spells in the Lab. The Character sheet tracks current and maximum Health, remaining Ink, Inventory, and Active Spells on the same local device.
 
 Planned contents include:
 
@@ -827,19 +856,11 @@ A player may know a spell without having a prepared copy available.
 
 ## 20. Spell Preparation
 
-Spell preparation is a planned resource-management system.
+Players prepare individual copies in the Lab without spending ink. Practice has unlimited ink. A successful Grimoire cast spends the inscription's ink cost and one prepared copy. Spell knowledge stays available in the Grimoire.
 
-Players prepare individual copies of inscriptions.
+The GM sets Max Ink, which defaults to 1,000. The player can refill ink on the Character sheet. Optional spell duplication enables quantity controls in the Grimoire. A lasting cast appears under Active Spells, where its duration can be tracked and the effect can be ended.
 
-Preparation consumes ink according to inscription length.
-
-Casting consumes the prepared copy.
-
-Casting does not erase the player's knowledge of the spell.
-
-Players should be able to prepare multiple copies of the same inscription.
-
-The exact ink economy, recovery rules, and preparation limits remain undecided.
+Recovery during encounters, timed response casting, and preparation limits still need playtesting.
 
 ## 21. Lectures
 
@@ -865,7 +886,9 @@ This document records the intended design of Euclidia.
 
 It distinguishes established principles from proposed mechanics that require further development.
 
-The existing source code must be inspected to determine which features are currently implemented.
+The app currently runs locally. Player builds and versioned magical library exports are the playtest distribution model. Role switching belongs to the local GM or developer copy. A shared database and live campaign sync remain future options.
+
+Next work centers on staged effect propagation, more interaction examples and guides, and playtesting ink, Power, and area together. The planned local GM encounter screen will track students and active spells on a battlemap. Combat alternates enemy actions with a response window in which each player gets one chance to act. Timed drawing is a proposed response option alongside prepared casts.
 
 If the implementation conflicts with this document:
 

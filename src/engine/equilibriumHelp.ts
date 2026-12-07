@@ -33,7 +33,7 @@ export function suggestEquilibriumMove(
       const multiplier = sigilEquilibrium(recognition, moved);
       if (multiplier <= (best?.multiplier ?? current)) continue;
 
-      const recognized = recognizeRunes(moved, runes, "exact", temporalIndex);
+      const recognized = recognizeRunes(moved, runes, temporalIndex);
       if (recognized.unrecognizedStrokeIndices.length || signature(recognized) !== originalSignature) continue;
       best = {
         strokes: moved, preview: match.strokeIndices.map(index => moved[index]),

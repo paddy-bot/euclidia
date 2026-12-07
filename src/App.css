@@ -1083,6 +1083,28 @@
 .range-setting input { width:100px; appearance:textfield; -moz-appearance:textfield; }
 .range-setting input[type="range"] { width:100%; accent-color:var(--matrix-accent); padding:0; }
 .range-setting input::-webkit-inner-spin-button,.range-setting input::-webkit-outer-spin-button { appearance:none; margin:0; }
+
+.game-settings .dm-section-header { margin-bottom: 14px; }
+.game-settings .dm-panel-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 20rem));
+  gap: 12px;
+  align-items: start;
+}
+.game-settings .dm-panel { padding: 14px; }
+.game-settings .dm-panel h3 { margin: 0; color: var(--matrix-accent); font-size: 1.12rem; font-weight: 400; }
+.game-settings .dm-panel > p { margin: 7px 0; color: var(--text-secondary); font-size: .9rem; line-height: 1.35; }
+.game-settings .dm-panel-header { margin-bottom: 8px; padding-bottom: 0; border-bottom: 0; }
+.game-settings .range-setting { margin-top: 9px; }
+.game-settings .range-setting:has(input[type="number"]) {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.game-settings .range-setting input[type="number"] { width: 5.5rem; padding: 6px 8px; }
+.game-settings .game-rule-option { gap: 8px; padding: 8px; }
+.game-settings .game-rule-option + .game-rule-option { margin-top: 5px; }
+.game-settings .game-settings-footer { margin-top: 14px; padding-top: 12px; }
 .matrix-appearance label { display:block; margin:12px 0; }
 .matrix-appearance input[type=range] { display:block; width:100%; accent-color:#C9B47D; }
 .matrix-settings-preview { max-width:260px; margin:auto; }
@@ -1300,8 +1322,19 @@
 .library-merge-summary tbody tr { border-top: 1px solid var(--border-color); }
 .library-merge-summary tbody th { font-weight: 400; }
 .library-merge-summary td { font-variant-numeric: tabular-nums; }
-.spell-workshop .workshop-analysis .library-group > h2 { margin-bottom: 12px; }
+.spell-workshop .manifestation-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+.spell-workshop .manifestation-heading h2 { margin: 0; }
+.spell-workshop .manifestation-heading button { margin-left: auto; }
+.spell-workshop .spell-manifestation-math details + details { margin-top: 8px; }
 .spell-workshop .spell-manifestation-text > h3:first-child { margin-bottom: 8px; }
+.spell-workshop .registered-spell-title { color: var(--matrix-accent); font-weight: 600; }
 .matrix-turn-handle:hover, .matrix-turn-handle:focus-visible, .matrix-turn-arrow:hover, .matrix-turn-arrow:focus-visible { filter: drop-shadow(0 0 4px #d7a86e); outline: none; }
 
 /* Inline glow picker */
@@ -1321,6 +1354,25 @@
 .role-dashboard>.dm-navigation{flex:0 0 auto;margin-bottom:8px;padding-bottom:10px}
 .role-dashboard>.practice-shell{flex:1 1 0;min-height:0;width:100%}
 .role-section{flex:1 1 0;min-height:0;width:100%;overflow:auto}
+.character-sheet { width: min(100%, 78rem); margin-inline: auto; padding: clamp(12px, 2vw, 24px); }
+.character-sheet .dm-section-header { margin-bottom: 12px; }
+.character-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 12px; align-items: start; }
+.character-grid .dm-panel { padding: 14px; }
+.character-grid h3 { margin: 0 0 8px; color: var(--matrix-accent); font-weight: 400; }
+.character-vitals h3:not(:first-child) { margin-top: 16px; }
+.character-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.character-controls p { margin: 0; align-self: center; }
+.character-field { display: grid; gap: 5px; color: var(--text-secondary); }
+.character-name { max-width: 24rem; margin-bottom: 14px; }
+.character-sheet input { min-width: 0; width: 100%; padding: 7px 9px; border-radius: 5px; border: 1px solid var(--border-color); background: var(--matrix-background); color: var(--text-primary); }
+.character-controls > input { flex: 1 1 8rem; }
+.character-sheet input[type="number"] { width: 6.5rem; }
+.character-sheet .reset-button { width: auto; padding: 7px 9px; }
+.character-sheet button:disabled { opacity: .5; cursor: default; }
+.character-list { margin: 8px 0 0; padding: 0; list-style: none; }
+.character-list li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-block: 7px; border-top: 1px solid var(--border-color); }
+.character-list li span { flex: 1 1 6rem; overflow-wrap: anywhere; }
+.character-list li small { display: block; color: var(--text-secondary); }
 .rune-creator>[hidden]{display:none!important}
 .registry-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:20px;align-items:start}
 @media (min-width: 851px) and (min-height: 480px) {
@@ -1612,6 +1664,7 @@
 .preparation-footer p { margin: 0; }
 
 .prepared-inspection .prepared-inspection-actions { justify-content: flex-start; }
+.prepared-cast-error { margin: 10px 0 0; color: var(--matrix-accent); text-align: center; }
 
 .prepared-quantity {
   display: flex;
@@ -1962,3 +2015,20 @@
 .grimoire-circle-reference { margin-block-start: 16px; }
 .grimoire-circle-reference summary { cursor: pointer; color: var(--matrix-accent); }
 .grimoire-circle-reference .casting-guide-layout { grid-template-columns: minmax(0, 1fr); }
+
+.calculation-table { width: 100%; margin-block: 0.5rem 0.75rem; border-collapse: collapse; text-align: left; font-size: 0.9em; }
+.calculation-table :is(th, td) { padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border-color); }
+.calculation-table tbody th { font-weight: normal; }
+
+.manifestation-summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 12px; }
+.manifestation-summary dt { color: var(--text-secondary); }
+.manifestation-summary dd { margin: 0; overflow-wrap: anywhere; }
+
+.manifestation-stages { list-style: none; padding-inline-start: 0; }
+.manifestation-stages li + li { margin-top: 8px; }
+.manifestation-stage-result { display: block; margin-top: 4px; }
+
+.spell-interaction-guide td, .spell-interaction-guide th { vertical-align: top; }
+.spell-interaction-guide tbody tr:nth-child(even) { background: var(--matrix-background); }
+.spell-interaction-guide tbody th { color: var(--matrix-accent); }
+.spell-interaction-guide td { line-height: 1.45; }

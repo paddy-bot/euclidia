@@ -1,5 +1,5 @@
 import { previousLibraryFormat } from "../settings/storageMigration";
-﻿import { inscriptionKey, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
+import { inscriptionKey, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
 import { inferRuneCategory, RUNE_CATEGORIES, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
 import { SPELL_REGISTRY_KEY, type RegisteredSpell, type Rule } from "./spellRecognition";
 
@@ -303,6 +303,39 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
     ]);
   }
   return { changes, snapshots, summary };
+}
+
+export function planSpellDescriptionUpdate(storage: Store, incoming: LibraryFile) {
+  if (incoming.kind !== "spells" || !incoming.spells?.length) return undefined;
+  const before = storage.getItem(SPELL_REGISTRY_KEY);
+  const raw = stored(before, "Spells");
+  const existing = array(raw, "Spells", spell);
+  const byId = new Map(existing.map(entry => [entry.id, entry]));
+  const preserveAuthorship = withStoredAuthorship(storage);
+  const updates = new Map<string, { name: string; description: string }>();
+  const seen = new Set<string>();
+  for (const entry of incoming.spells) {
+    const match = byId.get(entry.id);
+    if (!match || seen.has(entry.id) || byId.size !== existing.length) return undefined;
+    seen.add(entry.id);
+    const previous = preserveAuthorship(match);
+    const next = preserveAuthorship(entry);
+    if (JSON.stringify(previous) !== JSON.stringify({ ...next, description: previous.description })) return undefined;
+    if (previous.description !== next.description) {
+      updates.set(entry.id, { name: match.name, description: next.description });
+    }
+  }
+  if (!updates.size) return undefined;
+  const updated = raw.map((record, index) => {
+    const update = updates.get(existing[index].id);
+    return update ? { ...(record as object), description: update.description } : record;
+  });
+  return {
+    changes: [{ key: SPELL_REGISTRY_KEY, before, after: JSON.stringify(updated) }],
+    snapshots: new Map([[SPELL_REGISTRY_KEY, before]]),
+    summary: [],
+    descriptions: [...updates.values()],
+  };
 }
 
 export function applyLibraryImport(storage: Store, plan: ReturnType<typeof planLibraryImport>) {

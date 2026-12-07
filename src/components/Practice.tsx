@@ -1,8 +1,9 @@
+import { ElementThresholds, MatterDensityCalculation } from "./CalculationTables";
 import CastingCircleHelp from "./CastingCircleHelp";
 import type { Inscription } from "../engine/inscription";
 import { saveOnEnter } from "./saveOnEnter";
 import { suggestEquilibriumMove } from "../engine/equilibriumHelp";
-import {elementalOutput} from "../engine/elementalLaws";
+import {elementalOutput, fmt} from "../engine/elementalLaws";
 import PracticeSigilLibrary from "./PracticeSigilLibrary";
 import SpellWorkshop from "./SpellWorkshop";
 import ManifestationPreview from "./ManifestationPreview";
@@ -29,22 +30,16 @@ import {
   recognizeRunes,
   
   
-  getFidelityLabel,
 } from "../engine/recognition";
 
 import type {
   RecognizedRune,
 } from "../engine/recognition";
 
-import type { 
-    GeometryMode 
-} from "../settings/game";
-
 interface Props {
   affinityElement?:string;
   affinityMultiplier?:number;
   diameter: number;
-  geometryMode: GeometryMode;
   feetPerUnit?: number;
   connectionStageLimit?: number;
   unrestricted?: boolean;
@@ -203,83 +198,13 @@ function RecognitionPreview({
   );
 }
 
-/* Fidelity and potency bars */
-
-function RecognitionMeter({
-  label,
-  value,
-  color,
-}: {
-  label: string;
-  value: number;
-  color: string;
-}) {
-  const percentage = Math.max(
-    0,
-    Math.min(100, value * 100)
-  );
-
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "6px",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          color: "var(--text-secondary)",
-          fontSize: "0.85rem",
-        }}
-      >
-        <span>{label}</span>
-
-        <span>
-          {Math.round(percentage)}%
-        </span>
-      </div>
-
-      <div
-        role="meter"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(percentage)}
-        style={{
-          height: "5px",
-          background: "var(--border-color)",
-          borderRadius: "4px",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            width: `${percentage}%`,
-            height: "100%",
-            background: color,
-            borderRadius: "4px",
-            transition:
-              "width 180ms ease",
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
 /* Recognized rune information */
 
 function RecognitionCard({
-  match, exact, detailed, count = 1, lineCount = match.strokeIndices.length,
+  match, count = 1,
 }: {
   match: RecognizedRune;
   count?: number;
-  lineCount?: number;
-  exact: boolean;
-  detailed: boolean;
 }) {
   return (
     <article
@@ -332,16 +257,6 @@ function RecognitionCard({
           >
             {match.rune.category}
           </span>
-
-{!exact && (          <span
-            style={{
-              color: match.color,
-              fontSize: "0.8rem",
-            }}
-          >
-            {getFidelityLabel(match.fidelity)}
-            {" Geometry"}
-          </span>)}
         </div>
       </div>
 
@@ -360,43 +275,6 @@ function RecognitionCard({
         </p>
       )}
 
-{!exact && <>       <RecognitionMeter
-        label="Geometric Fidelity"
-        value={match.fidelity}
-        color={match.color}
-      />
-
-      <RecognitionMeter
-        label="Geometric Potency"
-        value={match.potency}
-        color={match.color}
-      />
-
-</>}      {detailed && <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "6px",
-          paddingTop: "12px",
-          borderTop:
-            "1px solid var(--border-color)",
-          fontSize: "0.85rem",
-          color: "var(--text-secondary)",
-        }}
-      >
-
-        <span>
-          Temporal Requirement:{" "}
-          {match.rune.temporalIndex || "None"}
-        </span>
-
-        <span>
-          Recognized Lines:{" "}
-          {lineCount}
-        </span>
-
-
-      </div>}
     </article>
   );
 }
@@ -405,7 +283,7 @@ function RecognitionCard({
 
 export default function Practice({
   
-  geometryMode, feetPerUnit = 5, connectionStageLimit, player = false, dm = false, scope = "practice", allowPreparation = false, allowSpellDuplication, onPreparedRegisteredSpell, preparedDrawing, onPreparedDrawingOpened, allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
+  feetPerUnit = 5, connectionStageLimit, player = false, dm = false, scope = "practice", allowPreparation = false, allowSpellDuplication, onPreparedRegisteredSpell, preparedDrawing, onPreparedDrawingOpened, allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
 }: Props) {
   const prefix = `euclidia.${scope === "practice" ? "practice" : scope+"Workshop"}`;
   const [page,setPage] = useState("Sigil");
@@ -479,13 +357,11 @@ export default function Practice({
     return recognizeRunes(
       strokes,
       dm ? runes.map(s=>({...s,active:true})) : runes,
-      geometryMode,
       temporalIndex
     );
   }, [
     strokes,
     runes,
-    geometryMode,
     temporalIndex, dm,
   ]);
   const evaluation = useMemo(()=>evaluate(recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier),[recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier]);
@@ -501,10 +377,7 @@ export default function Practice({
     });
   }
 
-  const count=(name:string)=>recognition.matches.filter(m=>m.rune.category==="Modifier"&&m.rune.name.toLowerCase()===name).length;
-  const elements=recognition.matches.filter(m=>m.rune.category==="Element");
-  const heat=evaluation.element==="heat", psychic=evaluation.element==="psychic", signed=heat||psychic||evaluation.element==="light";
-  const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evaluate>|null>(null);
+const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evaluate>|null>(null);
   function cast(){if(release)return;const next=[{id:Date.now(),text:evaluation.warnings.length ? "Spell geometry warning: "+evaluation.warnings.join(" ") : `${recognition.matches.map(m=>m.rune.name).join(" + ")} — ${evaluation.nature} · ${evaluation.projection?`Displacement ×${evaluation.projection}`:"Self"} · ${aperture}° aperture · ${evaluation.duration}`},...casts];setLatest(next[0].text);setLastManifestation(evaluation);setCasts(next);localStorage.setItem("euclidia.casts.v1",JSON.stringify(next));if(evaluation.warnings.length){clear();return;}setRelease({strokes,colors:recognition.strokeColors,energy:evaluation.energy});setStart(null);}
 
   function updateBook(next: RecordedSpell[]) {localStorage.setItem("euclidia.grimoire.v1",JSON.stringify(next));setBook(next);}
@@ -838,20 +711,10 @@ export default function Practice({
           </>}
           <small role="status">{recordFeedback}</small>
         </div>}
-        {/* Matrix information */}
-
-        <div className="matrix-information">
-          <span>
-            {player?`Temporal Lens: ${temporalIndex*30}°`:"Sigil construction"}
-          </span>
-
-          <span>
-          </span>
-
-          <span>
-            {player?`Aperture Lens: ${aperture}° · `:""}Lines: {strokes.length}
-          </span>
-        </div>
+        {player && <div className="matrix-information">
+          <span>Temporal Lens: {temporalIndex * 30}&deg;</span>
+          <span>Aperture Lens: {aperture}&deg;</span>
+        </div>}
       </div>
         {separateNotes && (canRecordWorkshopRune || canSaveWorkshopSigil) && <form className="library-group inscription lab-notes"
           onSubmit={event => {
@@ -891,69 +754,27 @@ export default function Practice({
           <h2>Sigil Analysis</h2>
         </div>
 
-        {!evaluation.warnings.length&&<section className="library-group"><p>{elementalOutput(evaluation)}</p><p>Magical Equilibrium: {evaluation.equilibrium.toFixed(2)}</p></section>}<section className="library-group"><p>Ink Cost: {Number(evaluation.ink.toFixed(2))} units</p>{detailed && evaluation.ink > 0 && <small>{evaluation.inkBreakdown.lines} rune strokes + {evaluation.inkBreakdown.innerCircle} inner circle + {evaluation.inkBreakdown.outerCircle} outer circle{evaluation.inkBreakdown.discount > 0 && <> − {evaluation.inkBreakdown.discount} stroke ink saved ({evaluation.inkBreakdown.discountPercent}%)</>}</small>}</section>{detailed && <section className="library-group"><h2>Mathematical Analysis</h2>{evaluation.equilibriumScores.balance !== null && evaluation.equilibriumScores.symmetry !== null &&
-          <p>Ink balance: {(evaluation.equilibriumScores.balance * 100).toFixed(1)}% ? Ink symmetry: {(evaluation.equilibriumScores.symmetry * 100).toFixed(1)}%</p>}<p>Energy</p><p>{!elements.length?"E = 0 (no fundamental rune)":signed?heat?`E = n(Amplify) − n(Attenuate)`:psychic?`E = max(0, 1 + n(Amplify) − n(Attenuate))`:`E = 1 + n(Amplify) − n(Attenuate)`:`E = 2^(n(Amplify) − n(Attenuate))`}</p>{!!elements.length&&<p>{signed?`E = ${heat?"":"1 + "}${count("amplify")} − ${count("attenuate")} ${psychic?"(minimum 0) ":""}= ${evaluation.baseEnergy}`:`E = 2^(${count("amplify")} − ${count("attenuate")}) = ${evaluation.baseEnergy}`}</p>}<p>Effective Energy: {evaluation.baseEnergy} × {evaluation.affinity} = {evaluation.energy}</p><p>Area: A = 2^(n(Disperse) − n(Condense))</p><p>A = 2^({count("disperse")} − {count("condense")}) = {evaluation.area}</p><p>Intensity: I = E / A</p><p>I = {evaluation.energy} / {evaluation.area} = {evaluation.intensity}</p></section>}
-        {/* Recognition summary */}
-        {detailed &&
-
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "12px",
-            padding: "14px",
-            background:
-              "var(--matrix-background)",
-            border:
-              "1px solid var(--border-color)",
-            borderRadius: "8px",
-          }}
-        >
-          {[
-            {
-              label: "Geometry Mode",
-              value:
-                "Fixed",
-            },
-            {
-              label: "Recognized Lines",
-              value: recognizedLineCount,
-            },
-            {
-              label: "Unrecognized Lines",
-              value: unrecognizedLineCount,
-            },
-          ].map(item => (
-            <div
-              key={item.label}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "12px",
-                fontSize: "0.95rem",
-              }}
-            >
-              <span
-                style={{
-                  color: "var(--text-secondary)",
-                }}
-              >
-                {item.label}
-              </span>
-
-              <span
-                style={{
-                  color: "var(--matrix-accent)",
-                }}
-              >
-                {item.value}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        }
+        {!evaluation.warnings.length && <section className="library-group">
+          <p>{elementalOutput(evaluation)}</p>
+          <p>Magical Equilibrium: {evaluation.equilibrium.toFixed(2)}</p>
+        </section>}
+        <section className="library-group"><p>Ink Cost: {Number(evaluation.ink.toFixed(2))} units</p></section>
+        {detailed && <section className="library-group">
+          <h2>Mathematical Analysis</h2>
+          <ElementThresholds elements={[evaluation.element]} />
+          {evaluation.element === "matter" && !evaluation.warnings.length &&
+            <MatterDensityCalculation effect={evaluation} />}
+          {evaluation.ink > 0 && <p>Ink cost: {evaluation.inkBreakdown.lines} rune strokes + {evaluation.inkBreakdown.innerCircle} inner circle + {evaluation.inkBreakdown.outerCircle} outer circle
+            {evaluation.inkBreakdown.discount > 0 && <> &minus; {evaluation.inkBreakdown.discount} stroke ink saved ({evaluation.inkBreakdown.discountPercent}%)</>}
+          </p>}
+          {evaluation.equilibriumScores.balance !== null && evaluation.equilibriumScores.symmetry !== null &&
+            <p>Ink balance: {(evaluation.equilibriumScores.balance * 100).toFixed(1)}%, ink symmetry: {(evaluation.equilibriumScores.symmetry * 100).toFixed(1)}%</p>}
+          <p>Base energy: {evaluation.baseEnergy}</p>
+          <p>Effective energy: {evaluation.baseEnergy} &times; {evaluation.affinity} = {evaluation.energy}</p>
+          <p>Net spread: {evaluation.spread}. Relative area: {evaluation.area}.</p>
+          <p>Intensity: energy &divide; relative area = {evaluation.energy} &divide; {evaluation.area} = {fmt(evaluation.intensity)}</p>
+          <p>Recognized lines: {recognizedLineCount}. Unrecognized lines: {unrecognizedLineCount}.</p>
+        </section>}
         {/* Recognized runes */}
 
         <section className="library-group">
@@ -982,19 +803,15 @@ export default function Practice({
             const group = groups.get(key);
             if (group) {
               group.count += 1;
-              group.lineCount += match.strokeIndices.length;
             } else {
-              groups.set(key, { match, count: 1, lineCount: match.strokeIndices.length });
+              groups.set(key, { match, count: 1 });
             }
             return groups;
-          }, new Map<string, { match: RecognizedRune; count: number; lineCount: number }>())).map(([key, group]) => (
+          }, new Map<string, { match: RecognizedRune; count: number }>())).map(([key, group]) => (
             <RecognitionCard
               key={key}
               match={group.match}
               count={group.count}
-              lineCount={group.lineCount}
-              exact={geometryMode === "exact"}
-              detailed={detailed}
             />
           ))}
         </section>

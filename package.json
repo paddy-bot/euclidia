@@ -10,6 +10,7 @@
     "setup:codes": "node scripts/configure-codes.mjs",
     "build": "tsc -b && vite build",
     "build:player": "tsc -b && vite build --mode player --outDir dist-player && node -e \"require('node:fs').copyFileSync('scripts/start-player.mjs', 'dist-player/start-player.mjs')\"",
+    "release:player": "node scripts/package-player.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

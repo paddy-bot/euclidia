@@ -18,7 +18,7 @@ const { inscriptionKey } = await import("../src/engine/inscription.ts");
 const { RUNE_STORAGE_KEY } = await import("../src/engine/runes.ts");
 const { SPELL_REGISTRY_KEY } = await import("../src/engine/spellRecognition.ts");
 const { castingCircleLayout } = await import("../src/engine/castingCircleLayout.ts");
-const { changePreparedQuantity, groupPreparedSpells, loadPreparedSpells, prepareSpell, consumePreparedSpell, wasDraftPrepared } = await import("../src/engine/preparedSpells.ts");
+const { addActiveSpell, changePreparedQuantity, endActiveSpell, groupPreparedSpells, loadActiveSpells, loadPreparedSpells, prepareSpell, consumePreparedSpell, refillInk, remainingInk, wasDraftPrepared } = await import("../src/engine/preparedSpells.ts");
 const { openRegisteredInscription, replaceRegisteredInscription } = await import("../src/engine/registeredDraft.ts");
 const { exportGrimoireSpells, parseGrimoireSpells, mergeGrimoireReferences, GRIMOIRE_REFERENCE_KEY } = await import("../src/engine/grimoireTransfer.ts");
 const { migratePreviousStorage, previousLibraryFormat } = await import("../src/settings/storageMigration.ts");
@@ -187,6 +187,19 @@ test("saved spell previews route adjacent sigils as arcs and center links as str
   assert.equal((fireBolt.path.match(/ A/g) ?? []).length, 2);
   assert.equal(fireBolt.length, routeBetween(two, "heat", "force").length);
 
+  const six = castingCircleLayout(Array.from({ length: 6 }, (_, index) => ({ id: String(index) })));
+  const crowded = six.route({ id: "1", target: "5" }, { id: "5", target: "1" }, 3);
+  const arrowheads = crowded.arrowPath.trim().split(/\s*M/).filter(Boolean);
+  assert.equal(arrowheads.length, 3);
+  for (const head of arrowheads) {
+    const points = head.split("L").map(point => point.trim().split(" ").map(Number));
+    const [[leftX, leftY], [tipX, tipY]] = points;
+    assert.ok(Math.abs(Math.hypot(leftX - tipX, leftY - tipY) - Math.hypot(5, 4)) < 1e-6);
+    for (const [x, y] of points) {
+      assert.ok(six.positioned.every(sigil => Math.hypot(x - sigil.x, y - sigil.y) > six.radius));
+    }
+  }
+
   const seven = castingCircleLayout(Array.from({ length: 7 }, (_, index) => ({ id: String(index) })));
   assert.match(routeBetween(seven, "0", "1").path, / A/);
   assert.match(routeBetween(seven, "0", "6").path, / L/);
@@ -207,6 +220,38 @@ test("prepared copies are separate and casting consumes only the selected copy",
   assert.equal(wasDraftPrepared(storage, "draft-1"), true);
   assert.throws(() => prepareSpell(storage, "draft-1", first), /already saved/);
   assert.deepEqual(get(storage, SPELL_REGISTRY_KEY), [spell]);
+});
+
+test("ink is spent only when a prepared spell is successfully cast", () => {
+  const storage = makeStore();
+  const copy = { id: "copy-1", name: "Steam", inscription, manifestations: [], strokeColors: {}, inkCost: 150.25 };
+  prepareSpell(storage, "draft-1", copy);
+  assert.equal(remainingInk(storage, 300), 300);
+  consumePreparedSpell(storage, copy.id, 300);
+  assert.equal(remainingInk(storage, 300), 149.75);
+  assert.equal(loadPreparedSpells(storage).length, 0);
+
+  prepareSpell(storage, "draft-2", { ...copy, id: "copy-2" });
+  assert.equal(remainingInk(storage, 300), 149.75);
+  assert.throws(() => consumePreparedSpell(storage, "copy-2", 300), /Not enough ink/);
+  assert.equal(remainingInk(storage, 300), 149.75);
+  assert.equal(loadPreparedSpells(storage).length, 1);
+});
+
+test("the character sheet shares cast ink and tracks lasting spells without tracking instant casts", () => {
+  const storage = makeStore();
+  const copy = { id: "ward", name: "Ward", inscription: { ...inscription, time: 1 }, manifestations: [], strokeColors: {}, inkCost: 80 };
+  prepareSpell(storage, "ward-draft", copy);
+  prepareSpell(storage, "blink-draft", { ...copy, id: "blink", name: "Blink", inscription: { ...inscription, time: 0 } });
+  consumePreparedSpell(storage, "ward", 200);
+  consumePreparedSpell(storage, "blink", 200);
+  assert.equal(remainingInk(storage, 200), 40);
+  assert.deepEqual(loadActiveSpells(storage), [{ id: "ward", name: "Ward", duration: "1 round" }]);
+  addActiveSpell(storage, "Invisibility", "1 hour");
+  endActiveSpell(storage, "ward");
+  refillInk(storage);
+  assert.equal(remainingInk(storage, 200), 200);
+  assert.deepEqual(loadActiveSpells(storage).map(spell => spell.name), ["Invisibility"]);
 });
 
 test("a failed prepare or cast write leaves the prepared library unchanged", () => {

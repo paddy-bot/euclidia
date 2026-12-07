@@ -78,10 +78,10 @@ export function getGlowColor(rune: Partial<Rune>): string {
 
 export const RUNE_STORAGE_KEY = "euclidia.sigils.v1";
 
-export function loadRunes(): Rune[] {
+export function loadRunes(storage?: Pick<Storage, "getItem">): Rune[] {
   try {
     const saved = JSON.parse(
-      localStorage.getItem(RUNE_STORAGE_KEY) ?? "[]"
+      (storage ?? localStorage).getItem(RUNE_STORAGE_KEY) ?? "[]"
     ) as Partial<Rune>[];
 
     return saved.map(rune => {

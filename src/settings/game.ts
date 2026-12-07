@@ -7,8 +7,6 @@ export const MATRIX_DIAMETERS = [
 export type MatrixDiameter =
   typeof MATRIX_DIAMETERS[number];
 
-export type GeometryMode = "exact";
-
 /* Game settings */
 
 export interface GameSettings {
@@ -16,9 +14,9 @@ export interface GameSettings {
   sigilCapacity: number;
   connectionStageLimit: number;
   matrixDiameter: MatrixDiameter;
-  geometryMode: GeometryMode;
   unrestrictedPractice: boolean;
   feetPerUnit: number;
+  maxInk: number;
   allowGrimoire: boolean;
   allowSpellDuplication: boolean;
   allowReference: boolean;
@@ -32,9 +30,9 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   sigilCapacity: 2,
   connectionStageLimit: DEFAULT_CONNECTION_STAGE_LIMIT,
   matrixDiameter: 5,
-  geometryMode: "exact",
   unrestrictedPractice: false,
   feetPerUnit: 5,
+  maxInk: 1000,
   allowGrimoire: true,
   allowSpellDuplication: false,
   allowReference: true,
@@ -70,14 +68,13 @@ export function loadGameSettings(): GameSettings {
       allowReference: saved.allowReference !== false,
       unrestrictedPractice: false,
       feetPerUnit: typeof saved.feetPerUnit === "number" && Number.isFinite(saved.feetPerUnit) && saved.feetPerUnit > 0 ? saved.feetPerUnit : 5,
+      maxInk: Number.isSafeInteger(saved.maxInk) && saved.maxInk >= 0 ? saved.maxInk : DEFAULT_GAME_SETTINGS.maxInk,
       matrixDiameter:
         MATRIX_DIAMETERS.includes(
           saved.matrixDiameter
         )
           ? saved.matrixDiameter
           : DEFAULT_GAME_SETTINGS.matrixDiameter,
-
-      geometryMode: "exact",
       connectionStageLimit: Number.isInteger(saved.connectionStageLimit)
         ? Math.max(1, Math.min(MAX_CONNECTION_STAGE, saved.connectionStageLimit))
         : DEFAULT_CONNECTION_STAGE_LIMIT,

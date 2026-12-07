@@ -39,13 +39,13 @@ export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSi
 
   const [localPage, setPage] =
     useState<Page>(() => {try{return localStorage.getItem("euclidia.interfaceView.v1")==="player"?"player":"dm"}catch{return "dm"}});
-  const [section,setSection]=useState<Section>("lab");
   const page = accessPage ?? localPage;
+  const [section,setSection]=useState<Section>(() => page === "player" ? "character" : "lab");
   function switchView(next: Page) {
     if (next === page || accessPage) return;
     setPage(next);
     try { localStorage.setItem("euclidia.interfaceView.v1", next); } catch { /* View is still available for this session. */ }
-    setSection("lab");
+    setSection(next === "player" ? "character" : "lab");
     setSettingsOpen(false);
   }
 

@@ -1,13 +1,15 @@
-import { resolveWaterInteractions } from "./spellResolution";
+import { resolveRefractingCloak, resolveWaterInteractions } from "./spellResolution";
 import {prismatic,type PatternContext} from './spellPatterns';
-import {isSelfWard,movementDistance} from './elementalLaws';
+import {isSelfWard,matterProperties,movementDistance} from './elementalLaws';
 export function resolveClash(attack:number,defense:number){const net=Math.max(0,attack)-Math.max(0,defense);return {net,attackDice:Math.floor(Math.max(0,net)),remainingDefense:Math.max(0,-net),perfect:attack>0&&net===0};}
 export function combatProfile(c:PatternContext,_name?:string, water = resolveWaterInteractions(c)){
- const empty={power:0,dice:0,type:'',condition:'',defense:0,mental:false,movement:0};if(c.effects.some(e=>e.warnings.length))return empty;
+ const empty={power:0,dice:0,type:'',condition:'',defense:0,healing:0,mental:false,movement:0};if(c.effects.some(e=>e.warnings.length))return empty;
+ if(resolveRefractingCloak(c, water))return {...empty,condition:'Invisible'};
  const es=c.effects, linked=(a:number,b:number)=>c.links.some(l=>l.a.id===c.ids[a]&&l.b.id===c.ids[b]);
  const conditions=new Set<string>(), damage=new Map<string,number>();let movement=0;
  const wards=es.filter(effect => effect.element==="ward" && effect.energy>0);
  const defense=wards.reduce((sum,ward)=>sum+ward.energy,0);
+ const healing=es.reduce((sum,effect)=>sum+(effect.element==="vitality"?Math.max(0,effect.energy):0),0);
  const linkedMental=wards.some(ward => {
    const index=es.indexOf(ward);
    return es.some((effect,j)=>effect.element==="psychic"&&(linked(index,j)||linked(j,index)));
@@ -17,7 +19,8 @@ export function combatProfile(c:PatternContext,_name?:string, water = resolveWat
  const thermal=(i:number)=>{if(Math.abs(i)>=5)add(i<0?'cold':'fire',Math.abs(i));};
  if(prismatic(c, water)){const light=es.filter(e=>e.element==='light').reduce((s,e)=>s+Math.max(0,e.intensity),0);return {...empty,defense,mental:mental(0),condition:light>=1?'Blinded while exposed':'Harmless spectral illumination'};}
  es.forEach((e,j)=>{const i=e.intensity;const neighbors=es.filter((_,k)=>linked(j,k)||linked(k,j));const psychic=neighbors.some(x=>x.element==='psychic');
- if(e.element==='force'){const targets=es.filter((_,k)=>linked(j,k));if(!psychic&&(es.length===1||targets.length))movement+=movementDistance(e.projection);for(const t of targets){if(t.element==='water'){const jet=water.find(event=>event.kind==='propel'&&event.source===c.ids[j]&&event.target===c.ids[es.indexOf(t)]);if(jet?.kind==='propel')add('bludgeoning',jet.power);}if(t.element==='matter'&&i>=4)add('bludgeoning',i);if(t.element==='air'&&i>=3)add('thunder',i);if(t.element==='light'&&i>=4&&t.energy>0)add('radiant',Math.min(i,t.intensity));}return;}
+ if(e.element==='vitality'){if(e.energy<0)add('necrotic',-e.energy);return;}
+ if(e.element==='force'){const targets=es.filter((_,k)=>linked(j,k));if(!psychic&&(es.length===1||targets.length))movement+=movementDistance(e.projection);for(const t of targets){if(t.element==='water'){const jet=water.find(event=>event.kind==='propel'&&event.source===c.ids[j]&&event.target===c.ids[es.indexOf(t)]);if(jet?.kind==='propel')add('bludgeoning',jet.power);}if(t.element==='matter'&&i>=4)add('bludgeoning',i*matterProperties(t).impactMultiplier);if(t.element==='air'&&i>=3)add('thunder',i);if(t.element==='light'&&i>=4&&t.energy>0)add('radiant',Math.min(i,t.intensity));}return;}
  if(e.element==='psychic'){if(!neighbors.length)add('psychic',i);else if(neighbors.some(x=>x.element==='heat'&&Math.abs(x.intensity)>=5))add('psychic',i);return;}
  if(psychic)return;
  if(e.element==='heat'){if(!es.some((t,k)=>linked(j,k)&&['water','matter','air','light','psychic','force'].includes(t.element)))thermal(i);return;}
@@ -27,5 +30,5 @@ export function combatProfile(c:PatternContext,_name?:string, water = resolveWat
  if(e.element==='air'){const speed=i*5;const earth=neighbors.some(x=>x.element==='matter');if(earth&&speed>=30){add('slashing',i);conditions.add('Obscured');}else if(speed>=75)add('bludgeoning',i);if(speed>=50)conditions.add('Prone');if(speed>=30)conditions.add('Forced movement');if(neighbors.some(x=>x.element==='water')&&speed>=30)conditions.add('Obscured');}
  if(e.element==='matter'&&neighbors.some(x=>x.element==='water'))conditions.add('Potential difficult terrain');
  });
- const power=[...damage.values()].reduce((s,p)=>s+p,0);return {...empty,power,dice:Math.floor(power),type:[...damage.keys()].join(' + '),defense,mental:mental(movement),movement,condition:[...conditions].join('; ')};
+ const power=[...damage.values()].reduce((s,p)=>s+p,0);return {...empty,power,dice:Math.floor(power),type:[...damage.keys()].join(' + '),defense,healing,mental:mental(movement),movement,condition:[...conditions].join('; ')};
 }

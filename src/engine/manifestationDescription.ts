@@ -1,5 +1,5 @@
 import { connectionStage } from "./inscription";
-import { resolveWaterInteractions } from "./spellResolution";
+import { resolvePrismaticWard, resolveRefractingCloak, resolveWaterInteractions } from "./spellResolution";
 import { interpret } from "./interpretation";
 import { combatProfile } from "./combat";
 import type { PatternContext } from "./spellPatterns";
@@ -15,6 +15,66 @@ export function describeWard(context: PatternContext, combat: ReturnType<typeof 
   const { subject, incoming } = combat.mental ? wardWords.mental : wardWords.physical;
   return `${subject} reduces the Power of ${incoming} it intercepts by the ward's Power, to a minimum of zero.`;
 }
+
+const interactionDescriptions: Readonly<Record<string, string>> = {
+  "Thermal Darkness": "You suppress light while shifting the temperature of the darkened area.",
+  "Radiant Flame": "You produce fire that radiates light.",
+  "Radiant Heat": "Light spreads alongside a warming effect.",
+  "Frigid Light": "You illuminate the area while drawing enough heat away to freeze it.",
+  "Cool Light": "You illuminate the area while drawing heat away.",
+  "Damp Earth": "Water dampens the solid material.",
+  "Damp Material": "Water dampens the solid material.",
+  "Saturated Earth": "Water saturates the solid material.",
+  "Mud": "Water and solid material mix into mud.",
+  "Slurry": "Water suspends solid material in a flowing slurry.",
+  "Muddy Water": "Fine material clouds the water.",
+  "Humidity": "Water spreads through the air as humidity.",
+  "Mist": "Water hangs in the air as a light mist.",
+  "Fog": "Suspended droplets form a bank of fog.",
+  "Dense Fog": "Suspended droplets form a dense bank of fog.",
+  "Driving Rain": "Wind carries water as driving rain.",
+  "Spray": "Air carries the water as a spray of droplets.",
+  "Scattered Light": "Airborne droplets scatter light through the area.",
+  "Airborne Dust": "Air lifts particles of solid material.",
+  "Dust Cloud": "Air carries solid particles in a cloud of dust.",
+  "Dense Dust Cloud": "Air holds a dense cloud of solid particles.",
+  "Sandstorm": "Strong wind drives solid particles through the area.",
+  "Violent Sandstorm": "Violent wind drives solid particles through the area.",
+  "Refracted Light": "Light refracts as it passes through water.",
+  "Illuminated Water": "Light illuminates the water.",
+  "Darkened Water": "Light is suppressed in the water.",
+  "Radiant Matter": "Solid material gives off intense light.",
+  "Luminous Matter": "Solid material glows with light.",
+  "Illuminated Matter": "Light falls on the solid material.",
+  "Darkened Matter": "Light is suppressed around the solid material.",
+  "Atmospheric Darkness": "You suppress light throughout the affected air.",
+  "Dimmed Air": "You dim the light in the affected air.",
+  "Radiant Air": "The affected air shines intensely.",
+  "Luminous Air": "The affected air gives off light.",
+  "Atmospheric Glow": "A faint glow spreads through the affected air.",
+  "Magma": "Heat melts the solid material.",
+  "Frozen Earth": "Cold freezes the solid material.",
+  "Frigid Earth": "Cold leaves the solid material frigid.",
+  "Freezing Wind": "You drive a freezing current of air.",
+  "Frigid Wind": "You drive a frigid current of air.",
+  "Firestorm": "Intense heat travels with the wind.",
+  "Visual Illusion": "Light and Psychic magic create a visible illusion.",
+  "Auditory Illusion": "Air and Psychic magic create the impression of sound.",
+  "Tactile Illusion": "Matter and Psychic magic create the sensation of touching a solid surface.",
+  "Illusory Immersion": "Psychic magic creates the sensation of being immersed in water.",
+  "Illusory Moisture": "Psychic magic creates the sensation of dampness.",
+  "Illusory Pain": "Psychic magic makes the target experience thermal pain.",
+  "Illusory Cold": "Psychic magic creates the sensation of cold.",
+  "Illusory Warmth": "Psychic magic creates the sensation of warmth.",
+  "Thermal Illusion": "Psychic magic creates an impression of temperature.",
+  "Thermal Ward": "A barrier incorporates the thermal effect.",
+  "Water Ward": "A barrier incorporates the water effect.",
+  "Reinforced Barrier": "A barrier incorporates solid material.",
+  "Wind Ward": "A barrier incorporates moving air.",
+  "Optical Ward": "A barrier incorporates the light effect.",
+  "Vegetation": "Solid material, water, and light combine to produce vegetation.",
+  "Pressurized Steam": "Force drives superheated steam through the affected area."
+};
 
 function describePair(context: PatternContext, combat: ReturnType<typeof combatProfile>): string | undefined {
   const [first, second] = context.effects;
@@ -50,7 +110,7 @@ function describePair(context: PatternContext, combat: ReturnType<typeof combatP
     if (name === "Cool Water" || name === "Chilled Water") return "You draw heat from water to cool it.";
     if (name === "Warm Water") return "You warm the water.";
   }
-  return undefined;
+  return interactionDescriptions[name];
 }
 
 function coldWaterLight(context: PatternContext, water: ReturnType<typeof resolveWaterInteractions>) {
@@ -76,6 +136,12 @@ function describeColdWaterLight(context: PatternContext, water: ReturnType<typeo
 
 export function describeManifestationStages(context: PatternContext, combat: ReturnType<typeof combatProfile>, water = resolveWaterInteractions(context)) {
   if (context.effects.some(effect => effect.warnings.length)) return [];
+  const cloak = resolveRefractingCloak(context, water);
+  if (cloak) return [
+    { stage: cloak.coldStage, connection: "Cold \u2192 Water", result: `The result is ${cloak.state.toLowerCase()}.` },
+    { stage: cloak.lightStage, connection: "Light \u2192 Water", result: "Light refracts through the cooled medium." },
+    { stage: cloak.cloakStage, connection: "Water \u2192 Ward", result: "The Ward shapes the refracting medium into a cloak that moves with the creature you touch." },
+  ];
   const sequence = coldWaterLight(context, water);
   if (sequence) {
     const { state, coldStage, lightStage } = sequence;
@@ -86,7 +152,36 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
     ].sort((a, b) => a.stage - b.stage);
   }
 
-  if (context.effects.length !== 2 || context.links.length !== 1) return [];
+  if (context.effects.length !== 2 || context.links.length !== 1) {
+    const thermalStages = water.flatMap(event => {
+      if (event.kind === "thermal") {
+        return [{ stage: event.stage, connection: (event.heat < 0 ? "Cold" : "Heat") + " ? Water",
+          result: "The result is " + event.state.toLowerCase() + "." }];
+      }
+      if (event.kind === "refract") {
+        return [{ stage: event.stage, connection: "Light → Water",
+          result: event.frozen ? "Light refracts through the ice." : "Light refracts through the water." }];
+      }
+      if (event.kind === "propel") {
+        return [{ stage: event.stage, connection: "Force → Water",
+          result: "Force drives the water forward as a " + event.name.toLowerCase() + "." }];
+      }
+      return [];
+    });
+    const otherStages = context.links.flatMap(link => {
+      if (link.kind !== "application" || water.some(event =>
+        event.source === link.a.id && event.target === link.b.id && event.stage === connectionStage(link))) return [];
+      const effects = [link.a.id, link.b.id].map(id => context.effects[context.ids.indexOf(id)]);
+      if (effects.some(effect => !effect)) return [];
+      const [source, target] = effects;
+      if (target.element === "water" && source.element === "heat") return [];
+      const pair = { ...context, ids: [link.a.id, link.b.id], effects, links: [link] };
+      const result = describePair(pair, combatProfile(pair));
+      return result ? [{ stage: connectionStage(link),
+        connection: source.element + " \u2192 " + target.element, result }] : [];
+    });
+    return [...thermalStages, ...otherStages].sort((a, b) => a.stage - b.stage);
+  }
   const [link] = context.links;
   if (link.kind !== "application") return [];
   const source = context.effects[context.ids.indexOf(link.a.id)];
@@ -105,12 +200,22 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
     const result = describePair(context, combat);
     if (result) return [{ stage: connectionStage(link), connection: target.intensity < 0 ? "Force \u2192 Cold" : "Force \u2192 Heat", result }];
   }
-  return [];
+  const result = describePair(context, combat);
+  return result && source && target ? [{ stage: connectionStage(link),
+    connection: source.element + " \u2192 " + target.element, result }] : [];
 }
 
 export function describeManifestation(context: PatternContext, combat: ReturnType<typeof combatProfile>, water = resolveWaterInteractions(context)): string | undefined {
   const [effect] = context.effects;
   if (context.effects.some(item => item.warnings.length)) return undefined;
+  if (resolveRefractingCloak(context, water)) {
+    return (context.duration ?? 0) > 0
+      ? "For the duration, a creature you touch becomes invisible as a refracting cloak bends light around it. The cloak moves with the creature."
+      : "A refracting cloak briefly bends light around a creature you touch, concealing it from sight for an instant.";
+  }
+  if (resolvePrismaticWard(context, water)) {
+    return "A shimmering barrier of prismatic light reduces the Power of attacks it intercepts by the ward's Power, to a minimum of zero.";
+  }
   if (context.effects.length === 2 && context.links.length) {
     const jet = water.find(event => event.kind === "propel");
     if (jet?.kind === "propel" && context.effects.some(item => item.element === "water" && item.energy > 0)) {
@@ -118,7 +223,13 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
     }
     return describePair(context, combat);
   }
-  if (context.effects.length !== 1) return describeColdWaterLight(context, water);
+  if (context.effects.length !== 1) {
+    const sequence = describeColdWaterLight(context, water);
+    if (sequence) return sequence;
+    const { results } = interpret(context.effects, context.ids, context.links);
+    const descriptions = results.flatMap(({ name }) => interactionDescriptions[name] ?? []);
+    return [...new Set(descriptions)].join(" ") || undefined;
+  }
   if (context.links.length) return undefined;
 
   switch (effect.element) {
@@ -152,6 +263,9 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
       return "You exert magical force to impart motion or apply pressure.";
     case "psychic":
       return effect.intensity > 0 ? "You exert magical influence on the mind." : "This inscription produces no mental influence.";
+    case "vitality":
+      if (effect.energy < 0) return "You sap vitality from a living target, causing plants to wilt or flesh to decay. The target takes necrotic damage equal to the spell's Power.";
+      return combat.healing > 0 ? "You stimulate the target’s natural healing." : "This inscription provides no restorative Power.";
     case "ward":
       return describeWard(context, combat);
     default:
@@ -159,13 +273,34 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
   }
 }
 
+export function finalManifestationTargets(context: PatternContext) {
+  const validIds = new Set(context.ids.filter((_, index) => {
+    const effect = context.effects[index];
+    return effect?.element && !effect.warnings.length;
+  }));
+  const links = context.links.filter(link =>
+    link.kind === "application" && validIds.has(link.a.id) && validIds.has(link.b.id));
+  const finalStage = Math.max(0, ...links.map(connectionStage));
+  return [...new Set(links.filter(link => connectionStage(link) === finalStage).map(link => link.b.id))];
+}
+
 export function resolveManifestation(context: PatternContext) {
   const water = resolveWaterInteractions(context);
   const combat = combatProfile(context, undefined, water);
   const refractingSigils = new Set(water.flatMap(event =>
     event.kind === "refract" && event.frozen ? [event.source] : []));
+  const waterStates = new Map<string, string>();
+  if (context.effects.every(effect => effect.element === "heat" || effect.element === "water")) {
+    for (const event of water) {
+      if (event.kind === "thermal") waterStates.set(event.target, event.state);
+    }
+  }
   return {
     combat,
+    finalTargets: finalManifestationTargets(context),
+    prismaticWard: resolvePrismaticWard(context, water),
+    thermalTitle: [...new Set(waterStates.values())].join(" · "),
+    invisibility: Boolean(resolveRefractingCloak(context, water)),
     refractingSigils,
     propelledWater: new Set(water.flatMap(event => event.kind === "propel" ? [event.target] : [])),
     description: describeManifestation(context, combat, water),

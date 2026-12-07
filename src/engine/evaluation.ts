@@ -1,6 +1,6 @@
 import {sigilEquilibriumAnalysis} from "./equilibrium";
 import {sigilInk} from "./ink";
-import {thermalNature,airNature,lightNature,matterNature,movementDistance} from "./elementalLaws";
+import {thermalNature,airNature,lightNature,matterNature,matterProperties,matterWeight,movementDistance,waterVolume} from "./elementalLaws";
 import {thermalColor} from "./thermalColor";
 import type { RecognitionResult } from './recognition';
 import type { Stroke } from './runes';
@@ -14,9 +14,9 @@ export function evaluate(result:RecognitionResult,_strokes:Stroke[],index:number
  const isPsychic=elements.length===1&&elements[0].rune.name.trim().toLowerCase()==='psychic';
  const delta=count("amplify")-count("attenuate");
  const element=isHeat?"heat":(elements[0]?.rune.name.trim().toLowerCase()??"").replace(/^(earth|materia)$/,"matter");
- const baseEnergy=elements.length?(isHeat?delta:isLight?1+delta:isPsychic?Math.max(0,1+delta):element==="water"?(delta===0?1:Math.max(0,5*delta)):element==="air"?Math.max(0,1+2*delta):element==="matter"?(delta<0?2**delta:1+2*delta):element==="ward"?Math.max(0,1+delta):2**delta):0;
+ const baseEnergy=elements.length?(isHeat?delta:element==="vitality"?2*delta:isLight?1+delta:isPsychic?Math.max(0,1+delta):element==="water"?waterVolume(delta):element==="air"?Math.max(0,1+2*delta):element==="matter"?(delta<0?2**delta:1+2*delta):element==="ward"?Math.max(0,1+delta):2**delta):0;
 
- const affinity=elements.length===1&&element===affinityElement.replace(/^(earth|materia)$/,"matter")?affinityMultiplier:1;
+ const affinity=elements.length===1&&element!=="vitality"&&element===affinityElement.replace(/^(earth|materia)$/,"matter")?affinityMultiplier:1;
  const equilibriumScores=sigilEquilibriumAnalysis(result,_strokes);
  const localEquilibrium=equilibriumScores.multiplier;
  const equilibrium=localEquilibrium;
@@ -24,12 +24,13 @@ export function evaluate(result:RecognitionResult,_strokes:Stroke[],index:number
  const spread=count('disperse')-count('condense');
  const radius=spread>=0?5*(1+spread):5*2**spread;
  const area=(radius/5)**2;
- const nature=isLight?lightNature(energy/area):isHeat?thermalNature(energy/area):element==='air'?airNature(5*energy/area):element==='force'?'Directed Force':element==='ward'?'Ward':element==='matter'?matterNature(energy):(elements[0]?.rune.name??'');
+ const mass = element === "matter" ? matterWeight(delta) * affinity : undefined;
+ const nature=isLight?lightNature(energy/area):isHeat?thermalNature(energy/area):element==='air'?airNature(5*energy/area):element==='force'?'Directed Force':element==='ward'?'Ward':element==='matter'?matterNature(matterProperties({energy,area,mass,spread}).density):(elements[0]?.rune.name??'');
  const projection=count('projection')+count('displacement');
  const warnings:string[]=[];
  if(result.unrecognizedStrokeIndices.length)warnings.push('Invalid Geometry');
  if(!elements.length)warnings.push('No elemental manifestation recognized.');
  if(elements.length>1)warnings.push('Multiple elements are not yet supported.');
  const inkBreakdown=sigilInk(_strokes,warnings.length ? 1 : equilibrium);
- return {element,baseEnergy,affinity,equilibrium,localEquilibrium,equilibriumScores,ink:inkBreakdown.total,inkBreakdown,center:elements[0]?.center??null,radial:0,angle:null,energy,area,intensity:energy/area,range:movementDistance(projection),projection,aperture,color:isHeat?thermalColor(energy/area):isLight&&energy<0?'#B36BFF':isLight&&energy===0?'#888888':(elements[0]?.color??'#C9B47D'),nature,duration:durations[index]??durations[0],warnings};
+ return {element,baseEnergy,affinity,equilibrium,localEquilibrium,equilibriumScores,ink:inkBreakdown.total,inkBreakdown,center:elements[0]?.center??null,radial:0,angle:null,energy,area,mass,spread,intensity:energy/area,range:movementDistance(projection),projection,aperture,color:isHeat?thermalColor(energy/area):isLight&&energy<0?'#B36BFF':isLight&&energy===0?'#888888':(elements[0]?.color??'#C9B47D'),nature,duration:durations[index]??durations[0],warnings};
 }

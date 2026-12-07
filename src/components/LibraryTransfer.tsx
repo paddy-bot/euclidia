@@ -1,7 +1,7 @@
 ﻿import { useRef, useState, type ChangeEvent } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import {
-  applyLibraryImport, exportLibrary, parseLibrary, planLibraryImport,
+  applyLibraryImport, exportLibrary, parseLibrary, planLibraryImport, planSpellDescriptionUpdate,
   type LibraryKind, type SigilScope,
 } from "../engine/libraryTransfer";
 
@@ -18,6 +18,7 @@ const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells" };
 export default function LibraryTransfer({ heading, kind, scope, combined = false, onImport }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ReturnType<typeof planLibraryImport> | null>(null);
+  const [descriptionUpdate, setDescriptionUpdate] = useState<ReturnType<typeof planSpellDescriptionUpdate>>();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
@@ -56,7 +57,15 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
       if (library.kind !== kind && !playerLibrary && !(combined && library.kind === "all")) {
         throw new Error(`Choose a ${labels[kind].toLowerCase()} library file${combined ? " or a combined library file" : ""}.`);
       }
-      const plan = planLibraryImport(localStorage, library, scope);
+      let plan;
+      try {
+        plan = planLibraryImport(localStorage, library, scope);
+      } catch (cause) {
+        const update = kind === "spells" && scope !== "player" ? planSpellDescriptionUpdate(localStorage, library) : undefined;
+        if (!update) throw cause;
+        setDescriptionUpdate(update);
+        return;
+      }
       if (!plan.changes.length) {
         setMessage(plan.summary.length ? "Every record in this file is already present." : "This file contains no records.");
         return;
@@ -73,6 +82,16 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
       applyLibraryImport(localStorage, pending);
       onImport();
       setMessage(pending.summary.map(row => `${row.label}: ${row.added} added, ${row.identical} already present.`).join(" "));
+    } catch (cause) { reportError(cause); }
+  }
+
+  function updateDescriptions() {
+    if (!descriptionUpdate) return;
+    setDescriptionUpdate(undefined);
+    try {
+      applyLibraryImport(localStorage, descriptionUpdate);
+      onImport();
+      setMessage(`${descriptionUpdate.descriptions.length} spell descriptions updated.`);
     } catch (cause) { reportError(cause); }
   }
 
@@ -97,6 +116,12 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     </div>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    {descriptionUpdate && <ConfirmDialog title="Update spell descriptions?" confirmLabel="Update Descriptions"
+      onCancel={() => setDescriptionUpdate(undefined)} onConfirm={updateDescriptions}>
+      <p>Review the updated descriptions for these matching spells.</p>
+      {descriptionUpdate.descriptions.map(({ name, description }) =>
+        <details key={name}><summary>{name}</summary><p style={{ whiteSpace: "pre-wrap" }}>{description}</p></details>)}
+    </ConfirmDialog>}
     {pending && <ConfirmDialog title="Merge magical library?" confirmLabel="Merge" onCancel={() => setPending(null)} onConfirm={merge}>
       <table className="library-merge-summary">
         <thead><tr><th scope="col">Library</th><th scope="col">New</th><th scope="col">Already present</th></tr></thead>

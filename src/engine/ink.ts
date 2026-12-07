@@ -1,5 +1,7 @@
 ﻿import { generateMatrixPoints } from "./geometry";
 import type { RunePoint, Stroke } from "./runes";
+import type { Inscription } from "./inscription";
+import { castingCircleLayout } from "./castingCircleLayout";
 
 const vertices = generateMatrixPoints(5);
 const innerCircleCost = 12;
@@ -38,6 +40,23 @@ export function spellRingInk(aperture: number, temporalIndex: number): number {
   const apertureInk = 3.5 * (aperture / 30);
   const temporalInk = 3 * 4.25 * temporalIndex;
   return enclosingCircle + apertureInk + temporalInk;
+}
+
+export function spellInk({ parts, links, angle, time }: Inscription, sigilCosts: number[]) {
+  if (!parts.length) return 0;
+  const { route } = castingCircleLayout(parts);
+  const ids = new Set(parts.map(part => part.id));
+  const connectedPairs = new Set<string>();
+  let connectionInk = 0;
+  for (const { a, b } of links) {
+    if (a.id === b.id || !ids.has(a.id) || !ids.has(b.id)) continue;
+    const [first, second] = [a.id, b.id].sort();
+    const pair = JSON.stringify([first, second]);
+    if (connectedPairs.has(pair)) continue;
+    connectedPairs.add(pair);
+    connectionInk += (route({ id: a.id, target: b.id }, { id: b.id, target: a.id }).length + 8) / 100;
+  }
+  return spellRingInk(angle, time) + connectionInk + sigilCosts.reduce((total, cost) => total + cost, 0);
 }
 
 export function sigilInk(strokes: Stroke[], equilibrium = 1) {

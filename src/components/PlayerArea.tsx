@@ -8,11 +8,14 @@ import { exportGrimoireSpells, GRIMOIRE_REFERENCE_KEY, mergeGrimoireReferences, 
 import type { GameSettings } from "../settings/game";
 import { durations } from "../engine/evaluation";
 import { loadRegistry } from "../engine/spellRecognition";
-import { changePreparedQuantity, consumePreparedSpell, groupPreparedSpells, loadPreparedSpells, withPreparedSpellLock, type PreparedSpell } from "../engine/preparedSpells";
+import CharacterSheet from "./CharacterSheet";
+import { changePreparedQuantity, consumePreparedSpell, groupPreparedSpells, loadPreparedSpells, preparedSpellInk, remainingInk, withPreparedSpellLock, type PreparedSpell } from "../engine/preparedSpells";
 
-function SpellPage({ spell, prepared, busy, casting, burnDirection, burnPace, onCastComplete, onClose, onEdit, onCast }: {
+function SpellPage({ spell, prepared, inkCost, castError, busy, casting, burnDirection, burnPace, onCastComplete, onClose, onEdit, onCast }: {
   spell: GrimoireReference & { strokeColors?: PreparedSpell["strokeColors"] };
   prepared: boolean;
+  inkCost?: number;
+  castError?: string;
   busy: boolean;
   casting: boolean;
   burnDirection?: number;
@@ -32,16 +35,19 @@ function SpellPage({ spell, prepared, busy, casting, burnDirection, burnPace, on
       onAnimationComplete={onCastComplete} />
     {casting && <div className="prepared-cast-announcement" role="status">{spell.name} cast. Prepared copy consumed.</div>}
     <div className="grimoire-spell-text">
-      <p className="grimoire-meta">{spell.inscription.angle}&deg; &middot; {durations[spell.inscription.time]}</p>
+      <p className="grimoire-meta">{spell.inscription.angle}&deg; &middot; {durations[spell.inscription.time]}{inkCost !== undefined && <> &middot; {formatInk(inkCost)} ink to cast</>}</p>
       {spell.description && <p className="lab-entry-notes">{spell.description.replace(/\bDefensive Power\b/g, "Power")}</p>}
       {spell.notes && <p className="lab-entry-notes grimoire-annotation">{spell.notes}</p>}
       <div className="player-actions prepared-inspection-actions">
         {prepared && <button type="button" className="cast-action" disabled={busy || casting} onClick={onCast}>Cast</button>}
         <button type="button" disabled={casting} onClick={onEdit}>{prepared ? "Edit" : "Open in Lab"}</button>
       </div>
+      {castError && <p className="prepared-cast-error" role="alert">{castError}</p>}
     </div>
   </section>;
 }
+
+const formatInk = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export default function PlayerArea({ settings, affinityElement, section, onSectionChange }: {
   settings: GameSettings; affinityElement: string; section: Section; onSectionChange: (section: Section) => void;
@@ -58,6 +64,7 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
   const [casting, setCasting] = useState<(PreparedSpell & { burnDirection: number; burnPace: number }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [castError, setCastError] = useState<{ id: string; message: string }>();
   const consuming = useRef(false);
   const [, refreshStorage] = useState(0);
 
@@ -74,9 +81,10 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
     return () => window.clearTimeout(timeout);
   }, [casting]);
   let prepared: PreparedSpell[] = [];
+  let ink = settings.maxInk;
   let readError = "";
   if (settings.allowGrimoire) {
-    try { prepared = loadPreparedSpells(localStorage); }
+    try { prepared = loadPreparedSpells(localStorage); ink = remainingInk(localStorage, settings.maxInk); }
     catch { readError = "The prepared spell library could not be read."; }
   }
   const stacks = groupPreparedSpells(prepared);
@@ -91,6 +99,7 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
   const page = preparedPage ? { ...preparedPage, description: preparedPage.manifestations.join("\n") } : reference;
 
   function openDrawing(spell: GrimoireReference) {
+    setCastError(undefined);
     setPreparedDrawing(spell.inscription);
     setSelection(null);
     onSectionChange("lab");
@@ -146,24 +155,27 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
     if (!settings.allowGrimoire || consuming.current || casting) return;
     consuming.current = true;
     setBusy(true);
-    setError("");
+    setCastError(undefined);
     try {
-      const spell = await withPreparedSpellLock(() => consumePreparedSpell(localStorage, id));
+      const spell = await withPreparedSpellLock(() => consumePreparedSpell(localStorage, id, settings.maxInk));
       setCasting({ ...spell, burnDirection: Math.random() * 360, burnPace: Math.floor(Math.random() * 4) });
       if (selection?.kind === "prepared" && stacks.find(stack => stack.id === selection.id)?.quantity === 1) setSelection(null);
       onSectionChange("book");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to cast this prepared spell.");
+      setCastError({ id, message: cause instanceof Error ? cause.message : "Unable to cast this prepared spell." });
     } finally {
       consuming.current = false;
       setBusy(false);
     }
   }
 
+  if (section === "character") return <div className="role-dashboard" data-section={section}>
+    <div className="role-section"><CharacterSheet maxInk={settings.maxInk} /></div>
+  </div>;
+
   return <div className="role-dashboard" data-section={section}>
-    {error && <p role="alert">{error}</p>}
     {showLab ? <Practice scope="player" preparedDrawing={preparedDrawing} onPreparedDrawingOpened={() => setPreparedDrawing(undefined)} onPreparedRegisteredSpell={() => onSectionChange("book")} allowPreparation={settings.allowGrimoire} allowSpellDuplication={settings.allowSpellDuplication} allowReference={settings.allowReference}
-      diameter={settings.matrixDiameter} geometryMode={settings.geometryMode} feetPerUnit={settings.feetPerUnit} connectionStageLimit={settings.connectionStageLimit}
+      diameter={settings.matrixDiameter} feetPerUnit={settings.feetPerUnit} connectionStageLimit={settings.connectionStageLimit}
       detailed={settings.showDetailedSpellData} affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} />
     : <div className="role-section">
       <PlayerBook sigilKey="euclidia.playerWorkshopSigils.v1" page="Grimoire" book={book}
@@ -185,6 +197,8 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
             </div>
             {transferMessage && <p role="status">{transferMessage}</p>}
             {transferError && <p role="alert">{transferError}</p>}
+            {error && <p role="alert">{error}</p>}
+            {!readError && <p>Ink: {formatInk(ink)} / {formatInk(settings.maxInk)}</p>}
             {readError ? <p role="alert">{readError}</p> : !prepared.length && <p>Save a casting circle from the Lab to prepare a spell.</p>}
             {stacks.map(({ id, spell, quantity }) => <div className="grimoire-index-row" key={id}>
               <button type="button" className="book-page" aria-pressed={selection?.kind === "prepared" && selection.id === id}
@@ -209,7 +223,7 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
               </button>
             </div>)}
           </section>
-          {page ? <SpellPage spell={page} prepared={!!preparedPage} busy={busy} casting={!!casting} burnDirection={casting?.burnDirection} burnPace={casting?.burnPace} onCastComplete={() => setCasting(null)} onClose={() => setSelection(null)}
+          {page ? <SpellPage spell={page} prepared={!!preparedPage} inkCost={preparedPage && preparedSpellInk(localStorage, preparedPage)} castError={castError?.id === preparedPage?.id ? castError?.message : undefined} busy={busy} casting={!!casting} burnDirection={casting?.burnDirection} burnPace={casting?.burnPace} onCastComplete={() => setCasting(null)} onClose={() => { setSelection(null); setCastError(undefined); }}
             onEdit={() => openDrawing(page)} onCast={() => { if (inspected) void cast(inspected.id); }} />
             : <section className="grimoire-page grimoire-detail grimoire-blank"><p>Select a spell to open its page.</p></section>}
         </div>} />

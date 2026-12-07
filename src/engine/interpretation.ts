@@ -1,7 +1,7 @@
 import { waterPropulsion } from "./spellResolution";
 import {prismatic,type SpellEdge} from './spellPatterns';
 import {waterNature} from './elementalLaws';
-export type ElementEffect={element:string;energy:number;area:number;intensity:number;projection:number;nature:string;warnings:string[]};
+export type ElementEffect={element:string;energy:number;area:number;intensity:number;projection:number;nature:string;warnings:string[];mass?:number;spread?:number};
 export function connectedGroups(ids:string[],links:{a:{id:string};b:{id:string}}[]){
  const remaining=new Set(ids),groups:string[][]=[];
  while(remaining.size){const first=remaining.values().next().value!;remaining.delete(first);const group=[first];for(let i=0;i<group.length;i++)for(const l of links){const other=l.a.id===group[i]?l.b.id:l.b.id===group[i]?l.a.id:null;if(other&&remaining.delete(other))group.push(other);}groups.push(group);}return groups;

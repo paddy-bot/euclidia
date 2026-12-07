@@ -1,5 +1,10 @@
 import { DISPLACEMENT_FEET } from "./elementalLaws";
 import type { Inscription } from "./inscription";
+import { durations, evaluate } from "./evaluation";
+import { spellInk } from "./ink";
+import { recognizeRunes } from "./recognition";
+import { loadRunes } from "./runes";
+import { DEFAULT_GAME_SETTINGS } from "../settings/game";
 
 const key = "euclidia.preparedSpells.v1";
 
@@ -11,13 +16,18 @@ export interface PreparedSpell {
   inscription: Inscription;
   manifestations: string[];
   strokeColors: Record<string, Record<number, string>>;
+  inkCost?: number;
 }
+
+export type ActiveSpell = { id: string; name: string; duration: string };
 
 interface PreparedLibrary {
   version: 1;
   spells: PreparedSpell[];
   savedDrafts: string[];
   displacementFeetPerRune?: number;
+  inkSpent?: number;
+  activeSpells?: ActiveSpell[];
 }
 
 type Store = Pick<Storage, "getItem" | "setItem">;
@@ -60,7 +70,7 @@ export function prepareSpell(storage: Store, draftId: string, spell: PreparedSpe
   if (library.spells.some(entry => entry.id === spell.id)) throw new Error("This prepared spell already exists.");
 
   storage.setItem(key, JSON.stringify({
-    version: library.version,
+    ...library,
     displacementFeetPerRune: DISPLACEMENT_FEET,
     spells: [...library.spells, spell],
     savedDrafts: [...library.savedDrafts, draftId],
@@ -92,11 +102,55 @@ export function changePreparedQuantity(storage: Store, id: string, change: 1 | -
   storage.setItem(key, JSON.stringify({ ...library, spells }));
 }
 
-export function consumePreparedSpell(storage: Store, id: string): PreparedSpell {
+export function preparedSpellInk(storage: Store, spell: PreparedSpell): number {
+  if (typeof spell.inkCost === "number" && Number.isFinite(spell.inkCost) && spell.inkCost > 0) {
+    return Math.round(spell.inkCost * 100) / 100;
+  }
+  const runes = loadRunes(storage);
+  const costs = spell.inscription.parts.map(({ sigil }) => {
+    const recognition = recognizeRunes(sigil.strokes, runes);
+    return evaluate(recognition, sigil.strokes, 0, sigil.diameter, DEFAULT_GAME_SETTINGS.feetPerUnit).ink;
+  });
+  return Math.round(spellInk(spell.inscription, costs) * 100) / 100;
+}
+
+export function remainingInk(storage: Store, maxInk: number): number {
+  return Math.max(0, maxInk - (readLibrary(storage).inkSpent ?? 0) / 100);
+}
+
+export function refillInk(storage: Store) {
+  const library = readLibrary(storage);
+  storage.setItem(key, JSON.stringify({ ...library, inkSpent: 0 }));
+}
+
+export function loadActiveSpells(storage: Store): ActiveSpell[] {
+  return readLibrary(storage).activeSpells ?? [];
+}
+
+export function addActiveSpell(storage: Store, name: string, duration: string) {
+  if (!name.trim()) throw new Error("Enter a spell name.");
+  const library = readLibrary(storage);
+  const spell = { id: crypto.randomUUID(), name: name.trim(), duration: duration.trim() };
+  storage.setItem(key, JSON.stringify({ ...library, activeSpells: [...(library.activeSpells ?? []), spell] }));
+}
+
+export function endActiveSpell(storage: Store, id: string) {
+  const library = readLibrary(storage);
+  storage.setItem(key, JSON.stringify({ ...library, activeSpells: (library.activeSpells ?? []).filter(spell => spell.id !== id) }));
+}
+
+export function consumePreparedSpell(storage: Store, id: string, maxInk = DEFAULT_GAME_SETTINGS.maxInk): PreparedSpell {
   const library = readLibrary(storage);
   const spell = library.spells.find(entry => entry.id === id);
   if (!spell) throw new Error("This prepared spell is no longer available.");
-  storage.setItem(key, JSON.stringify({ ...library, spells: library.spells.filter(entry => entry.id !== id) }));
+  const cost = Math.round(preparedSpellInk(storage, spell) * 100);
+  const inkSpent = (library.inkSpent ?? 0) + cost;
+  if (inkSpent > maxInk * 100) throw new Error(`Not enough ink to cast ${spell.name}. This spell costs ${cost / 100} ink.`);
+  const duration = durations[spell.inscription.time];
+  const activeSpells = spell.inscription.time > 0 && duration
+    ? [...(library.activeSpells ?? []), { id: spell.id, name: spell.name, duration }]
+    : library.activeSpells;
+  storage.setItem(key, JSON.stringify({ ...library, inkSpent, activeSpells, spells: library.spells.filter(entry => entry.id !== id) }));
   return spell;
 }
 

@@ -82,9 +82,6 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
    fill="none" stroke="var(--matrix-accent)" strokeWidth={thumbnail ? 4 : undefined}
    style={animated ? { "--burn-delay": `${burnDelay}ms`, "--burn-duration": `${burnDuration}ms`, "--burn-easing": burnEasing } as CSSProperties : undefined}>
    <defs>
-     <marker id={marker} markerWidth="7" markerHeight="7" refX="3" refY="4" orient="auto">
-       <path d="M0 1L4 4L0 7" strokeWidth="1" />
-     </marker>
      {animated && <>
        <clipPath id={`${marker}-unburnt`} transform={`rotate(${burnDirection} 220 220)`}>
          <rect className="prepared-unburnt" width="440" height="440" />
@@ -102,10 +99,13 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
    </>}
    {links.flatMap(link => link.kind === "synthesis" ? [link, { ...link, a: link.b, b: link.a }] : [link]).map(({ a, b, stage }, i, directed) => {
      const reciprocal = directed.some(link => link.a.id === b.id && link.b.id === a.id);
-     const { path } = route({ id: a.id, target: b.id }, { id: b.id, target: a.id }, stage ?? 1, reciprocal);
-     return <path className={animated ? "prepared-cast-link" : undefined} key={i} d={path}
+     const { path, arrowPath } = route({ id: a.id, target: b.id }, { id: b.id, target: a.id }, stage ?? 1, reciprocal);
+     return <g className={animated ? "prepared-cast-link" : undefined} key={i}
        style={animated ? { animationDelay: `${stages.indexOf(connectionStage({ stage })) * stageInterval}ms` } : undefined}
-       markerMid={`url(#${marker})`} />;
+     >
+       <path d={path} />
+       {arrowPath && <path d={arrowPath} strokeWidth={thumbnail ? 2.5 : 1.6} />}
+     </g>;
    })}
    {positioned.map(part => <g key={part.id} transform={`translate(${part.x} ${part.y})`}>
      <circle r={radius} />

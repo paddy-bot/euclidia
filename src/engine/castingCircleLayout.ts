@@ -4,7 +4,7 @@ type Port = { id: string; target: string };
 
 export function castingCircleLayout<T extends { id: string }>(parts: T[]) {
   const n = parts.length;
-  const radius = n <= 1 ? 85 : n === 2 ? 68 : n === 3 ? 60 : n === 4 ? 51 : n === 7 ? 39 : 44;
+  const radius = n <= 1 ? 85 : n === 2 ? 68 : n === 3 ? 60 : n === 4 ? 51 : n === 7 ? 35 : n === 6 ? 38 : 44;
   const orbit = n <= 1 ? 0 : n === 2 ? 75 : n === 3 ? 77 : n === 4 ? 85 : 98;
   const ring = n === 7 ? 6 : n;
   const center = MATRIX_CENTER;
@@ -61,14 +61,26 @@ export function castingCircleLayout<T extends { id: string }>(parts: T[]) {
       const { x, y } = point(stop);
       return `${index === 0 ? "M" : command}${x} ${y}`;
     }).join(" ");
-    const midpoint = reciprocal ? .74 : .5;
-    const spacing = Math.min(reciprocal ? .10 : .12, (reciprocal ? .38 : .84) / Math.max(1, arrowCount - 1));
+    const midpoint = reciprocal ? .70 : .5;
+    const spacing = Math.min(reciprocal ? .10 : .12, (reciprocal ? .22 : .58) / Math.max(1, arrowCount - 1));
     const marks = Array.from({ length: arrowCount }, (_, index) =>
       midpoint + (index - (arrowCount - 1) / 2) * spacing);
+    const length = curved ? arcRadius * delta : Math.hypot(dx, dy);
+    const arrowPath = marks.map(mark => {
+      const tip = point(mark);
+      const ahead = point(mark + .001);
+      const heading = Math.atan2(ahead.y - tip.y, ahead.x - tip.x);
+      const back = 5, halfWidth = 4;
+      const x = tip.x - back * Math.cos(heading), y = tip.y - back * Math.sin(heading);
+      const sideX = halfWidth * Math.sin(heading), sideY = halfWidth * Math.cos(heading);
+      return "M" + (x + sideX) + " " + (y - sideY) + "L" + tip.x + " " + tip.y +
+        "L" + (x - sideX) + " " + (y + sideY);
+    }).join(" ");
     return {
+      arrowPath,
       path: pathThrough([0, ...marks, 1]),
       hitPath: pathThrough([reciprocal ? .5 : 0, 1]),
-      length: curved ? arcRadius * delta : Math.hypot(dx, dy),
+      length,
     };
   }
 
