@@ -1,0 +1,33 @@
+import {sigilEquilibrium,sigilInk} from "./equilibrium";
+import {thermalNature,airNature,lightNature,matterNature} from "./elementalLaws";
+import {thermalColor} from "./thermalColor";
+import type { RecognitionResult } from './recognition';
+import type { Stroke } from './runes';
+
+export const durations = ['Instantaneous','1 round','2 rounds','3 rounds','5 rounds','1 minute','5 minutes','10 minutes','30 minutes','1 hour','4 hours','8 hours','24 hours'];
+export function evaluate(result:RecognitionResult,_strokes:Stroke[],index:number,_diameter:number,_feet:number,aperture=0,affinityElement="",affinityMultiplier=1){
+ const elements=result.matches.filter(m=>m.rune.category==='Element');
+ const count=(name:string)=>result.matches.filter(m=>m.rune.category==='Modifier'&&m.rune.name.toLowerCase()===name).length;
+ const isLight=elements.length===1&&elements[0].rune.name.trim().toLowerCase()==='light';
+ const isHeat=elements.length===1&&['heat','fire'].includes(elements[0].rune.name.trim().toLowerCase());
+ const isPsychic=elements.length===1&&elements[0].rune.name.trim().toLowerCase()==='psychic';
+ const delta=count("amplify")-count("attenuate");
+ const element=isHeat?"heat":(elements[0]?.rune.name.trim().toLowerCase()??"").replace(/^(earth|materia)$/,"matter");
+ const baseEnergy=elements.length?(isHeat?delta:isLight?1+delta:isPsychic?Math.max(0,1+delta):element==="water"?(delta===0?1:Math.max(0,5*delta)):element==="air"?Math.max(0,1+2*delta):element==="matter"?(delta<0?2**delta:1+2*delta):2**delta):0;
+
+ const affinity=elements.length===1&&element===affinityElement.replace(/^(earth|materia)$/,"matter")?affinityMultiplier:1;
+ const localEquilibrium=sigilEquilibrium(result,_strokes);
+ const equilibrium=localEquilibrium;
+ const ink=sigilInk(_strokes,_diameter,index,aperture);
+ const energy=baseEnergy*affinity*equilibrium;
+ const spread=count('disperse')-count('condense');
+ const radius=spread>=0?5*(1+spread):5*2**spread;
+ const area=(radius/5)**2;
+ const nature=isLight?lightNature(energy/area):isHeat?thermalNature(energy/area):element==='air'?airNature(5*energy/area):element==='force'?'Ward':element==='matter'?matterNature(energy):(elements[0]?.rune.name??'');
+ const projection=count('projection')+count('displacement');
+ const warnings:string[]=[];
+ if(result.unrecognizedStrokeIndices.length)warnings.push('Invalid Geometry');
+ if(!elements.length)warnings.push('No elemental manifestation recognized.');
+ if(elements.length>1)warnings.push('Multiple elements are not yet supported.');
+ return {element,baseEnergy,affinity,equilibrium,localEquilibrium,ink,center:elements[0]?.center??null,radial:0,angle:null,energy,area,intensity:energy/area,range:projection*10,projection,aperture,color:isHeat?thermalColor(energy/area):isLight&&energy<0?'#B36BFF':isLight&&energy===0?'#888888':(elements[0]?.color??'#C9B47D'),nature,duration:durations[index]??durations[0],warnings};
+}
