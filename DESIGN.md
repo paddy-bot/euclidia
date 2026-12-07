@@ -590,4 +590,340 @@ The following table represents established interaction concepts and possible man
 | Heat + Water | Ice, chilled water, hot water, steam |
 | Heat + Matter | Frozen material, heated material, molten material |
 | Heat + Air | Cold air, heated air, scorching wind |
-| Heat + Light | Thermal
+| Heat + Light | Thermal illumination |
+| Heat + Force | Directed thermal manifestation, thermal protection |
+| Heat + Psychic | Thermal sensory illusion |
+| Water + Matter | Damp material, mud, slurry |
+| Water + Air | Humidity, mist, fog, spray |
+| Water + Light | Refraction, optical effects |
+| Water + Force | Water barrier, directed water jet |
+| Water + Psychic | Illusory moisture |
+| Matter + Air | Dust, airborne particles, sandstorm |
+| Matter + Light | Illuminated or darkened material |
+| Matter + Force | Reinforced or propelled material |
+| Matter + Psychic | Tactile illusion |
+| Air + Light | Atmospheric illumination or darkness |
+| Air + Force | Wind barrier, pressure wave |
+| Air + Psychic | Auditory illusion |
+| Light + Force | Directed light, optical protection |
+| Light + Psychic | Visual illusion |
+| Force + Psychic | Mental ward |
+
+Interactions depend on direction, relative strength, geometry, and other relevant properties.
+
+Multiple thermal effects applied to the same target should be combined before determining the resulting temperature or phase.
+
+Equal opposing thermal effects may cancel.
+
+Unrelated effects should not automatically cancel merely because they have equal numerical Power.
+
+## 14. Example Spells
+
+### Fire Bolt
+
+A directed manifestation of fire.
+
+A Heat sigil produces sufficient thermal intensity to generate fire.
+
+A Force sigil applies directed movement to the Heat manifestation.
+
+Displacement determines the travel distance.
+
+The spell's damage and range are calculated from its inscription rather than copied from Dungeons & Dragons.
+
+### Fireball
+
+A displaced spherical manifestation of fire.
+
+The manifestation originates away from the caster and expands into a spherical region.
+
+Increasing its size without increasing available thermal energy reduces its intensity.
+
+### Burning Hands
+
+A directed conical manifestation of fire originating at the caster.
+
+Its thermal intensity and spatial extent determine its effectiveness.
+
+### Cone of Cold
+
+A directed conical manifestation of sufficiently intense cold.
+
+### Color Spray
+
+A prismatic manifestation produced by combining Water, negative Heat, and Light.
+
+Cooling is applied to Water to create ice.
+
+Light is applied to the resulting material to produce spectral dispersion.
+
+The manifestation displays a cohesive rainbow-shaped region.
+
+Weak illumination may be harmless.
+
+Sufficiently intense illumination may cause blindness while the target is exposed.
+
+Color Spray is not inherently a damaging spell.
+
+### Fog Cloud
+
+A manifestation produced by combining Water and Air in appropriate proportions.
+
+### Shield
+
+A directional protective Force manifestation.
+
+### Mental Ward
+
+A protective manifestation combining Psychic and Force.
+
+These examples illustrate the intended magic system. They are not mandatory hardcoded spell definitions.
+
+## 15. Spell Registration and Recognition
+
+A registered spell is a named, canonical inscription.
+
+The Game Master creates an inscription in the Lab and registers it with a name and description.
+
+The application automatically records the relevant inscription geometry and relationships.
+
+The Game Master should not need to manually configure recognition thresholds.
+
+### Recognition Rules
+
+A registered spell should be recognized when an equivalent inscription is drawn.
+
+Permitted equivalence includes rotational symmetry.
+
+The following properties should remain meaningful:
+
+- Rune identities.
+- Rune quantities.
+- Relative rune placement.
+- Sigil composition.
+- Relative sigil placement.
+- Directional connections.
+- Geometric family.
+- Aperture.
+- Duration.
+
+A different inscription may produce a similar manifestation without being the same registered spell.
+
+Changing the number of Amplify, Attenuate, Disperse, Condense, or Displacement runes creates a potentially distinct inscription.
+
+Such changes represent opportunities for magical innovation.
+
+### General Interpretation
+
+Unregistered spells must still produce mathematically valid manifestations.
+
+A spell does not need a recognized name to function.
+
+The engine evaluates what an inscription does independently of whether it has been registered.
+
+### Player Innovation
+
+Players may submit original inscriptions for Game Master approval.
+
+Approved player-created spells remain distinguishable from Game Master-created spells.
+
+The Spell Registry manages active spells, inactive spells, and pending submissions.
+
+## 16. Combat Philosophy
+
+The following combat mechanics are established design intentions. Their complete implementation is planned.
+
+Witchcraft does not rely on conventional Dungeons & Dragons saving throws.
+
+Instead, magical combat emphasizes preparation, understanding, positioning, and counterplay.
+
+### Offensive Power
+
+Offensive manifestations possess Power derived from their relevant intensity or effectiveness.
+
+Damage dice are determined during combat resolution.
+
+The intended standard damage conversion is one d6 per remaining whole offensive Power, where appropriate for the manifestation.
+
+Not every manifestation deals damage.
+
+### Defensive Power
+
+Protective manifestations possess defensive capacity.
+
+Force is the primary general-purpose magical defense.
+
+Psychic protection requires appropriate mental defensive properties.
+
+A directional Force ward concentrates its defensive capacity.
+
+The established relationship for a nonzero aperture is:
+
+Defensive Capacity = Force Energy × (360° / Aperture)
+
+Examples:
+
+| Aperture | Defensive multiplier |
+|---|---:|
+| 360° | 1× |
+| 180° | 2× |
+| 90° | 4× |
+| 60° | 6× |
+| 30° | 12× |
+
+A personal ward uses an appropriate baseline capacity.
+
+Directional defenses must actually intercept an incoming manifestation to be effective.
+
+### Countermagic
+
+Compatible manifestations may oppose one another.
+
+For a fully overlapping, compatible attack and defense:
+
+Remaining Offensive Power = max(0, Attack Power − Defensive Power)
+
+If the defense completely neutralizes the attack, no offensive damage remains.
+
+Excess defensive Power does not automatically damage the attacker.
+
+An offensive counter may threaten the attacker only if its own properties and geometry allow it to reach them.
+
+### Elemental Compatibility
+
+Examples of possible counterplay include:
+
+- Cooling opposing fire.
+- Water extinguishing fire.
+- Darkness suppressing illumination.
+- Force intercepting physical or elemental attacks.
+- Mental wards opposing Psychic effects.
+
+Compatibility and spatial overlap must be considered.
+
+Equal numerical values alone do not guarantee cancellation.
+
+### Perfect Cancellation
+
+Exactly matching and neutralizing an incoming manifestation may deserve a gameplay reward.
+
+The specific reward has not been determined.
+
+## 17. Encounter Types
+
+### Brawl
+
+A Brawl emphasizes preparation and resource management.
+
+Players enter encounters with previously prepared inscriptions.
+
+They may cast offensive spells or respond using prepared defensive spells.
+
+Prepared inscriptions are consumed when used.
+
+Knowing a spell does not mean possessing unlimited prepared copies.
+
+### Duel
+
+A Duel emphasizes magical knowledge and rapid inscription.
+
+Players may be shown an incoming inscription and challenged to construct an appropriate response within a limited amount of time.
+
+Success depends on:
+
+- Recognizing runes.
+- Understanding elemental interactions.
+- Understanding mathematical strength.
+- Choosing appropriate geometry.
+- Drawing accurately.
+- Responding within the available time.
+
+The final timing and resolution mechanics remain undecided.
+
+## 18. Player Knowledge and Progression
+
+Players should learn magic through experimentation, instruction, discovery, and practice.
+
+Potential progression includes:
+
+- Learning new runes.
+- Understanding elemental relationships.
+- Discovering registered spells.
+- Developing original inscriptions.
+- Improving drawing accuracy.
+- Improving magical efficiency.
+- Developing elemental affinity.
+- Expanding permitted spell complexity.
+
+Progression should not depend exclusively on unlocking predetermined spells.
+
+## 19. Player Grimoire
+
+The Grimoire is the player's personal record of magical knowledge.
+
+Planned contents include:
+
+- Known runes.
+- Saved sigils.
+- Known spells.
+- Original spells.
+- Personal notes.
+- Prepared inscriptions.
+- Casting history.
+
+Knowledge and prepared resources must remain distinct.
+
+A player may know a spell without having a prepared copy available.
+
+## 20. Spell Preparation
+
+Spell preparation is a planned resource-management system.
+
+Players prepare individual copies of inscriptions.
+
+Preparation consumes ink according to inscription length.
+
+Casting consumes the prepared copy.
+
+Casting does not erase the player's knowledge of the spell.
+
+Players should be able to prepare multiple copies of the same inscription.
+
+The exact ink economy, recovery rules, and preparation limits remain undecided.
+
+## 21. Lectures
+
+Lectures are a planned interactive teaching feature.
+
+The Game Master may construct inscriptions while players observe the drawing process.
+
+The Game Master may choose whether to reveal:
+
+- Rune identities.
+- Spell names.
+- Manifestation properties.
+- Mathematical calculations.
+- Intended outcomes.
+
+Lectures may include prediction exercises, drawing challenges, and timed countermagic practice.
+
+The long-term goal is synchronized inscription data rather than ordinary screen sharing.
+
+## 22. Design Authority and Implementation Status
+
+This document records the intended design of Witchcraft.
+
+It distinguishes established principles from proposed mechanics that require further development.
+
+The existing source code must be inspected to determine which features are currently implemented.
+
+If the implementation conflicts with this document:
+
+1. Identify the discrepancy.
+2. Determine whether the implementation reflects a more recent approved decision.
+3. Discuss unresolved design choices with the project owner.
+4. Update the implementation or documentation as appropriate.
+
+Do not silently resolve substantial design discrepancies.
+
+Witchcraft is intended to remain an extensible system in which complex magical behavior emerges from consistent fundamental laws.
