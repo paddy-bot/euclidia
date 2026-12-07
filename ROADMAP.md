@@ -120,48 +120,25 @@ Both Game Master and Player interfaces are stable, visually consistent, and usab
 
 ---
 
-## Phase 2 — Data Preservation and Backups
+## Phase 2 ? Magical Library Transfer
 
 Priority: Critical
 
-The application currently relies on browser local storage. This is insufficient for long-term campaign use.
+Provide portable magical libraries for custom content held in browser storage. Keep full campaign backup and restoration as a future possibility.
 
-A previous development incident exposed the risk of relying exclusively on browser storage for custom rune definitions and registered spells.
+### Immediate Scope
 
-Source-code version control and gameplay-data persistence must be treated separately.
-
-### Immediate Backup System
-
-- [ ] Implement complete campaign export.
-- [ ] Implement complete campaign import.
-- [ ] Use a versioned JSON format.
-- [ ] Include rune definitions and geometry.
-- [ ] Include active and inactive rune states.
-- [ ] Include registered spells and canonical inscriptions.
-- [ ] Include spell authorship and activation states.
-- [ ] Include pending and historical submissions.
-- [ ] Include Game Master sigils.
-- [ ] Include player sigils and saved spells.
-- [ ] Include game settings.
-- [ ] Include relevant character data when available.
-- [ ] Validate imported data before modifying existing records.
-- [ ] Provide a clear import summary.
-- [ ] Prevent accidental overwriting of existing data.
-- [ ] Support migration between backup schema versions.
-
-### Data Integrity
-
-- [ ] Audit all existing browser storage keys.
-- [ ] Establish consistent data schemas.
-- [ ] Preserve stable identifiers.
-- [ ] Identify obsolete Cartesian-era data.
-- [ ] Establish safe migration procedures.
-- [ ] Prevent default rune definitions from replacing user-created runes.
-- [ ] Test backup restoration using a clean browser environment.
+- Support individual JSON imports and exports for rune definitions, saved sigils, and registered spells.
+- Support a single combined export and import for all three libraries, retaining separate Game Master and Player sigil collections.
+- Preserve identifiers, geometry, descriptions, colors, activation states, directed spell connections, aperture, duration, and stored spell authorship.
+- Include rune definitions with sigil and spell files because recognition depends on the local rune registry. Preserve embedded sigil drawings in spell inscriptions.
+- Validate versioned files and preview additions before merging. Retain existing records and report conflicts.
+- Keep game settings, workshop drafts, the submission queue, player accounts, casting history, character information, and campaign management outside this transfer.
+- Verify a clean-browser import, an identical reimport, and a conflict that leaves existing data intact.
 
 ### Completion Criteria
 
-A complete campaign can be exported, restored, and transferred without losing custom rune geometry, spell definitions, or player-created content.
+Custom magical libraries transfer between browser profiles without losing their definitions or inscription relationships.
 
 ---
 
@@ -173,7 +150,7 @@ The fundamental magical laws should be stable before a large official spell libr
 
 ### Elemental Laws
 
-- [ ] Verify all seven elemental domains.
+- [ ] Verify all eight elemental domains.
 - [ ] Verify Heat amplification and attenuation.
 - [ ] Verify Water quantity progression: 1, 5, 10, 15, 20 gallons, and so on.
 - [ ] Verify Matter density calculations.
@@ -199,7 +176,7 @@ The fundamental magical laws should be stable before a large official spell libr
 
 ### Magical Equilibrium
 
-- [ ] Verify perfect rotational symmetry produces the intended multiplier.
+- [ ] Verify balanced outer modifier ink produces the maximum multiplier.
 - [ ] Verify imperfect arrangements receive appropriate adjustments.
 - [ ] Verify rotational invariance.
 - [ ] Verify equilibrium does not reward unintended geometric exploits.
@@ -252,7 +229,7 @@ The fundamental magical laws should be stable before a large official spell libr
 - [ ] Finalize offensive Water interactions.
 - [ ] Finalize Light-related conditions.
 - [ ] Finalize Psychic damage and conditions.
-- [ ] Verify Force defensive capacity.
+- [ ] Verify Ward defensive capacity.
 - [ ] Distinguish harmless effects from damaging manifestations.
 - [ ] Display Power only when a manifestation can deal or prevent damage.
 - [ ] Display useful physical quantities for non-damaging manifestations.
@@ -264,7 +241,7 @@ Establish repeatable tests covering:
 
 - Elemental modifier progression.
 - Energy and intensity calculations.
-- Rotational symmetry.
+- Ink-weighted equilibrium and rotational invariance.
 - Spell recognition.
 - Directional connections.
 - Geometry and duration.
@@ -351,7 +328,7 @@ Priority: After reliable persistence
 
 ### Fundamental Runes
 
-Establish the twelve fundamental runes.
+Establish the thirteen fundamental runes.
 
 Elemental runes:
 
@@ -361,6 +338,7 @@ Elemental runes:
 - [ ] Air.
 - [ ] Light.
 - [ ] Force.
+- [ ] Ward.
 - [ ] Psychic.
 
 Modifying runes:
@@ -692,6 +670,7 @@ An initial deployment should occur earlier in development once authentication an
 
 The following are potential extensions, not approved implementation tasks:
 
+- Full campaign backup and restoration.
 - Magical institutions and schools.
 - Campaign-specific rune libraries.
 - Restricted or forbidden magical knowledge.
@@ -725,8 +704,8 @@ Work on the following before expanding the application substantially:
 5. Verify the permanent Rune Registry layout.
 6. Verify the Spell Registry organization.
 7. Verify Game Master and Player Lab layouts.
-8. Implement complete campaign export and import.
-9. Recreate and back up the twelve fundamental runes.
+8. Implement and verify magical library import and export.
+9. Recreate and back up the thirteen fundamental runes.
 10. Verify the mathematical engine and establish automated tests.
 11. Design the persistent database architecture.
 12. Implement authentication and campaign membership.

@@ -15,6 +15,7 @@ export interface TemporalPoint {
 export const MATRIX_CENTER = 220;
 export const MATRIX_RADIUS = 178;
 export const TEMPORAL_RADIUS = 194;
+export const SPELL_TEMPORAL_RADIUS = 186;
 export const OUTER_RADIUS = 207;
 
 export function getRingLayout(_diameter: number) {

@@ -1,18 +1,103 @@
-import {useState,useId} from 'react';
+import { saveOnEnter } from "./saveOnEnter";
+import SpellPreview from "./SpellPreview";
+import LibraryTransfer from "./LibraryTransfer";
+import {useState} from 'react';
 import ConfirmDialog from './ConfirmDialog';
-import {getGridSpacing,getRingLayout} from '../engine/geometry';
 import {loadRegistry,saveRegistry,type RegisteredSpell,type Rule} from '../engine/spellRecognition';
 import {inscriptionKey,type Inscription} from '../engine/inscription';
-export function RegistryEditor({rules,inscription,existing,onSave,onCancel,initialName='',initialDescription='',submissionId}:{rules:Rule[];inscription?:Inscription;existing?:RegisteredSpell;onSave:()=>void;onCancel:()=>void;initialName?:string;initialDescription?:string;submissionId?:string}){const [name,setName]=useState(existing?.name??initialName);const [description,setDescription]=useState(existing?.description??initialDescription);const [error,setError]=useState('');const drawing=existing?.inscription??inscription;return <section className="library-group registry-editor"><h3>{existing?'Edit registered spell':'Register Spell'}</h3><label>Spell name<input value={name} onChange={e=>setName(e.target.value)}/></label><label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label><p role="alert">{error}</p><button disabled={!name.trim()} onClick={()=>{try{const items=loadRegistry();if(items.some(x=>x.id!==existing?.id&&(x.name.toLowerCase()===name.trim().toLowerCase()||(drawing&&x.inscription&&inscriptionKey(x.inscription)===inscriptionKey(drawing))))){setError('This name or inscription is already registered.');return}if(!drawing&&!existing){setError('Original drawing unavailable. Recreate the spell in Lab.');return}const item:RegisteredSpell={id:existing?.id??crypto.randomUUID(),name:name.trim(),description:description.trim(),active:existing?.active??true,rules:[],facts:existing?.facts??rules,inscription:drawing,source:existing?.source??(submissionId?'player':'dm'),submissionId:existing?.submissionId??submissionId};saveRegistry([...items.filter(x=>x.id!==item.id),item]);onSave()}catch{setError('Unable to save registry.')}}}>Save Spell</button> <button onClick={onCancel}>Cancel</button></section>}
+interface RegistryEditorProps {
+  rules: Rule[];
+  inscription?: Inscription;
+  existing?: RegisteredSpell;
+  onSave: () => void;
+  onCancel: () => void;
+  initialName?: string;
+  initialDescription?: string;
+  submissionId?: string;
+}
+
+export function RegistryEditor({
+  rules, inscription, existing, onSave, onCancel, initialName = "", initialDescription = "", submissionId,
+}: RegistryEditorProps) {
+  const [name, setName] = useState(existing?.name ?? initialName);
+  const [description, setDescription] = useState(existing?.description ?? initialDescription);
+  const [error, setError] = useState("");
+  const drawing = existing?.inscription ?? inscription;
+
+  function save() {
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+
+    try {
+      const items = loadRegistry();
+      if (items.some(item => item.id !== existing?.id && (
+        item.name.toLowerCase() === trimmedName.toLowerCase() ||
+        (drawing && item.inscription && inscriptionKey(item.inscription) === inscriptionKey(drawing))
+      ))) {
+        setError("This name or inscription is already registered.");
+        return;
+      }
+      if (!drawing && !existing) {
+        setError("Original drawing unavailable. Recreate the spell in Lab.");
+        return;
+      }
+      const item: RegisteredSpell = {
+        id: existing?.id ?? crypto.randomUUID(), name: trimmedName, description: description.trim(),
+        active: existing?.active ?? true, rules: [], facts: existing?.facts ?? rules, inscription: drawing,
+        source: existing?.source ?? (submissionId ? "player" : "dm"),
+        submissionId: existing?.submissionId ?? submissionId,
+      };
+      saveRegistry([...items.filter(spell => spell.id !== item.id), item]);
+      onSave();
+    } catch {
+      setError("Unable to save registry.");
+    }
+  }
+
+  return <form className="library-group registry-editor" onSubmit={event => { event.preventDefault(); save(); }}
+    onKeyDown={event => saveOnEnter(event, save)}>
+    <h3>{existing ? "Edit registered spell" : "Register Spell"}</h3>
+    <div className={existing?.inscription ? "registry-editor-layout has-inscription" : "registry-editor-layout"}>
+      <div className="registry-editor-fields">
+        <label>Spell name<input value={name} onChange={event => setName(event.target.value)} /></label>
+        <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} /></label>
+        {error && <p role="alert">{error}</p>}
+        <div className="registry-editor-actions">
+          <button type="submit" disabled={!name.trim()}>Save Spell</button>
+          <button type="button" onClick={onCancel}>Cancel</button>
+        </div>
+      </div>
+      {existing?.inscription && <SpellPreview drawing={existing.inscription} />}
+    </div>
+  </form>;
+}
 type Submission={id:string;name:string;description:string;rules:Rule[];inscription:Inscription;status:'Pending'|'Approved'|'Rejected'};
 const submissionKey='witchcraft.submissions.v1';
 function loadSubmissions():Submission[]{try{return JSON.parse(localStorage.getItem(submissionKey)||'[]')}catch{return []}}
 function saveSubmissions(s:Submission[]){localStorage.setItem(submissionKey,JSON.stringify(s))}
-export function SubmissionEditor({rules,inscription,onClose}:{rules:Rule[];inscription:Inscription;onClose:()=>void}){const [name,setName]=useState('');const [description,setDescription]=useState('');return <section className="library-group registry-editor"><h3>Submit Spell for Review</h3><label>Proposed name<input value={name} onChange={e=>setName(e.target.value)}/></label><label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)}/></label><button disabled={!name.trim()} onClick={()=>{saveSubmissions([...loadSubmissions(),{id:crypto.randomUUID(),name:name.trim(),description,rules,inscription,status:'Pending'}]);onClose()}}>Submit for review</button> <button onClick={onClose}>Cancel</button></section>}
-function SpellPreview({drawing}:{drawing:Inscription}){
- const marker=useId(); const n=drawing.parts.length; const radius=n===1?120:n===2?65:48; const orbit=n===1?0:105;
- const parts=drawing.parts.map((p,i)=>({...p,x:200+(n===7&&i===6?0:orbit*Math.sin(i*2*Math.PI/(n===7?6:n)+(n===2?Math.PI/2:0))),y:200-(n===7&&i===6?0:orbit*Math.cos(i*2*Math.PI/(n===7?6:n)+(n===2?Math.PI/2:0)))}));
- return <svg className="registry-inscription" viewBox="0 0 400 400" aria-label="Registered inscription schematic" fill="none" stroke="var(--matrix-accent)"><defs><marker id={marker} markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto"><path d="M0 0L5 3L0 6"/></marker></defs><circle cx="200" cy="200" r="190"/>{drawing.links.map((l,i)=>{const a=parts.find(p=>p.id===l.a.id),b=parts.find(p=>p.id===l.b.id);if(!a||!b)return null;const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;return <line key={i} x1={a.x+radius*dx/len} y1={a.y+radius*dy/len} x2={b.x-radius*dx/len} y2={b.y-radius*dy/len} markerEnd={l.kind==='application'?`url(#${marker})`:undefined}/>})}{parts.map(p=><g key={p.id} transform={`translate(${p.x} ${p.y})`}><circle r={radius}/><circle r={getRingLayout(p.sigil.diameter).boundary*radius/178}/>{p.sigil.strokes.map((line,i)=><polyline key={i} strokeWidth="2" points={line.map(q=>`${q.x*getGridSpacing(p.sigil.diameter)*radius/178},${-q.y*getGridSpacing(p.sigil.diameter)*radius/178}`).join(' ')}/>)}</g>)}</svg>
+export function SubmissionEditor({ rules, inscription, onClose }: {
+  rules: Rule[]; inscription: Inscription; onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+
+  function submit() {
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+    saveSubmissions([...loadSubmissions(), {
+      id: crypto.randomUUID(), name: trimmedName, description, rules, inscription, status: "Pending",
+    }]);
+    onClose();
+  }
+
+  return <form className="library-group registry-editor" onSubmit={event => { event.preventDefault(); submit(); }}
+    onKeyDown={event => saveOnEnter(event, submit)}>
+    <h3>Submit Spell for Review</h3>
+    <label>Proposed name<input value={name} onChange={event => setName(event.target.value)} /></label>
+    <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} /></label>
+    <button type="submit" disabled={!name.trim()}>Submit for review</button>
+    <button type="button" onClick={onClose}>Cancel</button>
+  </form>;
 }
 export default function SpellRegistry(){
  const [items,setItems]=useState(loadRegistry);const [submissions,setSubmissions]=useState(loadSubmissions);const [edit,setEdit]=useState<RegisteredSpell|null>(null);const [review,setReview]=useState<string|null>(null);const [folders,setFolders]=useState<Record<string,boolean>>({});const [expanded,setExpanded]=useState<string|null>(null);const [drop,setDrop]=useState<boolean|null>(null);const [drag,setDrag]=useState<string|null>(null);const [deleting,setDeleting]=useState<RegisteredSpell|null>(null);
@@ -20,6 +105,6 @@ export default function SpellRegistry(){
  function status(id:string,status:Submission['status']){const next=submissions.map(x=>x.id===id?{...x,status}:x);saveSubmissions(next);setSubmissions(next);setReview(null);refresh()}
  function isPlayer(s:RegisteredSpell){return s.source==='player'||(!s.source&&submissions.some(x=>x.status==='Approved'&&x.name===s.name))}
  function move(active:boolean,id?:string){saveRegistry(loadRegistry().map(s=>(!id||s.id===id)?{...s,active}:s));refresh();setDrag(null);setDrop(null)}
- function group(active:boolean){const list=items.filter(s=>s.active===active);return <section className={'library-group'+(drop===active?' drop-target':'')} onDragOver={e=>{if(!drag)return;e.preventDefault();e.dataTransfer.dropEffect='move';setDrop(active)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node&&e.currentTarget.contains(e.relatedTarget)))setDrop(null)}} onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(drag&&id===drag)move(active,id);setDrop(null)}}><div className="library-group-heading"><h3>{active?'Active Spells':'Inactive Spells'}</h3><div className="library-group-tools"><span>{list.length}</span><button className="library-action bulk-library-action" disabled={!list.length} title={active?'Deactivate all spells':'Activate all spells'} aria-label={active?'Deactivate all spells':'Activate all spells'} onClick={()=>move(!active)}>{active?'→':'←'}</button></div></div>{!list.length&&<p className="empty-library">Drag spells here to {active?'activate':'deactivate'} them.</p>}{[false,true].map(player=>{const folder=list.filter(s=>isPlayer(s)===player);const key=`${active}-${player}`;const open=folders[key]??!player;return <div key={key} className="registry-folder"><button className="registry-folder-heading" aria-expanded={open} onClick={()=>setFolders(old=>({...old,[key]:!open}))}><span>{open?"▾":"▸"} {player?"Player Spells":"GM Spells"}</span><span>{folder.length}</span></button>{open&&folder.map(s=><div key={s.id}><div className={'library-entry'+(drag===s.id?' dragging':'')+(expanded===s.id?' expanded':'')} draggable onDragStart={e=>{e.dataTransfer.setData('text/plain',s.id);e.dataTransfer.effectAllowed='move';setDrag(s.id);setExpanded(null)}} onDragEnd={()=>{setDrag(null);setDrop(null)}}><div className="library-entry-main"><span className="drag-handle" aria-hidden="true">⠿</span><button className="library-select" aria-expanded={expanded===s.id} onClick={()=>setExpanded(expanded===s.id?null:s.id)}><div className="library-entry-details"><strong>{s.name}</strong><span>{s.facts?.find(f=>f.key==='elements')?.value??'Registered spell'}</span></div></button></div><div className="library-actions"><button className="library-action" title="Edit spell" aria-label={'Edit '+s.name} onClick={()=>setEdit(s)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 20H21M16 4L20 8M4 16L16 4A2.8 2.8 0 0 1 20 8L8 20L3 21Z"/></svg></button><button className="library-action delete-action" title="Delete spell" aria-label={'Delete '+s.name} onClick={()=>setDeleting(s)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"/></svg></button></div></div>{expanded===s.id&&<div className="registry-detail"><p>{s.description}</p>{s.inscription?<><SpellPreview drawing={s.inscription}/><small>Inscription schematic · {s.inscription.family} · {s.inscription.angle}° · temporal index {s.inscription.time}</small></>:<p>Legacy entry: recreate in Lab to enable exact recognition.</p>}</div>}</div>)}</div>})}</section>}
- return <section className="registry-management rune-library spell-registry"><div className="section-heading"><h2>Spell Library</h2></div>{edit&&<RegistryEditor key={edit.id} rules={edit.rules} existing={edit} onSave={refresh} onCancel={()=>setEdit(null)}/>}<div className="registry-columns">{group(true)}{group(false)}</div>{<section className="library-group"><button className="registry-folder-heading" aria-expanded={folders.submissions??false} onClick={()=>setFolders(old=>({...old,submissions:!old.submissions}))}><span>{folders.submissions?"▾":"▸"} Player Submissions</span><span>{submissions.filter(s=>s.status==='Pending').length} pending</span></button>{folders.submissions&&<>{!submissions.length&&<p className="empty-library">No submissions yet.</p>}{submissions.map(s=><article key={s.id} className="library-group"><h4>{s.name} · {s.status}</h4><p>{s.description}</p>{s.status==='Pending'&&<div className="registry-review-actions"><button onClick={()=>setReview(s.id)}>Review</button><button onClick={()=>status(s.id,'Rejected')}>Reject</button></div>}{review===s.id&&<><SpellPreview drawing={s.inscription}/><RegistryEditor rules={s.rules} inscription={s.inscription} initialName={s.name} initialDescription={s.description} submissionId={s.id} onSave={()=>status(s.id,'Approved')} onCancel={()=>setReview(null)}/></>}</article>)}</>}</section>}{deleting&&<ConfirmDialog title={'Delete '+deleting.name+'?'} confirmLabel="Delete Spell" onCancel={()=>setDeleting(null)} onConfirm={()=>{saveRegistry(loadRegistry().filter(x=>x.id!==deleting.id));setDeleting(null);refresh()}}/>}</section>
+ function group(active:boolean){const list=items.filter(s=>s.active===active);return <section className={'library-group'+(drop===active?' drop-target':'')} onDragOver={e=>{if(!drag)return;e.preventDefault();e.dataTransfer.dropEffect='move';setDrop(active)}} onDragLeave={e=>{if(!(e.relatedTarget instanceof Node&&e.currentTarget.contains(e.relatedTarget)))setDrop(null)}} onDrop={e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(drag&&id===drag)move(active,id);setDrop(null)}}><div className="library-group-heading"><h3>{active?'Active Spells':'Inactive Spells'}</h3><div className="library-group-tools"><span>{list.length}</span><button className="library-action bulk-library-action" disabled={!list.length} title={active?'Deactivate all spells':'Activate all spells'} aria-label={active?'Deactivate all spells':'Activate all spells'} onClick={()=>move(!active)}>{active?'→':'←'}</button></div></div>{!list.length&&<p className="empty-library">Drag spells here to {active?'activate':'deactivate'} them.</p>}{[false,true].map(player=>{const folder=list.filter(s=>isPlayer(s)===player);const key=`${active}-${player}`;const open=folders[key]??!player;return <div key={key} className="registry-folder"><button className="registry-folder-heading" aria-expanded={open} onClick={()=>setFolders(old=>({...old,[key]:!open}))}><span>{open?"▾":"▸"} {player?"Player Spells":"GM Spells"}</span><span>{folder.length}</span></button>{open&&folder.map(s=><div key={s.id}><div className={'library-entry'+(drag===s.id?' dragging':'')+(expanded===s.id?' expanded':'')} draggable onDragStart={e=>{e.dataTransfer.setData('text/plain',s.id);e.dataTransfer.effectAllowed='move';setDrag(s.id);setExpanded(null)}} onDragEnd={()=>{setDrag(null);setDrop(null)}}><div className="library-entry-main"><span className="drag-handle" aria-hidden="true">⠿</span><button className="library-select" aria-expanded={expanded===s.id} onClick={()=>setExpanded(expanded===s.id?null:s.id)}>{s.inscription && <SpellPreview drawing={s.inscription} thumbnail />}<div className="library-entry-details"><strong>{s.name}</strong><span>{s.facts?.find(f=>f.key==='elements')?.value??'Registered spell'}</span></div></button></div><div className="library-actions"><button className="library-action" title="Edit spell" aria-label={'Edit '+s.name} onClick={()=>setEdit(s)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 20H21M16 4L20 8M4 16L16 4A2.8 2.8 0 0 1 20 8L8 20L3 21Z"/></svg></button><button className="library-action delete-action" title="Delete spell" aria-label={'Delete '+s.name} onClick={()=>setDeleting(s)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17"/></svg></button></div></div>{expanded===s.id&&<div className="registry-detail"><p>{s.description}</p>{s.inscription?<><SpellPreview drawing={s.inscription}/><small>Inscription schematic · {s.inscription.family} · {s.inscription.angle}° · temporal index {s.inscription.time}</small></>:<p>Legacy entry: recreate in Lab to enable exact recognition.</p>}</div>}</div>)}</div>})}</section>}
+ return <section className="registry-management rune-library spell-registry"><LibraryTransfer heading="Spell Library" kind="spells" combined onImport={refresh} />{edit&&<RegistryEditor key={edit.id} rules={edit.rules} existing={edit} onSave={refresh} onCancel={()=>setEdit(null)}/>}<div className="registry-columns">{group(true)}{group(false)}</div>{<section className="library-group"><button className="registry-folder-heading" aria-expanded={folders.submissions??false} onClick={()=>setFolders(old=>({...old,submissions:!old.submissions}))}><span>{folders.submissions?"▾":"▸"} Player Submissions</span><span>{submissions.filter(s=>s.status==='Pending').length} pending</span></button>{folders.submissions&&<>{!submissions.length&&<p className="empty-library">No submissions yet.</p>}{submissions.map(s=><article key={s.id} className="library-group"><h4>{s.name} · {s.status}</h4><p>{s.description}</p>{s.status==='Pending'&&<div className="registry-review-actions"><button onClick={()=>setReview(s.id)}>Review</button><button onClick={()=>status(s.id,'Rejected')}>Reject</button></div>}{review===s.id&&<><SpellPreview drawing={s.inscription}/><RegistryEditor rules={s.rules} inscription={s.inscription} initialName={s.name} initialDescription={s.description} submissionId={s.id} onSave={()=>status(s.id,'Approved')} onCancel={()=>setReview(null)}/></>}</article>)}</>}</section>}{deleting&&<ConfirmDialog title={'Delete '+deleting.name+'?'} confirmLabel="Delete Spell" onCancel={()=>setDeleting(null)} onConfirm={()=>{saveRegistry(loadRegistry().filter(x=>x.id!==deleting.id));setDeleting(null);refresh()}}/>}</section>
 }

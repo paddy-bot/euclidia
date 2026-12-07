@@ -51,7 +51,7 @@ A spell may contain multiple independent manifestations or a single interconnect
 
 ## 3. Fundamental Elements
 
-There are seven fundamental elements.
+There are eight fundamental elements.
 
 ### Heat
 
@@ -163,20 +163,11 @@ Light may interact with physical substances through reflection, refraction, and 
 
 ### Force
 
-Governs magical force, protection, and directed movement.
+Governs directed movement, pressure, and propulsion. Applying Force to another manifestation can move it or turn it into a directed jet, blast, or projectile.
 
-An independent Force manifestation may produce a protective ward.
+### Ward
 
-Force applied to another manifestation may propel or direct it.
-
-Force should distinguish between:
-
-- Defensive barriers.
-- Directed movement.
-- Physical pressure.
-- Propulsion of another manifestation.
-
-Force is not inherently offensive or defensive. Its function depends on its inscription and relationships with other sigils.
+Governs barriers and interception. An unmodified Ward has 1 Defensive Power. Each Amplify adds 1 and each Attenuate subtracts 1, with a minimum of zero. Aperture defines the coverage of the ward. Rectilinear wards form panels or enclosures, and radial wards form curved barriers or domes.
 
 ### Psychic
 
@@ -194,7 +185,7 @@ Potential applications include:
 
 The detailed mechanics distinguishing charm, fear, sleep, and other mental effects remain undecided.
 
-Psychic combined with Force may produce mental protection.
+Psychic linked to Ward produces mental protection.
 
 ## 4. Modifying Runes
 
@@ -212,6 +203,7 @@ Its specific meaning depends on the element:
 - Air: increases wind strength.
 - Light: increases illumination.
 - Force: increases force strength.
+- Ward: increases Defensive Power.
 - Psychic: increases mental influence.
 
 ### Attenuate
@@ -257,7 +249,7 @@ The mathematical engine determines the properties of a manifestation from its in
 
 The intended general energy relationship is:
 
-Effective Energy = Base Energy × Magical Affinity × Magical Equilibrium
+Effective Energy = Base Energy × Magical Affinity
 
 The exact base-energy function depends on the element.
 
@@ -338,25 +330,17 @@ Do not restore superseded formulas merely because they appeared in an earlier ve
 
 ## 6. Magical Equilibrium
 
-The geometric arrangement of runes influences magical effectiveness.
+Sigil equilibrium measures how evenly modifier ink is balanced around the center. Only recognized modifier strokes in the outer region contribute. Rune identities, the elemental rune, and decorative rings do not contribute.
 
-Balanced and rotationally symmetric inscriptions should be rewarded.
+Each grid connection counts as one ink unit for equilibrium. A connection spanning more than one radial ring interval counts one unit per interval. For example, an arrow with a two-interval stem and two one-unit arms contributes four units.
 
-Equilibrium considers properties such as:
+Each stroke segment contributes its ink units multiplied by its midpoint vector from the center. Balance is one minus the magnitude of the sum of those vectors divided by the sum of their individual magnitudes.
 
-- Distribution of modifying runes.
-- Distance from the center.
-- Positional balance.
-- Rotational symmetry.
-- Repetition of equivalent rune geometry.
+Symmetry is the highest ink-weighted fraction of connections that overlap their original geometry after a nonzero grid rotation or a reflection across a compatible axis through the center. Rune identities and stroke drawing direction do not affect the comparison.
 
-An unmodified sigil has a neutral equilibrium multiplier.
+Raw Equilibrium = 0.5 + 1.5 ? (0.75 ? Balance + 0.25 ? Symmetry)
 
-A perfectly symmetric modified sigil may receive a multiplier of 2.
-
-Imperfect arrangements may produce smaller bonuses or penalties.
-
-Equilibrium should be calculated consistently and should not penalize an inscription merely because its entire orientation has changed.
+Round raw equilibrium up to the next 0.05. The maximum is 2.00, and both balance and symmetry must be at least 95% to reach it. Otherwise, the score is capped at 1.95. An unmodified sigil has a neutral score of 1. Rotating the complete inscription does not change the score. Equilibrium reduces the cost of rune strokes, as defined in section 8.
 
 Whole-spell equilibrium is a possible extension of local sigil equilibrium. Its final gameplay role remains subject to verification and refinement.
 
@@ -390,30 +374,9 @@ Eventually, magical affinity should become a character property independent of c
 
 Magic requires physical inscription.
 
-Ink consumption is based on the total length of the inscribed geometry.
+A drawn sigil costs 12 ink for its inner circle and 48 ink for its outer circle. Each single grid step drawn in a rune costs 1 ink. A line spanning two steps costs 2 ink. In the modifier region, an edge crossing two radial ring intervals counts as two steps. In the elemental region, a chord skipping a neighboring vertex or passing through the center counts as two steps.
 
-Ink costs include:
-
-- Rune strokes.
-- Sigil boundaries.
-- Spell boundaries.
-- Aperture markings.
-- Temporal markings.
-- Connections between sigils.
-
-Guide vertices and decorative interface elements do not consume ink.
-
-The general relationship is:
-
-Total Ink Cost = Sum of Inscribed Lengths / Ink Unit Length
-
-Circular boundaries contribute their circumference:
-
-Circumference = 2πr
-
-The calculation must use normalized or canonical drawing dimensions so that resizing the application or changing screen resolution does not alter ink consumption.
-
-Embedding a sigil into a spell must not create an unintended resource exploit.
+Each 0.05 of equilibrium above 1.00 discounts rune-stroke ink by 1%, up to 20% at 2.00. Invalid sigils and scores at or below 1.00 receive no discount. The inner and outer circles retain their fixed costs. A sigil has the same ink cost whether drawn on its own or embedded in a spell. Guide vertices, zoom, and decorative elements do not affect the cost. The enclosing spell circle costs 54 ink. The aperture costs 3.5 ink per 30 degrees drawn, up to 42 ink. Each temporal step has a base cost of 4.25 ink with triple stroke weight, so it costs 12.75 ink per step and up to 153 ink for 24 hours. A zero aperture or Instantaneous duration adds no ink for that arc. Routed connections retain their canonical drawing-length charge.
 
 Ink is not consumed during ordinary experimentation in the Lab.
 
@@ -436,7 +399,7 @@ Elemental runes belong in the elemental region.
 
 Modifying runes belong in the modifying region.
 
-Recognition must respect these regions.
+The Rune Registry determines a rune's category from the region containing its drawing vertices. A rune cannot use vertices from both regions. Recognition respects these same regions.
 
 Rune orientation may vary through permitted rotations.
 
@@ -591,23 +554,28 @@ The following table represents established interaction concepts and possible man
 | Heat + Matter | Frozen material, heated material, molten material |
 | Heat + Air | Cold air, heated air, scorching wind |
 | Heat + Light | Thermal illumination |
-| Heat + Force | Directed thermal manifestation, thermal protection |
+| Heat + Force | Directed thermal manifestation |
+| Heat + Ward | Thermal protection |
 | Heat + Psychic | Thermal sensory illusion |
 | Water + Matter | Damp material, mud, slurry |
 | Water + Air | Humidity, mist, fog, spray |
 | Water + Light | Refraction, optical effects |
-| Water + Force | Water barrier, directed water jet |
+| Water + Force | Directed water jet |
+| Water + Ward | Water barrier |
 | Water + Psychic | Illusory moisture |
 | Matter + Air | Dust, airborne particles, sandstorm |
 | Matter + Light | Illuminated or darkened material |
-| Matter + Force | Reinforced or propelled material |
+| Matter + Force | Propelled material |
+| Matter + Ward | Reinforced barrier |
 | Matter + Psychic | Tactile illusion |
 | Air + Light | Atmospheric illumination or darkness |
-| Air + Force | Wind barrier, pressure wave |
+| Air + Force | Pressure wave |
+| Air + Ward | Wind barrier |
 | Air + Psychic | Auditory illusion |
-| Light + Force | Directed light, optical protection |
+| Light + Force | Directed light |
+| Light + Ward | Optical protection |
 | Light + Psychic | Visual illusion |
-| Force + Psychic | Mental ward |
+| Ward + Psychic | Mental ward |
 
 Interactions depend on direction, relative strength, geometry, and other relevant properties.
 
@@ -671,11 +639,11 @@ A manifestation produced by combining Water and Air in appropriate proportions.
 
 ### Shield
 
-A directional protective Force manifestation.
+A directional Ward manifestation.
 
 ### Mental Ward
 
-A protective manifestation combining Psychic and Force.
+A protective manifestation combining Psychic and Ward.
 
 These examples illustrate the intended magic system. They are not mandatory hardcoded spell definitions.
 
@@ -751,29 +719,11 @@ Not every manifestation deals damage.
 
 Protective manifestations possess defensive capacity.
 
-Force is the primary general-purpose magical defense.
+Ward provides general-purpose magical defense. Linking Psychic to a Ward gives it mental protective properties.
 
-Psychic protection requires appropriate mental defensive properties.
+Defensive Power = max(0, 1 + Amplify count - Attenuate count) times applicable affinity.
 
-A directional Force ward concentrates its defensive capacity.
-
-The established relationship for a nonzero aperture is:
-
-Defensive Capacity = Force Energy × (360° / Aperture)
-
-Examples:
-
-| Aperture | Defensive multiplier |
-|---|---:|
-| 360° | 1× |
-| 180° | 2× |
-| 90° | 4× |
-| 60° | 6× |
-| 30° | 12× |
-
-A personal ward uses an appropriate baseline capacity.
-
-Directional defenses must actually intercept an incoming manifestation to be effective.
+Aperture controls coverage and leaves Defensive Power unchanged. A 0-degree Ward centered on the caster is a Mental Ward. A directional ward must intercept an incoming manifestation to be effective.
 
 ### Countermagic
 
@@ -796,7 +746,7 @@ Examples of possible counterplay include:
 - Cooling opposing fire.
 - Water extinguishing fire.
 - Darkness suppressing illumination.
-- Force intercepting physical or elemental attacks.
+- Ward intercepting physical or elemental attacks.
 - Mental wards opposing Psychic effects.
 
 Compatibility and spatial overlap must be considered.

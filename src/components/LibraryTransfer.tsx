@@ -1,0 +1,112 @@
+﻿import { useRef, useState, type ChangeEvent } from "react";
+import ConfirmDialog from "./ConfirmDialog";
+import {
+  applyLibraryImport, exportLibrary, parseLibrary, planLibraryImport,
+  type LibraryKind, type SigilScope,
+} from "../engine/libraryTransfer";
+
+type Props = {
+  heading: string;
+  kind: Exclude<LibraryKind, "all">;
+  scope?: SigilScope;
+  combined?: boolean;
+  onImport: () => void;
+};
+
+const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells" };
+
+export default function LibraryTransfer({ heading, kind, scope, combined = false, onImport }: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  const [pending, setPending] = useState<ReturnType<typeof planLibraryImport> | null>(null);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
+
+  function reportError(cause: unknown) {
+    setError(cause instanceof Error ? cause.message : "The library transfer could not be completed.");
+  }
+
+  function download(selection: LibraryKind) {
+    setMessage("");
+    setError("");
+    try {
+      const library = exportLibrary(localStorage, selection, scope);
+      const blob = new Blob([JSON.stringify(library, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `witchcraft-${selection === "all" ? "magical-libraries" : selection}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { reportError(cause); }
+  }
+
+  async function read(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    if (!selected) return;
+    setReading(true);
+    setError("");
+    setMessage("");
+    try {
+      const library = parseLibrary(await selected.text());
+      if (library.kind !== kind && !(combined && library.kind === "all")) {
+        throw new Error(`Choose a ${labels[kind].toLowerCase()} library file${combined ? " or a combined library file" : ""}.`);
+      }
+      const plan = planLibraryImport(localStorage, library, scope);
+      if (!plan.changes.length) {
+        setMessage(plan.summary.length ? "Every record in this file is already present." : "This file contains no records.");
+        return;
+      }
+      setPending(plan);
+    } catch (cause) { reportError(cause); }
+    finally { setReading(false); }
+  }
+
+  function merge() {
+    if (!pending) return;
+    setPending(null);
+    try {
+      applyLibraryImport(localStorage, pending);
+      onImport();
+      setMessage(pending.summary.map(row => `${row.label}: ${row.added} added, ${row.identical} already present.`).join(" "));
+    } catch (cause) { reportError(cause); }
+  }
+
+  const importLabel = `Import ${labels[kind]}${combined ? " or All Libraries" : ""}`;
+  const exportLabel = `Export ${labels[kind]}`;
+
+  return <div className="library-transfer">
+    <div className="section-heading library-transfer-heading">
+      <h2>{heading}</h2>
+      <div className="library-transfer-actions">
+        <input ref={input} type="file" accept=".json,application/json" hidden onChange={read} />
+        <button type="button" title={importLabel} aria-label={importLabel} disabled={reading} onClick={() => input.current?.click()}>
+          <TransferIcon direction="import" />
+        </button>
+        <button type="button" title={exportLabel} aria-label={exportLabel} onClick={() => download(kind)}>
+          <TransferIcon direction="export" />
+        </button>
+        {combined && <button type="button" title="Export All Libraries" aria-label="Export All Libraries" onClick={() => download("all")}>
+          <TransferIcon direction="export" combined />
+        </button>}
+      </div>
+    </div>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+    {pending && <ConfirmDialog title="Merge magical library?" confirmLabel="Merge" onCancel={() => setPending(null)} onConfirm={merge}>
+      <ul>{pending.summary.map(row => <li key={row.label}>{row.label}: {row.added} new, {row.identical} already present</li>)}</ul>
+    </ConfirmDialog>}
+  </div>;
+}
+
+function TransferIcon({ direction, combined }: { direction: "import" | "export"; combined?: boolean }) {
+  return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 14v5h16v-5" />
+    <path d={direction === "import" ? "M12 3v12m-4-4 4 4 4-4" : "M12 15V3m-4 4 4-4 4 4"} />
+    {combined && <path d="M6 22h12" />}
+  </svg>;
+}

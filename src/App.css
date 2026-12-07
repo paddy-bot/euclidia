@@ -1207,8 +1207,8 @@
 
 /* Practice workshop — separate from the player's manuscript. */
 .practice-shell > .practice-page { gap: 16px; }
-.practice-shell .rune-workspace { position:relative; isolation:isolate; padding:14px; border:1px solid var(--border-color); border-radius:10px; background:radial-gradient(ellipse at center,color-mix(in srgb,var(--matrix-accent) 7%,var(--matrix-background)),var(--panel-background) 78%); box-shadow:inset 0 0 35px #0002; }
-.practice-shell .rune-workspace::before { content:""; position:absolute; inset:7px; pointer-events:none; z-index:-1; background:linear-gradient(var(--matrix-accent),var(--matrix-accent)) top left/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) top left/1px 26px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) top right/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) top right/1px 26px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom left/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom left/1px 26px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom right/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom right/1px 26px; background-repeat:no-repeat; opacity:.65; }
+.practice-shell .rune-workspace, .permanent-editor > .rune-workspace { position:relative; isolation:isolate; padding:14px; border:1px solid var(--border-color); border-radius:10px; background:radial-gradient(ellipse at center,color-mix(in srgb,var(--matrix-accent) 7%,var(--matrix-background)),var(--panel-background) 78%); box-shadow:inset 0 0 35px #0002; }
+.practice-shell .rune-workspace::before, .permanent-editor > .rune-workspace::before { content:""; position:absolute; inset:7px; pointer-events:none; z-index:-1; background:linear-gradient(var(--matrix-accent),var(--matrix-accent)) top left/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) top left/1px 26px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) top right/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) top right/1px 26px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom left/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom left/1px 26px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom right/26px 1px,linear-gradient(var(--matrix-accent),var(--matrix-accent)) bottom right/1px 26px; background-repeat:no-repeat; opacity:.65; }
 .practice-shell .rune-toolbar { padding-bottom:10px; border-bottom:1px solid var(--border-color); }
 .practice-shell .matrix-information { padding-top:9px; border-top:1px solid var(--border-color); }
 .practice-shell .rune-library { padding:14px; border:1px solid var(--border-color); border-radius:10px; background:var(--panel-background); }
@@ -1249,7 +1249,14 @@
 .rune-library .bulk-library-action:disabled { opacity: .3; cursor: default; pointer-events: none; }
 
 .rune-library > .section-heading { flex-wrap: wrap; gap: 8px; }
-.rune-library .library-export { font-size: .8rem; padding: 6px 9px; white-space: nowrap; }
+.library-transfer { margin-bottom: 14px; }
+.library-transfer-heading { gap: 8px; }
+.library-transfer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
+.library-transfer-heading .library-transfer-actions button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; }
+.library-transfer > p { margin: 6px 0; overflow-wrap: anywhere; }
+.library-transfer .witch-confirm-preview ul { text-align: left; }
+.spell-workshop .workshop-analysis .library-group > h2 { margin-bottom: 12px; }
+.spell-workshop .spell-math > h3:first-child { margin-bottom: 8px; }
 .matrix-turn-handle:hover, .matrix-turn-handle:focus-visible, .matrix-turn-arrow:hover, .matrix-turn-arrow:focus-visible { filter: drop-shadow(0 0 4px #d7a86e); outline: none; }
 
 /* Inline glow picker */
@@ -1294,7 +1301,7 @@
 .permanent-editor>.rune-library{grid-column:1;grid-row:1;min-height:0;margin:0;}
 .permanent-editor>.rune-workspace{grid-column:2;grid-row:1;min-height:0;justify-content:flex-start;gap:8px;}
 .permanent-editor>.rune-controls{grid-column:3;grid-row:1;min-height:0;}
-.permanent-editor .rune-toolbar{flex-wrap:wrap;justify-content:center;flex-shrink:0;}
+.permanent-editor .rune-toolbar{padding-top:8px;flex-wrap:wrap;justify-content:center;flex-shrink:0;}
 .permanent-editor .drawing-status,.permanent-editor .matrix-information{flex-shrink:0;}
 @media(min-width:851px) and (min-height:480px){
 .rune-creator.permanent-editor{height:100%;min-height:0;grid-template-rows:minmax(0,1fr);}
@@ -1311,6 +1318,20 @@
 .spell-registry .library-actions{width:70px;}
 .spell-registry .registry-detail{padding:12px;overflow-wrap:anywhere;color:var(--text-secondary);}
 .registry-inscription{display:block;width:min(100%,300px);margin:12px auto;}
+.registry-editor-layout.has-inscription {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+  align-items: start;
+  gap: 16px;
+}
+.registry-editor-fields { min-width: 0; }
+.registry-editor-layout .registry-inscription { margin: 0; }
+.registry-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) {
+  .registry-editor-layout.has-inscription { grid-template-columns: minmax(0, 1fr); }
+  .registry-editor-layout .registry-inscription { width: min(100%, 10rem); }
+}
+.registry-inscription-thumbnail { display: block; width: 56px; height: 56px; flex: none; pointer-events: none; }
 .registry-review-actions{display:flex;gap:8px;}
 .spell-registry .registry-editor button,.registry-review-actions button{font:inherit;color:var(--text-primary);background:var(--panel-background);border:1px solid var(--border-color);border-radius:5px;padding:8px 12px;cursor:pointer;}
 @media(hover:none){.spell-registry .library-actions{opacity:1;pointer-events:auto;}}
@@ -1319,3 +1340,61 @@
 @media(min-width:851px) and (min-height:480px){.role-dashboard[data-section="runes"]>.role-section{overflow:hidden;display:flex;flex-direction:column}.rune-creator.permanent-editor{flex:1 1 0;height:auto;min-height:0;overflow:hidden}.rune-creator.permanent-editor>.rune-workspace{min-height:0;min-width:0;overflow:hidden}.rune-creator.permanent-editor>.rune-library,.rune-creator.permanent-editor>.rune-controls{max-height:100%;box-sizing:border-box;overflow:auto}.rune-creator.permanent-editor .matrix-container{flex:1 1 0;min-height:0;overflow:hidden}.rune-creator.permanent-editor .matrix-container>svg{height:100%;width:100%;max-height:100%;min-height:0;object-fit:contain}}
 
 @media(min-width:851px) and (min-height:480px){.practice-shell > .spell-workshop,.practice-shell > .sigil-workshop{grid-template-columns:minmax(0,19%) minmax(0,1fr) minmax(0,29%);gap:8px}.practice-shell > .practice-page > .workshop-library{grid-column:1;grid-row:1}.practice-shell > .practice-page > .rune-workspace{grid-column:2;grid-row:1}.practice-shell > .practice-page > .rune-library:not(.workshop-library){grid-column:3;grid-row:1}}
+
+.rune-toolbar .drawing-history-button { display: inline-grid; place-items: center; }
+
+.sigil-drawing-workspace { container-type: inline-size; }
+.sigil-toolbar-row { display: grid; width: 100%; align-items: start; padding-top: 8px; box-sizing: border-box; }
+.sigil-toolbar-row > .rune-toolbar { justify-content: center; flex-wrap: wrap; }
+.sigil-toolbar-row > .equilibrium-toolbar { justify-content: flex-end; padding-right: 16px; }
+@container (min-width: 700px) {
+  .sigil-toolbar-row:has(> .equilibrium-toolbar) { grid-template-columns: 1fr auto 1fr; }
+  .sigil-toolbar-row:has(> .equilibrium-toolbar) > .rune-toolbar:first-child { grid-column: 2; }
+}
+
+.prepared-save { margin-block: 12px; }
+.prepared-spells { margin-block: 12px; }
+.prepared-inspection { margin: 12px auto; max-width: 680px; }
+.prepared-cast-dialog { text-align: center; width: min(460px, calc(100vw - 32px)); }
+.prepared-cast-dialog .registry-inscription { width: min(100%, 360px); overflow: visible; }
+.prepared-cast-animation .prepared-cast-sigil polyline {
+  animation: prepared-ignition 1.75s ease-in-out both;
+}
+.prepared-cast-animation .prepared-cast-link {
+  animation: prepared-link-light 1.5s ease-in-out both;
+}
+.prepared-cast-wave, .prepared-cast-spark {
+  transform-box: view-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.prepared-cast-wave { animation: prepared-wave 1.25s ease-out both; }
+.prepared-cast-spark { animation: prepared-spark .95s cubic-bezier(.15,.65,.3,1) both; }
+@keyframes prepared-ignition {
+  0% { opacity: .45; filter: drop-shadow(0 0 0 transparent); }
+  52% { opacity: 1; stroke-width: 4; filter: drop-shadow(0 0 8px var(--matrix-accent)); }
+  100% { opacity: 1; filter: none; }
+}
+@keyframes prepared-link-light {
+  0%, 100% { opacity: .7; }
+  56% { opacity: 1; stroke-width: 3; filter: drop-shadow(0 0 6px var(--matrix-accent)); }
+}
+@keyframes prepared-wave {
+  0% { opacity: 0; transform: scale(.2); }
+  28% { opacity: .9; }
+  100% { opacity: 0; transform: scale(3.7); }
+}
+@keyframes prepared-spark {
+  0% { opacity: 0; transform: translate(0, 0); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--spark-x), var(--spark-y)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prepared-cast-animation *, .prepared-cast-animation { animation: none; }
+}
+
+.workshop-library-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.workshop-library-switch button[aria-pressed="true"] { color: var(--matrix-accent); border-color: var(--matrix-accent); }
+.workshop-registered-spell { margin-block: 4px; }
+.workshop-registered-spell > .registry-inscription-thumbnail { width: 56px; }
+.workshop-registered-spell .sigil-card-actions svg { display: block; width: 20px; }

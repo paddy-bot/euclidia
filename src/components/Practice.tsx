@@ -1,3 +1,5 @@
+import { saveOnEnter } from "./saveOnEnter";
+import { suggestEquilibriumMove } from "../engine/equilibriumHelp";
 import {elementalOutput} from "../engine/elementalLaws";
 import PracticeSigilLibrary from "./PracticeSigilLibrary";
 import SpellWorkshop from "./SpellWorkshop";
@@ -5,12 +7,12 @@ import ManifestationPreview from "./ManifestationPreview";
 import CastRelease from "./CastRelease";
 import ConfirmDialog from "./ConfirmDialog";
 import PlayerBook, { type RecordedSpell, type RecordedRune, readLocal } from "./PlayerBook";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { evaluate } from "../engine/evaluation";
 
 import CastingMatrix from "./CastingMatrix";
-import MatrixDrawing from "./MatrixDrawing";
+import MatrixDrawing, { HistoryArrow } from "./MatrixDrawing";
 
 import type { DrawingMode } from "./MatrixDrawing";
 
@@ -46,6 +48,7 @@ interface Props {
   player?: boolean;
   dm?: boolean;
   scope?: "practice"|"player"|"dm";
+  allowPreparation?: boolean;
   allowGrimoire?: boolean;
   allowReference?: boolean;
   detailed?: boolean;
@@ -63,6 +66,10 @@ interface History {
   past: DrawingState[];
   present: DrawingState;
   future: DrawingState[];
+}
+
+function restoredMode(value: unknown): DrawingMode {
+  return value === "erase" || value === "lift" ? value : "draw";
 }
 
 function emptyHistory(): History {
@@ -391,7 +398,7 @@ function RecognitionCard({
 
 export default function Practice({
   
-  geometryMode, feetPerUnit = 5, player = false, dm = false, scope = "practice", allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
+  geometryMode, feetPerUnit = 5, player = false, dm = false, scope = "practice", allowPreparation = false, allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
 }: Props) {
   const prefix = `witchcraft.${scope === "practice" ? "practice" : scope+"Workshop"}`;
   const [page,setPage] = useState("Sigil");
@@ -410,7 +417,7 @@ export default function Practice({
     useState(()=>player?emptyHistory():readLocal(`${prefix}Drawing.v1`,emptyHistory()));
 
   const [mode, setMode] =
-    useState<DrawingMode>(()=>player?"draw":readLocal(`${prefix}Mode.v1`,"draw"));
+    useState<DrawingMode>(() => player ? "draw" : restoredMode(readLocal(`${prefix}Mode.v1`, "draw")));
 
   const [start, setStart] =
     useState<RunePoint | null>(null);
@@ -475,6 +482,18 @@ export default function Practice({
     temporalIndex, dm,
   ]);
   const evaluation = useMemo(()=>evaluate(recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier),[recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier]);
+  const [equilibriumHelp, setEquilibriumHelp] = useState<{
+    source: typeof recognition;
+    move: ReturnType<typeof suggestEquilibriumMove>;
+  } | null>(null);
+  const help = equilibriumHelp?.source === recognition ? equilibriumHelp : null;
+  function toggleEquilibriumHelp() {
+    setEquilibriumHelp(help ? null : {
+      source: recognition,
+      move: evaluation.warnings.length ? null : suggestEquilibriumMove(strokes, recognition, runes, diameter, temporalIndex),
+    });
+  }
+
   const count=(name:string)=>recognition.matches.filter(m=>m.rune.category==="Modifier"&&m.rune.name.toLowerCase()===name).length;
   const elements=recognition.matches.filter(m=>m.rune.category==="Element");
   const heat=evaluation.element==="heat", psychic=evaluation.element==="psychic", signed=heat||psychic||evaluation.element==="light";
@@ -492,7 +511,7 @@ export default function Practice({
     const action=()=>{setEditing(editing?{...editing,id:s.id}:{id:s.id,history,name:recordName,mode});setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:0,aperture:0}});setRecordName(s.name);setStart(null);setMode("draw");setRecordFeedback("");};
     if(editing){setConfirmation({title:"Discard current sigil edits and open another?",action});}else action();
   }
-  function finishEdit(){if(!editing)return;setHistory(editing.history);setRecordName(editing.name);setMode(editing.mode);setStart(null);setEditing(null);}
+  function finishEdit(){if(!editing)return;setHistory(editing.history);setRecordName(editing.name);setMode(restoredMode(editing.mode));setStart(null);setEditing(null);}
   const [recordNotes,setRecordNotes]=useState("");
   const [recordFeedback,setRecordFeedback]=useState("");
   function recordRune(){if(!recordName.trim())return;updatePersonalRunes([...personalRunes,{id:crypto.randomUUID(),name:recordName.trim(),notes:recordNotes,strokes}]);setRecordFeedback("Rune recorded.");setRecordName("");setRecordNotes("");}
@@ -548,14 +567,10 @@ export default function Practice({
     setStart(null);
   }
 
-  function changeMode(next: DrawingMode) {
+  const changeMode = useCallback((next: DrawingMode) => {
     setMode(next);
     setStart(null);
-  }
-
-  function liftPen() {
-    setStart(null);
-  }
+  }, []);
 
   function undo() {
     setHistory(undoHistory);
@@ -609,6 +624,9 @@ export default function Practice({
         );
 
       if (key === "escape") {
+        if (typing && event.target instanceof HTMLElement && event.target.closest(".rune-workspace")) {
+          event.target.blur();
+        }
         setStart(null);
         return;
       }
@@ -644,34 +662,33 @@ export default function Practice({
         return;
       }
 
-      if (key === "d") {
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
+
+      const nextMode = key === "d" ? "draw"
+        : key === "e" ? "erase"
+        : event.code === "KeyD" ? "draw"
+        : event.code === "KeyE" ? "erase"
+        : null;
+      if (nextMode) {
         event.preventDefault();
-
-        setMode("draw");
-        setStart(null);
-        return;
-      }
-
-      if (key === "e") {
-        event.preventDefault();
-
-        setMode("erase");
-        setStart(null);
+        changeMode(nextMode);
       }
     }
 
     window.addEventListener(
       "keydown",
-      handleKey
+      handleKey,
+      true
     );
 
     return () => {
       window.removeEventListener(
         "keydown",
-        handleKey
+        handleKey,
+        true
       );
     };
-  }, [release]);
+  }, [changeMode, release]);
 
   /* Drawing status */
 
@@ -687,22 +704,25 @@ export default function Practice({
       {confirmation && <ConfirmDialog title={confirmation.title} confirmLabel={confirmation.action ? "Replace" : "OK"} onCancel={()=>setConfirmation(null)} onConfirm={()=>{const action=confirmation.action;setConfirmation(null);action?.();}}/>}
       {!player && <nav className="player-nav" aria-label="Practice workshops">{["Sigil Creation","Spell Creation"].map(t=><button key={t} className={workshop===t?"selected":""} onClick={()=>setWorkshop(t)}>{t}</button>)}</nav>}
       {player && <nav className="player-nav" inert={!!release} aria-label="Player pages">{["Sigil", ...(allowGrimoire ? ["Grimoire"] : []),  "Notes"].map(tab => <button key={tab} className={currentPage === tab ? "selected" : ""} aria-current={currentPage === tab ? "page" : undefined} onClick={()=>setPage(tab)}>{tab}</button>)}</nav>}
-      {!player && workshop==="Spell Creation" ? <SpellWorkshop scope={scope} feet={feetPerUnit} detailed={detailed} affinityElement={affinityElement} affinityMultiplier={affinityMultiplier}/> : player && currentPage !== "Sigil" ? <div className="player-subpage"><PlayerBook page={currentPage} book={book} onChange={updateBook} onOpen={openSpell} allowGrimoire={allowGrimoire} allowReference={allowReference} personalRunes={personalRunes} onRunesChange={updatePersonalRunes}/></div> : <div className={`rune-creator practice-page${player?"":" sigil-workshop"}`}>
-      {!player && <PracticeSigilLibrary runes={runes} saved={practiceSaved} editingId={editing?.id} onEdit={editSigil} onChange={next=>{localStorage.setItem(`${prefix}Sigils.v1`,JSON.stringify(next));setPracticeSaved(next)}}/>}
+      {!player && workshop==="Spell Creation" ? <SpellWorkshop scope={scope} allowPreparation={allowPreparation} feet={feetPerUnit} detailed={detailed} affinityElement={affinityElement} affinityMultiplier={affinityMultiplier}/> : player && currentPage !== "Sigil" ? <div className="player-subpage"><PlayerBook page={currentPage} book={book} onChange={updateBook} onOpen={openSpell} allowGrimoire={allowGrimoire} allowReference={allowReference} personalRunes={personalRunes} onRunesChange={updatePersonalRunes}/></div> : <div className={`rune-creator practice-page${player?"":" sigil-workshop"}`}>
+      {!player && <PracticeSigilLibrary scope={scope} onImport={()=>{setPracticeSaved(readLocal(`${prefix}Sigils.v1`,[]));setRunes(loadRunes())}} runes={runes} saved={practiceSaved} editingId={editing?.id} onEdit={editSigil} onChange={next=>{localStorage.setItem(`${prefix}Sigils.v1`,JSON.stringify(next));setPracticeSaved(next)}}/>}
 
       {/* Casting workspace */}
 
-      <div className="rune-workspace">
+      <div className="rune-workspace sigil-drawing-workspace" onKeyDown={event => saveOnEnter(event, () => {
+        if (!release && !confirmation && (!player || allowGrimoire)) recordSigil();
+      })}>
 
         {/* Drawing toolbar */}
 
-        <div className="rune-toolbar" inert={!!release}>
+        <div className="sigil-toolbar-row" inert={!!release}>
+        <div className="rune-toolbar">
 
           <button
             className={
               mode === "draw" ? "selected" : ""
             }
-            title="Draw (D)"
+            aria-pressed={mode === "draw"}
             onClick={() => changeMode("draw")}
           >
             Draw
@@ -712,37 +732,31 @@ export default function Practice({
             className={
               mode === "erase" ? "selected" : ""
             }
-            title="Erase (E)"
+            aria-pressed={mode === "erase"}
             onClick={() => changeMode("erase")}
           >
             Erase
           </button>
 
           <button
-            title="Lift Pen (Right-click or Esc)"
-            onClick={liftPen}
-          >
-            Lift Pen
-          </button>
-
-          <button
-            title="Undo (Ctrl + Z)"
+            aria-label="Undo"
+            className="drawing-history-button"
             onClick={undo}
             disabled={!history.past.length}
           >
-            Undo
+            <HistoryArrow />
           </button>
 
           <button
-            title="Redo (Ctrl + Shift + Z)"
+            aria-label="Redo"
+            className="drawing-history-button"
             onClick={redo}
             disabled={!history.future.length}
           >
-            Redo
+            <HistoryArrow redo />
           </button>
 
           <button
-            title="Clear drawing"
             onClick={clear}
             disabled={
               !strokes.length &&
@@ -752,6 +766,12 @@ export default function Practice({
           >
             Clear
           </button>
+        </div>
+        {!player && <div className="rune-toolbar equilibrium-toolbar">
+          <button type="button" aria-pressed={!!help} onClick={toggleEquilibriumHelp}>
+            Equilibrium Help
+          </button>
+        </div>}
         </div>
 
         <p className="drawing-status">
@@ -778,6 +798,8 @@ export default function Practice({
               onStartChange={setStart}
               onChange={changeStrokes}
               onStart={recordHistory}
+              runeGroups={recognition.matches.map(match => match.strokeIndices)}
+              suggestedStrokes={help?.move?.preview}
               strokeColors={
                 player ? {} : recognition.strokeColors
               }
@@ -805,14 +827,19 @@ export default function Practice({
 
       {/* Live recognition sidebar */}
 
-      {player ? <aside className="rune-library player-library"><section className="library-group inscription"><h2>Inscription</h2><label>Name<input value={recordName} onChange={e=>{setRecordName(e.target.value);setRecordFeedback("")}} placeholder="Name your spell or rune"/></label><label>Personal notes (optional)<textarea value={recordNotes} onChange={e=>setRecordNotes(e.target.value)} rows={3}/></label><small role="status">{recordFeedback}</small></section><section className="library-group"><h2>Manifestation</h2><p>{latest || "Cast a spell to reveal its manifestation."}</p>{lastManifestation&&<ManifestationPreview value={lastManifestation}/>}</section><h2>Casting History</h2>{casts.length===0&&<p>No spells cast yet.</p>}{casts.map(c=><article className="library-group" key={c.id}>{detailed && <small>{new Date(c.id).toLocaleString()}</small>}<p>{c.text.replace(/0 ft · Self/g,"Self")}</p></article>)}</aside> : <aside className="rune-library">
+      {player ? <aside className="rune-library player-library"><section className="library-group inscription" onKeyDown={event => saveOnEnter(event, () => {
+        if (release || confirmation || !strokes.length) return;
+        if (allowGrimoire) recordSigil();
+        else if (allowReference) recordRune();
+      })}><h2>Inscription</h2><label>Name<input value={recordName} onChange={e=>{setRecordName(e.target.value);setRecordFeedback("")}} placeholder="Name your spell or rune"/></label><label>Personal notes (optional)<textarea value={recordNotes} onChange={e=>setRecordNotes(e.target.value)} rows={3}/></label><small role="status">{recordFeedback}</small></section><section className="library-group"><h2>Manifestation</h2><p>{latest || "Cast a spell to reveal its manifestation."}</p>{lastManifestation&&<ManifestationPreview value={lastManifestation}/>}</section><h2>Casting History</h2>{casts.length===0&&<p>No spells cast yet.</p>}{casts.map(c=><article className="library-group" key={c.id}>{detailed && <small>{new Date(c.id).toLocaleString()}</small>}<p>{c.text.replace(/0 ft · Self/g,"Self")}</p></article>)}</aside> : <aside className="rune-library">
 
 
         <div className="section-heading">
           <h2>Sigil Analysis</h2>
         </div>
 
-        {!evaluation.warnings.length&&<section className="library-group"><p>{elementalOutput(evaluation,aperture)}</p><p>Magical Equilibrium: {evaluation.equilibrium.toFixed(2)}×</p></section>}<section className="library-group"><p>Ink Cost: {evaluation.ink.toFixed(2)} units</p></section>{detailed && <section className="library-group"><h2>Mathematical Analysis</h2><p>Energy</p><p>{!elements.length?"E = 0 (no fundamental rune)":signed?heat?`E = n(Amplify) − n(Attenuate)`:psychic?`E = max(0, 1 + n(Amplify) − n(Attenuate))`:`E = 1 + n(Amplify) − n(Attenuate)`:`E = 2^(n(Amplify) − n(Attenuate))`}</p>{!!elements.length&&<p>{signed?`E = ${heat?"":"1 + "}${count("amplify")} − ${count("attenuate")} ${psychic?"(minimum 0) ":""}= ${evaluation.baseEnergy}`:`E = 2^(${count("amplify")} − ${count("attenuate")}) = ${evaluation.baseEnergy}`}</p>}<p>Effective Energy: {evaluation.baseEnergy} × {evaluation.affinity} × {evaluation.equilibrium.toFixed(3)} = {evaluation.energy}</p><p>Area: A = 2^(n(Disperse) − n(Condense))</p><p>A = 2^({count("disperse")} − {count("condense")}) = {evaluation.area}</p><p>Intensity: I = E / A</p><p>I = {evaluation.energy} / {evaluation.area} = {evaluation.intensity}</p></section>}
+        {!evaluation.warnings.length&&<section className="library-group"><p>{elementalOutput(evaluation)}</p><p>Magical Equilibrium: {evaluation.equilibrium.toFixed(2)}</p></section>}<section className="library-group"><p>Ink Cost: {Number(evaluation.ink.toFixed(2))} units</p>{detailed && evaluation.ink > 0 && <small>{evaluation.inkBreakdown.lines} rune strokes + {evaluation.inkBreakdown.innerCircle} inner circle + {evaluation.inkBreakdown.outerCircle} outer circle{evaluation.inkBreakdown.discount > 0 && <> − {evaluation.inkBreakdown.discount} stroke ink saved ({evaluation.inkBreakdown.discountPercent}%)</>}</small>}</section>{detailed && <section className="library-group"><h2>Mathematical Analysis</h2>{evaluation.equilibriumScores.balance !== null && evaluation.equilibriumScores.symmetry !== null &&
+          <p>Ink balance: {(evaluation.equilibriumScores.balance * 100).toFixed(1)}% ? Ink symmetry: {(evaluation.equilibriumScores.symmetry * 100).toFixed(1)}%</p>}<p>Energy</p><p>{!elements.length?"E = 0 (no fundamental rune)":signed?heat?`E = n(Amplify) − n(Attenuate)`:psychic?`E = max(0, 1 + n(Amplify) − n(Attenuate))`:`E = 1 + n(Amplify) − n(Attenuate)`:`E = 2^(n(Amplify) − n(Attenuate))`}</p>{!!elements.length&&<p>{signed?`E = ${heat?"":"1 + "}${count("amplify")} − ${count("attenuate")} ${psychic?"(minimum 0) ":""}= ${evaluation.baseEnergy}`:`E = 2^(${count("amplify")} − ${count("attenuate")}) = ${evaluation.baseEnergy}`}</p>}<p>Effective Energy: {evaluation.baseEnergy} × {evaluation.affinity} = {evaluation.energy}</p><p>Area: A = 2^(n(Disperse) − n(Condense))</p><p>A = 2^({count("disperse")} − {count("condense")}) = {evaluation.area}</p><p>Intensity: I = E / A</p><p>I = {evaluation.energy} / {evaluation.area} = {evaluation.intensity}</p></section>}
         {/* Recognition summary */}
         {detailed &&
 

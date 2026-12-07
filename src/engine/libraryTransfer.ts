@@ -1,0 +1,312 @@
+﻿import { inscriptionKey, type Inscription } from "./inscription";
+import { inferRuneCategory, RUNE_CATEGORIES, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
+import { SPELL_REGISTRY_KEY, type RegisteredSpell, type Rule } from "./spellRecognition";
+
+export type LibraryKind = "runes" | "sigils" | "spells" | "all";
+export type SigilScope = "dm" | "player" | "practice";
+type SavedSigil = {
+  id: string; name: string; notes: string; diameter: number; strokes: Stroke[];
+  temporalIndex: number; aperture?: number;
+};
+type LibraryFile = {
+  format: "witchcraft-magical-library"; schemaVersion: 1; coordinateSystem: "polar";
+  kind: LibraryKind; runes: Rune[]; sigils?: Partial<Record<SigilScope, SavedSigil[]>>;
+  spells?: RegisteredSpell[];
+};
+
+const scopes = ["dm", "player", "practice"] as const;
+export const sigilLibraryKey = (scope: SigilScope) => scope === "practice"
+  ? "witchcraft.practiceSigils.v1" : `witchcraft.${scope}WorkshopSigils.v1`;
+
+function invalid(path: string): never {
+  throw new Error(`Invalid library data at ${path}.`);
+}
+function object(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) invalid(path);
+  return value as Record<string, unknown>;
+}
+function array<T>(value: unknown, path: string, read: (item: unknown, path: string) => T): T[] {
+  if (!Array.isArray(value)) invalid(path);
+  return value.map((item, index) => read(item, `${path}[${index + 1}]`));
+}
+function string(value: unknown, path: string, required = false): string {
+  if (typeof value !== "string" || (required && !value.trim())) invalid(path);
+  return value;
+}
+function number(value: unknown, path: string): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) invalid(path);
+  return value;
+}
+function choice<T extends string>(value: unknown, values: readonly T[], path: string): T {
+  const match = values.find(item => item === value);
+  return match ?? invalid(path);
+}
+function indexed(value: unknown, path: string, step = 1): number {
+  const n = number(value, path);
+  if (n < 0 || n > 12 * step || n % step !== 0) invalid(path);
+  return n;
+}
+function active(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") invalid(path);
+  return value;
+}
+function drawing(value: Record<string, unknown>, path: string) {
+  const diameter = number(value.diameter, `${path}.diameter`);
+  if (diameter <= 0) invalid(`${path}.diameter`);
+  const strokes = array(value.strokes, `${path}.strokes`, (stroke, at) => {
+    const points = array(stroke, at, (point, where) => {
+      const p = object(point, where);
+      return { x: number(p.x, `${where}.x`), y: number(p.y, `${where}.y`) };
+    });
+    if (points.length < 2) invalid(at);
+    return points;
+  });
+  if (!strokes.length) invalid(`${path}.strokes`);
+  return { diameter, strokes };
+}
+function identity(value: Record<string, unknown>, path: string) {
+  return { id: string(value.id, `${path}.id`, true), name: string(value.name, `${path}.name`, true) };
+}
+function rune(value: unknown, path: string): Rune {
+  const r = object(value, path);
+  const glowColor = r.glowColor === undefined ? undefined : string(r.glowColor, `${path}.glowColor`);
+  if (glowColor !== undefined && !/^#[0-9a-f]{6}$/i.test(glowColor)) invalid(`${path}.glowColor`);
+  const geometry = drawing(r, path);
+  const storedCategory = choice(r.category, [...RUNE_CATEGORIES, "Structural", "Advanced"] as const, `${path}.category`);
+  return {
+    ...identity(r, path), ...geometry,
+    description: string(r.description ?? "", `${path}.description`),
+    category: inferRuneCategory(geometry.strokes) ?? (storedCategory === "Modifier" ? "Modifier" : "Element"),
+    orientation: choice(r.orientation ?? "Sensitive", ORIENTATION_MODES, `${path}.orientation`),
+    temporalIndex: indexed(r.temporalIndex ?? 0, `${path}.temporalIndex`),
+    active: active(r.active ?? false, `${path}.active`),
+    ...(glowColor === undefined ? {} : { glowColor }),
+  };
+}
+function sigil(value: unknown, path: string): SavedSigil {
+  const s = object(value, path);
+  return {
+    ...identity(s, path), ...drawing(s, path),
+    notes: string(s.notes ?? "", `${path}.notes`),
+    temporalIndex: indexed(s.temporalIndex ?? 0, `${path}.temporalIndex`),
+    ...(s.aperture === undefined ? {} : { aperture: indexed(s.aperture, `${path}.aperture`, 30) }),
+  };
+}
+function inscription(value: unknown, path: string): Inscription {
+  const i = object(value, path);
+  const parts = array(i.parts, `${path}.parts`, (item, at) => {
+    const p = object(item, at);
+    const embedded = object(p.sigil, `${at}.sigil`);
+    return {
+      id: string(p.id, `${at}.id`, true),
+      sigil: embedded.id === undefined ? drawing(embedded, `${at}.sigil`) : sigil(embedded, `${at}.sigil`),
+      ...(p.x === undefined ? {} : { x: number(p.x, `${at}.x`) }),
+      ...(p.y === undefined ? {} : { y: number(p.y, `${at}.y`) }),
+    };
+  });
+  const ids = new Set(parts.map(p => p.id));
+  if (!parts.length || parts.length > 7 || ids.size !== parts.length) invalid(`${path}.parts`);
+  const links = array(i.links, `${path}.links`, (item, at) => {
+    const edge = object(item, at);
+    function endpoint(value: unknown, where: string) {
+      const port = object(value, where);
+      const id = string(port.id, `${where}.id`, true);
+      if (!ids.has(id)) invalid(`${where}.id`);
+      return { id, ...(port.target === undefined ? {} : { target: string(port.target, `${where}.target`, true) }) };
+    }
+    const a = endpoint(edge.a, `${at}.a`);
+    const b = endpoint(edge.b, `${at}.b`);
+    if (a.id === b.id || (a.target !== undefined && a.target !== b.id) ||
+      (b.target !== undefined && b.target !== a.id)) invalid(at);
+    return { a, b, kind: choice(edge.kind, ["application", "synthesis"], `${at}.kind`) };
+  });
+  if (new Set(links.map(l => JSON.stringify([l.a.id, l.b.id, l.kind]))).size !== links.length) invalid(`${path}.links`);
+  return {
+    parts, links, family: choice(i.family, ["radial", "rectilinear"], `${path}.family`),
+    time: indexed(i.time, `${path}.time`), angle: indexed(i.angle, `${path}.angle`, 30),
+  };
+}
+function rule(value: unknown, path: string): Rule {
+  const r = object(value, path);
+  return {
+    label: string(r.label, `${path}.label`), key: string(r.key, `${path}.key`),
+    value: string(r.value, `${path}.value`), op: choice(r.op, ["=", ">=", "<=", ">"], `${path}.op`),
+  };
+}
+function spell(value: unknown, path: string): RegisteredSpell {
+  const s = object(value, path);
+  return {
+    ...identity(s, path), description: string(s.description, `${path}.description`),
+    active: active(s.active, `${path}.active`), rules: array(s.rules ?? [], `${path}.rules`, rule),
+    ...(s.facts === undefined ? {} : { facts: array(s.facts, `${path}.facts`, rule) }),
+    ...(s.source === undefined ? {} : { source: choice(s.source, ["dm", "player"] as const, `${path}.source`) }),
+    ...(s.submissionId === undefined ? {} : { submissionId: string(s.submissionId, `${path}.submissionId`, true) }),
+    ...(s.inscription === undefined ? {} : { inscription: inscription(s.inscription, `${path}.inscription`) }),
+  };
+}
+
+function file(kind: LibraryKind, runes: Rune[], sections: Pick<LibraryFile, "sigils" | "spells"> = {}): LibraryFile {
+  return { format: "witchcraft-magical-library", schemaVersion: 1, coordinateSystem: "polar", kind, runes, ...sections };
+}
+
+export function parseLibrary(json: string): LibraryFile {
+  let value: unknown;
+  try { value = JSON.parse(json); } catch { throw new Error("Choose a valid JSON library file."); }
+  const data = object(value, "file");
+  if (data.schemaVersion !== 1 || data.coordinateSystem !== "polar") {
+    throw new Error("This library version or coordinate system is unsupported.");
+  }
+  // The original Rune Library download used the same version and coordinate marker.
+  if (data.format === undefined && data.kind === undefined && data.sigils === undefined && data.spells === undefined) {
+    return file("runes", array(data.runes, "runes", rune));
+  }
+  if (data.format !== "witchcraft-magical-library") invalid("format");
+  const kind = choice(data.kind, ["runes", "sigils", "spells", "all"] as const, "kind");
+  const runes = array(data.runes, "runes", rune);
+  const sections: Pick<LibraryFile, "sigils" | "spells"> = {};
+  if (kind === "sigils" || kind === "all") {
+    const groups = object(data.sigils, "sigils");
+    const keys = Object.keys(groups);
+    if ((kind === "sigils" && keys.length !== 1) ||
+      (kind === "all" && (!Object.hasOwn(groups, "dm") || !Object.hasOwn(groups, "player")))) invalid("sigils");
+    sections.sigils = {};
+    for (const key of keys) {
+      const scope = choice(key, scopes, "sigils scope");
+      sections.sigils[scope] = array(groups[scope], `sigils.${scope}`, sigil);
+    }
+  } else if (data.sigils !== undefined) invalid("sigils");
+  if (kind === "spells" || kind === "all") sections.spells = array(data.spells, "spells", spell);
+  else if (data.spells !== undefined) invalid("spells");
+  return file(kind, runes, sections);
+}
+
+type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+type RecordWithId = { id: string; name: string };
+function stored(raw: string | null, label: string): unknown[] {
+  if (raw === null) return [];
+  try {
+    const value: unknown = JSON.parse(raw);
+    if (Array.isArray(value)) return value;
+  } catch { /* Report the affected library below. */ }
+  throw new Error(`The existing ${label} library could not be read.`);
+}
+
+function withStoredAuthorship(storage: Store) {
+  // Older approved spells were classified by the registry using the submission name.
+  let approved: Set<string>;
+  try {
+    approved = new Set(stored(storage.getItem("witchcraft.submissions.v1"), "Submission").flatMap(value => {
+      const row = object(value, "submission");
+      return row.status === "Approved" && typeof row.name === "string" ? [row.name] : [];
+    }));
+  } catch {
+    approved = new Set();
+  }
+  return (spell: RegisteredSpell): RegisteredSpell =>
+    !spell.source && approved.has(spell.name) ? { ...spell, source: "player" } : spell;
+}
+
+export function exportLibrary(storage: Store, kind: LibraryKind, scope: SigilScope = "dm"): LibraryFile {
+  const runes = array(stored(storage.getItem(RUNE_STORAGE_KEY), "Rune"), "runes", rune);
+  const sections: Pick<LibraryFile, "sigils" | "spells"> = {};
+  if (kind === "sigils" || kind === "all") {
+    sections.sigils = {};
+    for (const group of kind === "all" ? (["dm", "player"] as const) : [scope]) {
+      sections.sigils[group] = array(stored(storage.getItem(sigilLibraryKey(group)), "Sigil"), `sigils.${group}`, sigil);
+    }
+  }
+  if (kind === "spells" || kind === "all") {
+    sections.spells = array(stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell"), "spells", spell);
+    sections.spells = sections.spells.map(withStoredAuthorship(storage));
+  }
+  return file(kind, runes, sections);
+}
+
+type Change = { key: string; before: string | null; after: string };
+type Summary = { label: string; added: number; identical: number };
+export function planLibraryImport(storage: Store, incoming: LibraryFile, target: SigilScope = "dm") {
+  const changes: Change[] = [];
+  const snapshots = new Map<string, string | null>();
+  const summary: Summary[] = [];
+
+  function append<T extends RecordWithId>(
+    key: string, label: string, entries: T[], read: (value: unknown, path: string) => T,
+    conflictKeys: (item: T) => string[] = () => [],
+  ) {
+    const before = storage.getItem(key);
+    snapshots.set(key, before);
+    const raw = stored(before, label);
+    const existing = array(raw, label, read);
+    const byId = new Map<string, T>();
+    const byConflict = new Set(existing.flatMap(conflictKeys));
+    for (const item of existing) {
+      if (byId.has(item.id)) throw new Error(`${label} already contains duplicate ID ${item.id}.`);
+      byId.set(item.id, item);
+    }
+    const seen = new Set<string>();
+    const added: T[] = [];
+    let identical = 0;
+    for (const entry of entries) {
+      if (seen.has(entry.id)) throw new Error(`${label} file contains duplicate ID ${entry.id}.`);
+      seen.add(entry.id);
+      const match = byId.get(entry.id);
+      if (match) {
+        if (JSON.stringify(read(match, label)) !== JSON.stringify(read(entry, label))) {
+          throw new Error(`${label} ID conflict for “${entry.name}” (${entry.id}).`);
+        }
+        identical++;
+        continue;
+      }
+      const keys = conflictKeys(entry);
+      if (keys.some(item => byConflict.has(item))) {
+        throw new Error(`${label} already contains the name or inscription of “${entry.name}” under another ID.`);
+      }
+      for (const item of keys) byConflict.add(item);
+      added.push(entry);
+    }
+    if (added.length) changes.push({ key, before, after: JSON.stringify([...raw, ...added]) });
+    summary.push({ label, added: added.length, identical });
+  }
+
+  if (incoming.runes.length) append(RUNE_STORAGE_KEY, "Runes", incoming.runes, rune);
+  if (incoming.sigils) {
+    for (const scope of scopes) {
+      const entries = incoming.sigils[scope];
+      if (!entries?.length) continue;
+      const destination = incoming.kind === "sigils" ? target : scope;
+      const label = destination === "dm" ? "GM sigils" : destination === "player" ? "Player sigils" : "Practice sigils";
+      append(sigilLibraryKey(destination), label, entries, sigil);
+    }
+  }
+  if (incoming.spells?.length) {
+    const preserveAuthorship = withStoredAuthorship(storage);
+    append(SPELL_REGISTRY_KEY, "Spells", incoming.spells, (value, path) => preserveAuthorship(spell(value, path)), entry => [
+      `name:${entry.name.trim().toLowerCase()}`,
+      ...(entry.inscription ? [`inscription:${inscriptionKey(entry.inscription)}`] : []),
+    ]);
+  }
+  return { changes, snapshots, summary };
+}
+
+export function applyLibraryImport(storage: Store, plan: ReturnType<typeof planLibraryImport>) {
+  if ([...plan.snapshots].some(([key, before]) => storage.getItem(key) !== before)) {
+    throw new Error("A library changed after the preview. Select the file again to review the merge.");
+  }
+  const written: Change[] = [];
+  try {
+    for (const change of plan.changes) {
+      storage.setItem(change.key, change.after);
+      written.push(change);
+    }
+  } catch {
+    let restored = true;
+    for (const change of written.reverse()) {
+      try {
+        if (change.before === null) storage.removeItem(change.key);
+        else storage.setItem(change.key, change.before);
+      } catch { restored = false; }
+    }
+    throw new Error(restored ? "The browser could not save the import. The merge was reverted."
+      : "The browser could not finish or fully revert the import. Review the libraries before retrying.");
+  }
+}

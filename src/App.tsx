@@ -185,7 +185,7 @@ export default function App() {
           </p>
         </header>
 
-        {page === "player" && <PlayerArea section={section} settings={gameSettings} affinityElement={THEME_AFFINITY[appearance.theme]}/>}
+        {page === "player" && <PlayerArea section={section} onSectionChange={setSection} settings={gameSettings} affinityElement={THEME_AFFINITY[appearance.theme]}/>}
         {/* Game Master dashboard */}
 
         {page === "dm" && (

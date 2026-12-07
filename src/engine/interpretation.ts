@@ -19,7 +19,7 @@ export function interpret(effects:ElementEffect[],ids:string[]=[],links:SpellEdg
  const [a,b]=[valid[i],valid[j]].sort((a,b)=>a.element.localeCompare(b.element));if(a.element===b.element)continue;
  const forward= !ids.length||links.some(l=>l.a.id===ids[effects.indexOf(a)]&&l.b.id===ids[effects.indexOf(b)]),reverse=!ids.length||links.some(l=>l.b.id===ids[effects.indexOf(a)]&&l.a.id===ids[effects.indexOf(b)]);if(!forward&&!reverse)continue;
  const x=a.energy,y=b.energy,key=a.element+'+'+b.element;let name='';const ratio=x/y,math=`${a.element} / ${b.element} = ${Number.isFinite(ratio)?ratio.toFixed(3):'undefined'}`;
- const force=a.element==='force'?a:b,forceOut=a.element==='force'?forward:reverse,forceIn=a.element==='force'?reverse:forward;
+ const force=a.element==='force'?a:b,forceOut=a.element==='force'?forward:reverse;
  switch(key){
  case 'heat+water':case 'heat+matter':case 'air+heat':break;
  case 'heat+light':name=y<0?'Thermal Darkness':x>=5?'Radiant Flame':x>0?'Radiant Heat':x<=-8?'Frigid Light':x<0?'Cool Light':'Light';break;
@@ -29,12 +29,17 @@ export function interpret(effects:ElementEffect[],ids:string[]=[],links:SpellEdg
  case 'air+matter':{const speed=a.intensity*5,d=b.intensity;name=speed>=50?'Violent Sandstorm':speed>=30?'Sandstorm':d>=3?'Dense Dust Cloud':d>=1?'Dust Cloud':'Airborne Dust';break;}
  case 'light+matter':name=x<0?'Darkened Matter':forward?(a.intensity>=6?'Radiant Matter':'Luminous Matter'):'Illuminated Matter';break;
  case 'air+light':name=y<0?(b.intensity<=-3?'Atmospheric Darkness':'Dimmed Air'):b.intensity>=6?'Radiant Air':b.intensity>=3?'Luminous Air':'Atmospheric Glow';break;
- case 'force+heat':if(forceIn)add('Thermal Ward',math);if(forceOut)name=force.intensity>=4?'Thermal Blast':'Directed Heat';break;
- case 'force+water':if(forceIn)add('Water Ward',math);if(forceOut)name=force.intensity>=8?'Pressurized Jet':force.intensity>=3?'Water Jet':'Current';break;
- case 'force+matter':if(forceIn)add('Reinforced Barrier',math);if(forceOut)name=force.intensity>=4?'Matter Projectile':'Moving Matter';break;
- case 'air+force':if(forceIn)add('Wind Ward',math);if(forceOut)name=force.intensity>=8?'Shockwave':force.intensity>=3?'Pressure Wave':'Gust';break;
- case 'force+light':if(forceIn)add('Optical Ward',math);if(forceOut)name=force.intensity>=4?'Focused Light Beam':'Directed Light';break;
- case 'force+psychic':name='Mental Ward';break;
+ case 'force+heat':if(forceOut)name=force.intensity>=4?'Thermal Blast':'Directed Heat';break;
+ case 'force+water':if(forceOut)name=force.intensity>=8?'Pressurized Jet':force.intensity>=3?'Water Jet':'Current';break;
+ case 'force+matter':if(forceOut)name=force.intensity>=4?'Matter Projectile':'Moving Matter';break;
+ case 'air+force':if(forceOut)name=force.intensity>=8?'Shockwave':force.intensity>=3?'Pressure Wave':'Gust';break;
+ case 'force+light':if(forceOut)name=force.intensity>=4?'Focused Light Beam':'Directed Light';break;
+ case 'psychic+ward':name='Mental Ward';break;
+ case 'heat+ward':name='Thermal Ward';break;
+ case 'ward+water':name='Water Ward';break;
+ case 'matter+ward':name='Reinforced Barrier';break;
+ case 'air+ward':name='Wind Ward';break;
+ case 'light+ward':name='Optical Ward';break;
  case 'light+psychic':name='Visual Illusion';break;
  case 'air+psychic':name='Auditory Illusion';break;
  case 'heat+psychic':name=Math.abs(a.intensity)>=5?'Illusory Pain':x<0?'Illusory Cold':x>0?'Illusory Warmth':'Thermal Illusion';break;

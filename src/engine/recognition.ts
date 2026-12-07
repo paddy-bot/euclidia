@@ -1,6 +1,6 @@
 import { generateMatrixPoints } from "./geometry";
 import { distance as segmentDistance } from "./separation";
-import { getGlowColor } from "./runes";
+import { getGlowColor, runeVertexCategory } from "./runes";
 import type {
   Rune,
   Stroke,
@@ -352,8 +352,6 @@ function connectedComponents(
   return components;
 }
 
-/* Paired modifier recognition */
-
 /* Remove duplicate recognition candidates */
 
 function removeDuplicates(
@@ -448,7 +446,7 @@ function polarSegments(strokes: Stroke[]): Segment[] {
 }
 
 // Match discrete ring/angle coordinates, not distorted Euclidean lengths.
-function recognizePolar(rune: Rune, candidates: Segment[]): RecognizedRune[] {
+function recognizePolar(rune: Rune, components: Segment[][]): RecognizedRune[] {
   const points = generateMatrixPoints(5);
   const element = rune.category === "Element";
   const template = polarSegments(rune.strokes);
@@ -462,29 +460,42 @@ function recognizePolar(rune: Rune, candidates: Segment[]): RecognizedRune[] {
     return [r, element ? Number(index) : 2*Number(index)+(r-1)%2];
   }
   const period = element ? 6 : 36;
-  function key(lines: Segment[], dr: number, da: number): string | null {
-    const keys: string[] = [];
-    for (const line of lines) {
-      const ends = [encode(line.a), encode(line.b)];
-      if (ends.some(v => v === null)) return null;
-      keys.push(ends.map(v => {
-        const [r,a] = v!;
-        return `${r+dr}:${element && r===0 ? 0 : (a+da+period)%period}`;
-      }).sort().join("-"));
-    }
-    return keys.sort().join(";");
+  function edgeKey(line: Segment, dr: number, da: number): string | null {
+    const a = encode(line.a);
+    const b = encode(line.b);
+    if (!a || !b) return null;
+    return [a, b].map(([ring, angle]) =>
+      `${ring + dr}:${element && ring === 0 ? 0 : (angle + da + period) % period}`
+    ).sort().join("-");
   }
+
+  const componentByEdge = new Map<string, Segment[]>();
+  for (const component of components) {
+    for (const segment of component) {
+      const key = edgeKey(segment, 0, 0);
+      if (key !== null) componentByEdge.set(key, component);
+    }
+  }
+
   const matches: RecognizedRune[] = [];
-  for (const group of connectedComponents(candidates)) {
-    if (group.length !== template.length) continue;
-    const actual = key(group,0,0);
-    if (!actual) continue;
-    for (const dr of element ? [0] : [-2,-1,0,1,2]) {
-      for (let da=0; da<period; da++) {
-        if (key(template,dr,da) === actual) {
-          matches.push(createRecognition(rune,group,1,1,da*2*Math.PI/period));
-        }
+  const hasSeparatePieces = connectedComponents(template).length > 1;
+  for (const dr of element ? [0] : [-2, -1, 0, 1, 2]) {
+    for (let da = 0; da < period; da++) {
+      const keys = new Set(template.map(segment => edgeKey(segment, dr, da)));
+      if (keys.has(null) || keys.size !== template.length) continue;
+
+      // All pieces use the same transform, and every touched component must match in full.
+      const matched = new Set<Segment[]>();
+      for (const key of keys) {
+        const component = key === null ? undefined : componentByEdge.get(key);
+        if (component) matched.add(component);
       }
+      if (!hasSeparatePieces && matched.size !== 1) continue;
+      const segments = [...matched].flat();
+      if (segments.length !== keys.size ||
+        !segments.every(segment => keys.has(edgeKey(segment, 0, 0)))) continue;
+
+      matches.push(createRecognition(rune, segments, 1, 1, da * 2 * Math.PI / period));
     }
   }
   return matches;
@@ -509,21 +520,16 @@ export function recognizeRunes(
       )
   );
 
-  const vertices = generateMatrixPoints(5);
-  const region = (p: Point) => {
-    const v = vertices.find(q => distance(p,q) < EPSILON);
-    return !v ? null : v.id === "0,0" || v.id.startsWith("e") ? "Element" : "Modifier";
-  };
   const components = connectedComponents(candidates);
-  const possibleMatches: RecognizedRune[] = [];
-  for (const group of components) {
-    const category = region(group[0].a);
-    if (!category || !group.every(s=>region(s.a)===category && region(s.b)===category)) continue;
-    for (const rune of activeRunes) {
-      if (rune.category !== category) continue;
-      possibleMatches.push(...recognizePolar(rune,group));
-    }
-  }
+  const inRegion = (category: "Element" | "Modifier") =>
+    components.filter(group => group.every(s => runeVertexCategory(s.a) === category && runeVertexCategory(s.b) === category));
+  const elements = inRegion("Element");
+  const modifiers = inRegion("Modifier");
+  const possibleMatches = activeRunes.flatMap(rune => {
+    if (rune.category === "Element") return recognizePolar(rune, elements);
+    if (rune.category === "Modifier") return recognizePolar(rune, modifiers);
+    return [];
+  });
   const matches = resolveMatches(removeDuplicates(possibleMatches));
 
   const strokeColors: Record<number, string> = {};

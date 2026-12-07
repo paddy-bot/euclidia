@@ -1,12 +1,13 @@
+import { saveOnEnter } from "./saveOnEnter";
+import LibraryTransfer from "./LibraryTransfer";
 import InlineColorPicker from "./InlineColorPicker";
-import ThemeSelect from "./ThemeSelect";
 import { useEffect, useRef, useState } from "react";
 
 import { countRuneSegments } from "../engine/recognition";
 import ConfirmDialog from "./ConfirmDialog";
 
 import CastingMatrix from "./CastingMatrix";
-import MatrixDrawing from "./MatrixDrawing";
+import MatrixDrawing, { HistoryArrow } from "./MatrixDrawing";
 
 import type { DrawingMode } from "./MatrixDrawing";
 
@@ -17,14 +18,13 @@ import {
   saveRune,
   setAllRunesActive,
   deleteRune,
-  RUNE_CATEGORIES,
+  inferRuneCategory,
 } from "../engine/runes";
 
 import type {
   Rune,
   RunePoint,
   Stroke,
-  RuneCategory,
 } from "../engine/runes";
 
 interface Props {
@@ -157,9 +157,6 @@ export default function RuneCreator({
   const [glowColor, setGlowColor] = useState<string | undefined>(undefined);
   const [description, setDescription] = useState("");
 
-  const [category, setCategory] =
-    useState<RuneCategory>("Element");
-
 
   const [runes, setRunes] = useState(loadRunes);
 
@@ -181,6 +178,7 @@ export default function RuneCreator({
   const [message, setMessage] = useState("");
 
   const { strokes, temporalIndex } = history.present;
+  const category = inferRuneCategory(strokes);
 
   const existingRune = runes.find(
     rune => rune.id === editingId
@@ -196,7 +194,7 @@ export default function RuneCreator({
 
   const [confirmation, setConfirmation] = useState<{title:string; action:()=>void; rune?:Rune} | null>(null);
   const canSave =
-    name.trim().length > 0 &&
+    !!category && name.trim().length > 0 &&
     countRuneSegments(strokes) >= 2;
 
   const hasChanges = existingRune
@@ -271,7 +269,6 @@ export default function RuneCreator({
     setName("");
     setGlowColor(undefined);
     setDescription("");
-    setCategory("Element");
 
     setHistory(emptyHistory());
     setStart(null);
@@ -298,7 +295,6 @@ export default function RuneCreator({
     setName(rune.name);
     setGlowColor(rune.glowColor);
     setDescription(rune.description);
-    setCategory(rune.category);
 
     setHistory({
       past: [],
@@ -324,6 +320,11 @@ export default function RuneCreator({
 
     if (countRuneSegments(strokes) < 2) {
       setMessage("A rune requires at least two nonredundant segments.");
+      return;
+    }
+
+    if (!category) {
+      setMessage("Draw the rune entirely on the inner or outer grid.");
       return;
     }
 
@@ -453,6 +454,9 @@ export default function RuneCreator({
       // Escape lifts the pen.
 
       if (key === "escape") {
+        if (typing && event.target instanceof HTMLElement && event.target.closest(".rune-controls")) {
+          event.target.blur();
+        }
         setStart(null);
         return;
       }
@@ -487,28 +491,23 @@ export default function RuneCreator({
         event.repeat
       ) return;
 
-      // D: Draw mode
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
 
-      if (key === "d") {
+      const nextMode = key === "d" ? "draw"
+        : key === "e" ? "erase"
+        : event.code === "KeyD" ? "draw"
+        : event.code === "KeyE" ? "erase"
+        : null;
+      if (nextMode) {
         event.preventDefault();
-        setMode("draw");
-        setStart(null);
-        return;
-      }
-
-      // E: Erase mode
-
-      if (key === "e") {
-        event.preventDefault();
-        setMode("erase");
-        setStart(null);
+        changeMode(nextMode);
       }
     }
 
-    window.addEventListener("keydown", handleKey);
+    window.addEventListener("keydown", handleKey, true);
 
     return () => {
-      window.removeEventListener("keydown", handleKey);
+      window.removeEventListener("keydown", handleKey, true);
     };
   });
 
@@ -738,6 +737,7 @@ export default function RuneCreator({
   return (
     <div
       ref={rootRef}
+      onKeyDown={event => saveOnEnter(event, () => { if (canSave && !confirmation) save(); })}
       className="rune-creator editor-open permanent-editor"
     >
 
@@ -750,7 +750,7 @@ export default function RuneCreator({
             className={
               mode === "draw" ? "selected" : ""
             }
-            title="Draw (D)"
+            aria-pressed={mode === "draw"}
             onClick={() => changeMode("draw")}
           >
             Draw
@@ -760,37 +760,31 @@ export default function RuneCreator({
             className={
               mode === "erase" ? "selected" : ""
             }
-            title="Erase (E)"
+            aria-pressed={mode === "erase"}
             onClick={() => changeMode("erase")}
           >
             Erase
           </button>
 
           <button
-            title="Lift Pen (Right-click or Esc)"
-            onClick={() => setStart(null)}
-          >
-            Lift Pen
-          </button>
-
-          <button
-            title="Undo (Ctrl + Z)"
+            aria-label="Undo"
+            className="drawing-history-button"
             onClick={undo}
             disabled={!history.past.length}
           >
-            Undo
+            <HistoryArrow />
           </button>
 
           <button
-            title="Redo (Ctrl + Shift + Z)"
+            aria-label="Redo"
+            className="drawing-history-button"
             onClick={redo}
             disabled={!history.future.length}
           >
-            Redo
+            <HistoryArrow redo />
           </button>
 
           <button
-            title="Clear drawing"
             onClick={clear}
             disabled={
               !strokes.length &&
@@ -869,11 +863,8 @@ export default function RuneCreator({
               }
             />
 
-            <label htmlFor="rune-category">
-              Category
-            </label>
-
-            <ThemeSelect id="rune-category" label="Category" value={category} onChange={v=>setCategory(v as RuneCategory)} options={RUNE_CATEGORIES.map(item=>({value:item,label:item}))}/>
+            {category ? <p>{category === "Element" ? "Elemental Rune" : "Modifier Rune"}</p>
+              : strokes.length > 0 && <p className="rune-message" role="status">Use only the inner or outer grid for this rune.</p>}
 
               <label htmlFor="rune-glow-color">Glow Color</label>
             <InlineColorPicker value={getGlowColor({ name, category, glowColor })} onChange={setGlowColor} onAuto={()=>setGlowColor(undefined)} />
@@ -885,7 +876,7 @@ export default function RuneCreator({
               ))}
             </div>
             {strokes.length > 0 && <div className="rune-glow-preview">
-              <RunePreview rune={{ id: "preview", name, description, category, orientation: "Independent",
+              <RunePreview rune={{ id: "preview", name, description, category: category ?? "Element", orientation: "Independent",
                 glowColor, diameter: editorDiameter, strokes, temporalIndex, active: false }} />
             </div>}
 
@@ -918,24 +909,8 @@ export default function RuneCreator({
       {/* Permanent library panel */}
 
       <aside className="rune-library">
-        <div className="section-heading">
-          <h2>Rune Library</h2><button onClick={closeEditor}>Create Rune</button>
-          <button type="button" className="library-export" disabled={!runes.length}
-            title="Export all saved runes as JSON"
-            onClick={() => {
-              const payload = { schemaVersion: 1, coordinateSystem: "polar", exportedAt: new Date().toISOString(), runes: runes.map(rune => ({ ...rune, resolvedGlowColor: getGlowColor(rune) })) };
-              const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = "witchcraft-polar-runes.json";
-              document.body.appendChild(link);
-              link.click();
-              link.remove();
-              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-            }}>Export Library</button>
+        <LibraryTransfer heading="Rune Library" kind="runes" onImport={() => setRunes(loadRunes())} />
 
-
-        </div>
 
         <div className="rune-library-groups">
           {renderLibraryGroup(true)}

@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 
 import type { PointerEvent } from "react";
+import { movePolarShape, pastePolarShape } from "../engine/polarMove";
 
 import {
   MATRIX_CENTER,
@@ -35,6 +36,8 @@ interface Props {
   onStart: () => void;
 
   strokeColors?: Record<number, string>;
+  runeGroups?: readonly (readonly number[])[];
+  suggestedStrokes?: Stroke[];
 }
 
 /* Geometry helpers */
@@ -84,6 +87,9 @@ function distanceToSegment(
   );
 }
 
+type CopiedShape = { strokes: Stroke[]; anchorId: string };
+let copiedShape: CopiedShape | null = null;
+
 /* Drawing component */
 
 export default function MatrixDrawing({
@@ -95,13 +101,71 @@ export default function MatrixDrawing({
   onChange,
   onStart,
   strokeColors = {},
+  runeGroups = [],
+  suggestedStrokes,
 }: Props) {
   const [hover, setHover] =
     useState<RunePoint | null>(null);
 
-  const [selected,setSelected]=useState<number[]>([]);
-  useEffect(()=>{setSelected([]);},[strokes]);
-  useEffect(()=>{const f=(e:KeyboardEvent)=>{if(e.key==='Escape')setSelected([]);};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f);},[]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [anchorId, setAnchorId] = useState<string>();
+  const [pasting, setPasting] = useState<CopiedShape | null>(null);
+  const canPlace = mode !== "lift";
+  useEffect(() => {
+    setSelected([]);
+    setAnchorId(undefined);
+    setPasting(null);
+  }, [strokes]);
+  useEffect(() => {
+    function handleKeys(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelected([]);
+        setAnchorId(undefined);
+        setPasting(null);
+        return;
+      }
+      if (event.target instanceof Element &&
+        (event.target.closest("input, textarea, select, [contenteditable], dialog") ||
+         event.target instanceof HTMLElement && event.target.isContentEditable)) return;
+      if (event.key === "Delete" && selected.length && !event.repeat) {
+        event.preventDefault();
+        onStart();
+        onChange(strokes.filter((_, index) => !selected.includes(index)));
+        onStartChange(null);
+        setSelected([]);
+        setAnchorId(undefined);
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.repeat || !canPlace) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "c" && anchorId && selected.length) {
+        event.preventDefault();
+        copiedShape = { anchorId, strokes: selected.map(index => strokes[index]) };
+      }
+      if (key === "v" && copiedShape) {
+        event.preventDefault();
+        const grid = generateMatrixPoints(diameter);
+        const anchor = grid.find(vertex => vertex.id === copiedShape?.anchorId);
+        const destination = hover && grid.find(vertex => samePoint(vertex, hover));
+        const next = anchor && destination
+          ? pastePolarShape(strokes, copiedShape.strokes, grid, anchor, destination)
+          : null;
+        setSelected([]);
+        setAnchorId(undefined);
+        onStartChange(null);
+        if (next) {
+          onStart();
+          onChange(next);
+          setPasting(null);
+        } else {
+          setPasting(copiedShape);
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeys);
+    return () => window.removeEventListener("keydown", handleKeys);
+  }, [anchorId, canPlace, diameter, hover, onChange, onStart, onStartChange, selected, strokes]);
   function replicate(n:number){
     const next=[...strokes];
     const equal=(a:RunePoint,b:RunePoint)=>Math.hypot(a.x-b.x,a.y-b.y)<1e-7;
@@ -261,6 +325,46 @@ export default function MatrixDrawing({
     eraseCheckpoint.current = false;
   }
 
+  function selectShape(position: RunePoint) {
+    const hit = strokes.findIndex(stroke => stroke.some((point, index) =>
+      index > 0 && distanceToSegment(position, toSVG(stroke[index - 1]), toSVG(point)) < 9
+    ));
+    if (hit < 0) {
+      setSelected([]);
+      setAnchorId(undefined);
+      return;
+    }
+
+    const group = new Set(runeGroups.find(indices => indices.includes(hit)) ?? [hit]);
+    for (const index of group) {
+      strokes.forEach((stroke, candidate) => {
+        if (stroke.some(point => strokes[index].some(other => samePoint(point, other)))) group.add(candidate);
+      });
+    }
+    const next = selected.includes(hit)
+      ? selected.filter(index => !group.has(index))
+      : [...new Set([...selected, ...group])];
+    setSelected(next);
+    const anchor = points.filter(point => point.id !== "0,0" &&
+      next.some(index => strokes[index].some(vertex => samePoint(point, vertex)))
+    ).sort((a, b) => {
+      const distance = (point: RunePoint) => {
+        const svg = toSVG(point);
+        return Math.hypot(svg.x - position.x, svg.y - position.y);
+      };
+      return distance(a) - distance(b);
+    })[0];
+    setAnchorId(anchor?.id);
+  }
+
+  function placement(point: RunePoint | null) {
+    const anchor = points.find(vertex => vertex.id === (pasting?.anchorId ?? anchorId));
+    const destination = points.find(vertex => point && samePoint(vertex, point));
+    if (!anchor || !destination) return null;
+    if (pasting) return pastePolarShape(strokes, pasting.strokes, points, anchor, destination);
+    return movePolarShape(strokes, selected, points, anchor, destination);
+  }
+
   /* Pointer interaction */
 
   function handlePointerDown(
@@ -274,18 +378,34 @@ export default function MatrixDrawing({
     if (event.button !== 0) return;
 
     event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
 
     const position =
       pointerPosition(event);
 
     if (!position) return;
 
-    if(event.shiftKey){
-      const hit=strokes.findIndex(s=>s.some((p,i)=>i>0&&distanceToSegment(position,toSVG(s[i-1]),toSVG(p))<9));
-      if(hit>=0){const group=new Set([hit]);let changed=true;while(changed){changed=false;for(let i=0;i<strokes.length;i++)if(!group.has(i)&&[...group].some(j=>strokes[i].some(p=>strokes[j].some(q=>samePoint(p,q))))){group.add(i);changed=true;}}setSelected(old=>old.includes(hit)?old.filter(i=>!group.has(i)):[...new Set([...old,...group])]);}else setSelected([]);
-      liftPen();return;
+    if (event.shiftKey) {
+      setPasting(null);
+      selectShape(position);
+      liftPen();
+      return;
+    }
+    if ((pasting || selected.length) && canPlace) {
+      const moved = placement(nearestPoint(position));
+      if (moved) {
+        onStart();
+        onChange(moved);
+        setPasting(null);
+        setSelected([]);
+        setAnchorId(undefined);
+        liftPen();
+
+      }
+      return;
     }
     setSelected([]);
+    setAnchorId(undefined);
     if (mode === "lift") {
       liftPen();
       return;
@@ -389,7 +509,7 @@ export default function MatrixDrawing({
 
     if (!position) return;
 
-    if (mode === "erase") {
+    if (mode === "erase" && !pasting && !selected.length) {
       setHover(null);
 
       if (erasing.current) {
@@ -399,7 +519,7 @@ export default function MatrixDrawing({
       return;
     }
 
-    if (mode !== "draw") {
+    if (!canPlace) {
       setHover(null);
       return;
     }
@@ -450,6 +570,11 @@ export default function MatrixDrawing({
     hover !== null &&
     !samePoint(start, hover);
 
+  const moved = (pasting || selected.length) && canPlace ? placement(hover) : null;
+  const previewStrokes = moved ? pasting ? moved.slice(strokes.length) : selected.map(index => moved[index]) : [];
+  const anchor = points.find(vertex => vertex.id === anchorId);
+  const anchorPosition = anchor ? toSVG(anchor) : null;
+
   /* Render geometry */
 
   return (
@@ -489,6 +614,17 @@ export default function MatrixDrawing({
           );
         })}
       </g>
+
+      {selected.length > 0 && anchorPosition && canPlace && (
+        <circle cx={anchorPosition.x} cy={anchorPosition.y} r={5} fill="var(--matrix-accent)" pointerEvents="none" />
+      )}
+      {(moved || suggestedStrokes) && <g pointerEvents="none" fill="none" stroke="var(--matrix-accent)"
+        strokeWidth="var(--drawing-weight, 2.5)" strokeDasharray="4 3" opacity={0.8}>
+        {(moved ? previewStrokes : suggestedStrokes ?? []).map((stroke, index) => <polyline key={index} points={stroke.map(point => {
+          const { x, y } = toSVG(point);
+          return `${x},${y}`;
+        }).join(" ")} />)}
+      </g>}
 
       {/* Dashed preview line */}
 
@@ -546,14 +682,13 @@ export default function MatrixDrawing({
         r={MATRIX_RADIUS}
         fill="transparent"
         pointerEvents="all"
+        tabIndex={-1}
         style={{
           touchAction: "none",
           cursor:
-            mode === "erase"
-              ? "cell"
-              : mode === "lift"
-                ? "default"
-                : "crosshair",
+            canPlace && (selected.length || pasting) ? "move"
+              : mode === "erase" ? "cell"
+                : mode === "lift" ? "default" : "crosshair",
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -572,4 +707,10 @@ export default function MatrixDrawing({
       {selected.length>0&&<g transform="translate(160 424)">{[2,3,6].map((n,i)=><g key={n} transform={`translate(${i*42} 0)`} role="button" tabIndex={0} aria-label={`${n}-fold radial array`} onPointerDown={e=>e.stopPropagation()} onClick={()=>replicate(n)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')replicate(n);}} style={{cursor:'pointer'}}><rect width="38" height="25" rx="4" fill="var(--matrix-background)" stroke="var(--matrix-gold)"/><text x="19" y="17" textAnchor="middle" fontSize="12" fill="var(--matrix-gold)">{n}×</text></g>)}</g>}
     </g>
   );
+}
+export function HistoryArrow({ redo = false }: { redo?: boolean }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4" transform={redo ? "translate(24 0) scale(-1 1)" : undefined} />
+  </svg>;
 }
