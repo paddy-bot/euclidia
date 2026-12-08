@@ -730,6 +730,20 @@ test("Standalone Air has no damage Power and Psychic uses Heat's signed damage t
   }
 });
 
+test("Linked Psychic pools Energy and Spread when only one sigil adds displacement", () => {
+  const psychic = { element: "psychic", nature: "Psychic", energy: 9, intensity: 9,
+    area: 1, spread: 0, projection: 0, warnings: [] };
+  const effects = [psychic, { ...psychic, energy: 4, intensity: 3, spread: 1, projection: 4 }];
+  const ids = ["a", "b"];
+  const links = [{ a: { id: "a" }, b: { id: "b" }, kind: "synthesis" }];
+  const combined = pooledManifestation(effects, ids, links);
+  assert.equal(combined.sigilEnergy, 13);
+  assert.equal(combined.spread, 1);
+  assert.equal(combined.projection, 4);
+  assert.equal(combined.footprintHexCount, 1);
+  assert.equal(combatProfile({ effects, ids, links, angle: 0, family: "radial", projection: 20 }).power, 12);
+});
+
 test("legacy outward modifiers recognize on the two-ring grid without matching inward triangles", () => {
   const legacy = new Map(generateLegacyRuneTemplatePoints(5).map(({ id, x, y }) => [id, { x, y }]));
   const legacyStroke = (...ids) => ids.map(id => legacy.get(id));

@@ -810,7 +810,6 @@ export default function RuneCreator({
           <section className="matrix-container">
             <CastingMatrix
               diameter={editorDiameter}
-              showOrnaments={false}
             >
               <MatrixDrawing arrayControls={arrayControls}
                 diameter={editorDiameter}

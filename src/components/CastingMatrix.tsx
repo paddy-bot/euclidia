@@ -26,7 +26,7 @@ interface CastingMatrixProps {
 export default function CastingMatrix({
   diameter = 7,
   sigilEditor = false,
-  showOrnaments = true,
+  showOrnaments = false,
   temporalIndex = 0,
   onTemporalIndexChange,
   children, aperture, onApertureChange,
@@ -80,7 +80,7 @@ export default function CastingMatrix({
       {children}
       </g>
       {aperture!==undefined && <Lens radius={layout.boundary * SIGIL_GRID_DISPLAY_SCALE} value={aperture} onChange={onApertureChange} label="Aperture Lens"/>}
-      {showOrnaments && <MatrixOrnaments />}
+      {showOrnaments && !sigilEditor && <MatrixOrnaments />}
       </g>
       {(aperture!==undefined||onTemporalIndexChange||temporalIndex>0)&&<Lens radius={186} value={temporalIndex*30} onChange={onTemporalIndexChange?v=>onTemporalIndexChange(v/30):undefined} label="Temporal Lens" thick/>}
     </svg>

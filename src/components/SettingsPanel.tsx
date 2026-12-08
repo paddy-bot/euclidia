@@ -71,7 +71,7 @@ export default function SettingsPanel({
             return <button key={matrixTheme} type="button" className={`theme-option${selected ? " selected" : ""}`}
               aria-pressed={selected} onClick={() => onChange({ ...settings, matrixTheme })}>
               <span className="theme-preview" data-matrix-theme={matrixTheme} aria-hidden="true">
-                <CastingMatrix diameter={5} />
+                <CastingMatrix diameter={5} showOrnaments />
               </span>
               <span className="theme-name">{matrixTheme}</span>
               {selected && <span className="theme-check" aria-hidden="true">✓</span>}

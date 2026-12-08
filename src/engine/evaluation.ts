@@ -2,7 +2,7 @@ import {sigilEquilibriumAnalysis} from "./equilibrium";
 import {sigilInk} from "./ink";
 import { elementalIntensity, materialConcentration, materialOutput } from "./elementalLaws";
 import { sigilFootprint, targetsMaterialByFootprint } from "./sigilFootprint";
-import {thermalNature,airNature,lightNature,matterEffect,matterNature,matterProperties,runeCanGoNegative,elementalEnergy,elementalConstant,movementDistance,relativeElementArea,type ElementConstants} from "./elementalLaws";
+import {thermalNature,psychicNature,airNature,lightNature,matterEffect,matterNature,matterProperties,runeCanGoNegative,elementalEnergy,elementalConstant,movementDistance,relativeElementArea,type ElementConstants} from "./elementalLaws";
 import {thermalColor} from "./thermalColor";
 import type { RecognitionResult } from './recognition';
 import type { Stroke } from './runes';
@@ -28,7 +28,7 @@ export function evaluate(result:RecognitionResult,_strokes:Stroke[],index:number
  const energy = targetsMaterialByFootprint(element) ? materialOutput(sigilEnergy, outputConstant) : sigilEnergy * outputConstant;
  const intensity = targetsMaterialByFootprint(element) ? materialConcentration(energy, spread, sigilFootprint(spread, element).hexCount) : elementalIntensity(sigilEnergy, spread);
  const mass = element === "matter" ? Math.abs(energy) : undefined;
- const nature=isLight?lightNature(intensity):isHeat?thermalNature(intensity):element==='water'&&energy<0?'Drying':element==='air'?airNature(energy):element==='force'?'Directed Force':element==='ward'?'Ward':element==='matter'?(energy>0?matterNature(matterProperties({energy,area,mass,spread}).density):matterEffect(energy)):(elements[0]?.rune.name??'');
+ const nature=isLight?lightNature(intensity):isHeat?thermalNature(intensity):element==='water'&&energy<0?'Drying':element==='psychic'?psychicNature(intensity):element==='air'?airNature(energy):element==='force'?'Directed Force':element==='ward'?'Ward':element==='matter'?(energy>0?matterNature(matterProperties({energy,area,mass,spread}).density):matterEffect(energy)):(elements[0]?.rune.name??'');
  const projection=count('projection')+count('displacement');
  const warnings:string[]=[];
  if(result.unrecognizedStrokeIndices.length)warnings.push('Invalid Geometry');

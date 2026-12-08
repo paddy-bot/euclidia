@@ -18,13 +18,13 @@ import {RegistryEditor, SubmissionEditor} from "./SpellRegistry";
 import {candidateRules,type Rule} from "../engine/spellRecognition";
 import Lens from "./Lens";
 import {spellInk} from "../engine/ink";
-import {airAmountLabel,airNature,airVolumeLabel,elementalOutput,matterProperties, fmt,isSelfWard,originDistance,lightNature,movementDistance,matterEffect,matterMassLabel,thermalNature,wardDirectionCount,waterEffect} from "../engine/elementalLaws";
+import {psychicNature,airAmountLabel,airNature,airVolumeLabel,elementalOutput,matterProperties, fmt,isSelfWard,originDistance,lightNature,movementDistance,matterEffect,matterMassLabel,thermalNature,wardDirectionCount,waterEffect} from "../engine/elementalLaws";
 import { thermalColor } from "../engine/thermalColor";
 import {loadRegistry, recognizeSpell, saveRegistry, type RegisteredSpell} from "../engine/spellRecognition";
 import {connectedGroups,interpret} from "../engine/interpretation";
 import {Fragment,useState,useRef,useEffect,useMemo} from "react";
 import {formatDistance} from "../engine/gameplayScale";
-import { SpellThresholds } from "./CalculationTables";
+import { ElementScaleFormulas, SpellThresholds } from "./CalculationTables";
 import {manifestationHexes, manifestationOutlines, pooledManifestation} from "../engine/spellGeometry";
 import { sigilFootprint, targetsMaterialByFootprint } from "../engine/sigilFootprint";
 import {readLocal,type RecordedSigil} from "./PlayerBook";
@@ -490,11 +490,13 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
        effect.element === "matter" ? matterEffect(effect.energy) :
        effect.element === "air" ? airNature(effect.energy) :
        effect.element === "heat" ? thermalNature(effect.intensity) :
+       effect.element === "psychic" ? psychicNature(effect.intensity) :
        effect.element === "light" ? lightNature(effect.intensity) : effect.nature))].filter(Boolean).join(", "));
    const title = registeredCircle ? i === 0 ? registeredCircle.name : undefined
      : i === 0 || !projectileDescription ? generatedTitle : undefined;
    const rawPower=Math.max(combat.power,combat.healing);const power = rawPower > 0 ? Math.max(1, Math.round(rawPower)) : 0;
    const combined = pooledEffect ? [pooledEffect] : es;
+   const usesDirectDamageFormulas = combined.length === 1 && ["heat", "psychic"].includes(combined[0].element);
    const outlines = pooledEffect ? [{ ...pooledEffect, color: pooledEffect.element === "heat" ? thermalColor(pooledEffect.intensity) : pooledEffect.color }]
      : manifestationOutlines(es, ids, finalTargets);
    const geometryEffect = outlines.reduce((largest, effect) => effect.area > largest.area ? effect : largest);
@@ -550,7 +552,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
          </Fragment>;
        })}
      </dl>
-     {power > 0 && <p>{combat.power >= combat.healing && combat.type ? "Damage Power" : "Power"}: {power}{combat.power >= combat.healing && combat.type &&
+     {(power > 0 || usesDirectDamageFormulas) && <p>{usesDirectDamageFormulas || (combat.power >= combat.healing && combat.type) ? "Damage Power" : "Power"}: {power}{power > 0 && combat.power >= combat.healing && combat.type &&
        <>, {combat.type} damage</>}</p>}
      {combat.wardPower > 0 && <p>Defensive Power: {fmt(combat.defense)}</p>}
      {!invisibility && combined.filter(e => e.element === "light").map((e, j) =>
@@ -563,6 +565,10 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
  <div className="calculations-content">
    <SpellThresholds context={context} elementConstants={elementConstants} />
    {(pooledEffect ? [pooledEffect] : members.length === 1 ? es : []).map(effect => {
+     if (usesDirectDamageFormulas) return <ElementScaleFormulas key={ids[0]} element={effect.element}
+       net={effect.netAmplification} signed={effect.canGoNegative}
+       energy={effect.sigilEnergy} spread={effect.spread} constant={effect.outputConstant}
+       affinity={effect.affinity} footprintHexCount={pooledEffect?.footprintHexCount} damagePower={power} />;
      const matter = effect.element === "matter" && effect.energy > 0 ? matterProperties(effect) : undefined;
      return <p key={ids[0]}>
        <strong>{pooledEffect ? "Combined manifestation" : sigilSummary}</strong><br />
@@ -590,7 +596,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      Defensive Power = Round(Power − extra directions × Power/6)<br />
      Round({fmt(combat.wardPower)} − {Math.max(0, combat.wardDirections - 1)} × {fmt(combat.wardPower)}/6) = {fmt(combat.defense)}
    </p>}
-   {power > 0 && <p>Power = max(1, Round({fmt(rawPower)})) = {power}</p>}
+   {!usesDirectDamageFormulas && power > 0 && <p>Power = max(1, Round({fmt(rawPower)})) = {power}</p>}
  </div></details></div>})}</>;
  return <div className={`rune-creator practice-page spell-workshop${compactCasting ? " instant-workshop" : ""}`} inert={preparing}>{!compactCasting && <aside className="rune-library workshop-library">
  {scope === "dm" && <nav className="workshop-library-switch" aria-label="Lab libraries">

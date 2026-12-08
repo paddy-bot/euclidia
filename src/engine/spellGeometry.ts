@@ -17,7 +17,8 @@ export function pooledManifestationArea(
 ) {
   const first = effects[0];
   if (effects.length < 2 || !first.element || effects.some(effect =>
-    effect.warnings.length || effect.element !== first.element || effect.projection !== first.projection
+    effect.warnings.length || effect.element !== first.element ||
+    (first.element !== "psychic" && effect.projection !== first.projection)
   )) return undefined;
 
   const stages = new Set(links.map(link => Math.max(1, link.stage ?? 1)));
@@ -43,7 +44,9 @@ export function pooledManifestation<T extends ElementEffect>(effects: readonly T
     : footprintCounts.reduce((total, count) => total + count, 0);
   const intensity = targetsMaterialByFootprint(first.element) ? materialConcentration(energy, spread, footprintHexCount)
     : elementalIntensity(sigilEnergy, spread);
-  return { ...first, area, energy, sigilEnergy, mass, spread, footprintHexCount, intensity };
+  const projection = first.element === "psychic"
+    ? effects.reduce((total, effect) => total + effect.projection, 0) : first.projection;
+  return { ...first, area, energy, sigilEnergy, mass, spread, footprintHexCount, intensity, projection };
 }
 
 export function manifestationHexDistance(q: number, r: number, aperture: number) {

@@ -301,6 +301,7 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
     case "force":
       return effect.energy > 0 ? "You exert magical force to impart motion or apply pressure." : "This inscription exerts no force.";
     case "psychic":
+      if (combat.type === "psychic") return "You exert a damaging influence on the mind.";
       return effect.intensity !== 0 ? "You exert magical influence on the mind." : "This inscription produces no mental influence.";
     case "vitality":
       if (effect.energy < 0) return "You sap vitality from a living target, causing plants to wilt or flesh to decay. The spell deals necrotic damage.";

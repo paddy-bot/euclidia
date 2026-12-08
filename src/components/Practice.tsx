@@ -845,7 +845,7 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
                   : <><dt>Power</dt><dd>{fmt(evaluation.element === "psychic" && Math.abs(evaluation.intensity) < DIRECT_DAMAGE_THRESHOLD ? 0 : sigilPower(evaluation.intensity))}</dd></>}
               {!["water", "air", "matter", "ward"].includes(evaluation.element) && <><dt>Intensity</dt><dd>{fmt(evaluation.intensity)}</dd></>}
               {evaluation.element === "water" && <><dt>Effect</dt><dd>{waterEffect(evaluation.energy)}</dd></>}
-              {evaluation.element === "heat" && <><dt>Effect</dt><dd>{evaluation.nature}</dd></>}
+              {["heat", "psychic"].includes(evaluation.element) && <><dt>Effect</dt><dd>{evaluation.nature}</dd></>}
               {evaluation.element === "ward" && evaluation.energy > 0 && evaluation.spread < 0 && evaluation.range === 0 &&
                 <><dt>Effect</dt><dd>Mental Ward</dd></>}
               <dt>Spread</dt><dd>{fmt(evaluation.spread)}</dd>

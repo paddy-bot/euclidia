@@ -2,6 +2,7 @@ import type {ElementEffect} from './interpretation';
 import { targetsMaterialByFootprint } from "./sigilFootprint";
 export type Threshold = readonly [name: string, minimum?: number, exclusive?: boolean];
 export const iceRatio = -1;
+export const DIRECT_DAMAGE_THRESHOLD = 5;
 export const thresholds = {
   heat: [
     ["Intense Fire",32],
@@ -13,6 +14,11 @@ export const thresholds = {
     ["Chilled",-5,true],
     ["Freezing",-32,true],
     ["Frigid"],
+  ],
+  psychic: [
+    ["Psychic Damage", DIRECT_DAMAGE_THRESHOLD],
+    ["Mental Influence", 0, true],
+    ["No Psychic Effect"],
   ],
   water: [
     ["Superheated Steam",8],
@@ -55,6 +61,7 @@ export function thresholdName(value: number, bands: readonly Threshold[]) {
   return bands.find(([, minimum, exclusive]) => minimum !== undefined &&
     (exclusive ? value > minimum : value >= minimum))?.[0] ?? bands.at(-1)![0];
 }
+export const psychicNature = (intensity: number) => thresholdName(Math.abs(intensity), thresholds.psychic);
 export const thermalNature = (value: number) => thresholdName(value, thresholds.heat);
 export const waterNature = (value: number) => thresholdName(value, thresholds.water);
 export const waterEffect = (gallons: number) =>
@@ -93,8 +100,6 @@ export function elementalIntensity(energy: number, spread: number) {
   const magnitude = Math.max(0, Math.abs(energy) / spread - 1);
   return magnitude === 0 ? 0 : Math.sign(energy) * magnitude;
 }
-
-export const DIRECT_DAMAGE_THRESHOLD = 5;
 
 export const sigilPower = (intensity: number) => Math.round(Math.abs(intensity));
 
