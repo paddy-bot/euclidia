@@ -7,6 +7,7 @@ import { THEME_LIST } from "../settings/themes";
 
 import {
   DEFAULT_APPEARANCE,
+  MATRIX_THEMES,
 } from "../settings/appearance";
 
 import type {
@@ -62,6 +63,23 @@ export default function SettingsPanel({
           <button type="button" aria-pressed={page==="dm"} onClick={()=>onViewChange("dm")}>Game Master</button>
         </div>
       </section>}
+      <section className="settings-section">
+        <h3>Casting circle</h3>
+        <div className="theme-grid casting-circle-options" role="group" aria-label="Casting circle style">
+          {MATRIX_THEMES.map(matrixTheme => {
+            const selected = settings.matrixTheme === matrixTheme;
+            return <button key={matrixTheme} type="button" className={`theme-option${selected ? " selected" : ""}`}
+              aria-pressed={selected} onClick={() => onChange({ ...settings, matrixTheme })}>
+              <span className="theme-preview" data-matrix-theme={matrixTheme} aria-hidden="true">
+                <CastingMatrix diameter={5} />
+              </span>
+              <span className="theme-name">{matrixTheme}</span>
+              {selected && <span className="theme-check" aria-hidden="true">✓</span>}
+            </button>;
+          })}
+        </div>
+      </section>
+
       {/* Appearance themes */}
 
       <section className="settings-section">

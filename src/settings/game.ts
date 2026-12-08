@@ -1,3 +1,4 @@
+import type { ElementConstants } from "../engine/elementalLaws";
 import { DEFAULT_INSTANT_SIGILS, PLAYER_CASTING_LIMITS, normalizeInstantSigils, normalizePlayerStages } from "../engine/castingPolicy";
 
 export const MATRIX_DIAMETERS = [
@@ -10,6 +11,7 @@ export type MatrixDiameter =
 /* Game settings */
 
 export interface GameSettings {
+  elementConstants: ElementConstants;
   affinityMultiplier: number;
   instantSigilCapacity: number;
   playerConnectionStageLimit: number;
@@ -20,12 +22,12 @@ export interface GameSettings {
   allowGrimoire: boolean;
   allowSpellDuplication: boolean;
   allowReference: boolean;
-  showDetailedSpellData: boolean;
 }
 
 /* Default game rules */
 
 export const DEFAULT_GAME_SETTINGS: GameSettings = {
+  elementConstants: {},
   affinityMultiplier: 1,
   instantSigilCapacity: DEFAULT_INSTANT_SIGILS,
   playerConnectionStageLimit: PLAYER_CASTING_LIMITS.stages,
@@ -36,7 +38,6 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
   allowGrimoire: true,
   allowSpellDuplication: false,
   allowReference: true,
-  showDetailedSpellData: false,
 };
 
 /* Persistent storage */
@@ -60,9 +61,14 @@ export function loadGameSettings(storage: Pick<Storage, "getItem"> = localStorag
 
     const saved = JSON.parse(raw);
 
+    const constants = saved.elementConstants;
+    const elementConstants = constants && typeof constants === "object" && !Array.isArray(constants)
+      ? Object.fromEntries(Object.entries(constants).filter(([, value]) =>
+        typeof value === "number" && Number.isFinite(value) && value >= 0)) as ElementConstants
+      : {};
     return {
+      elementConstants,
       affinityMultiplier: typeof saved.affinityMultiplier === "number" && Number.isFinite(saved.affinityMultiplier) ? Math.max(1,Math.min(2,saved.affinityMultiplier)) : 1,
-      showDetailedSpellData: saved.showDetailedSpellData === true,
       allowGrimoire: saved.allowGrimoire !== false,
       allowSpellDuplication: saved.allowSpellDuplication === true,
       allowReference: saved.allowReference !== false,

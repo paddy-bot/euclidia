@@ -40,6 +40,7 @@ export interface Rune {
   temporalIndex: number;
   active: boolean;
   glowColor?: string;
+  canGoNegative?: boolean;
 }
 
 const runeVertices = generateMatrixPoints(5);
@@ -78,6 +79,13 @@ export function getGlowColor(rune: Partial<Rune>): string {
 
 export const RUNE_STORAGE_KEY = "euclidia.sigils.v1";
 
+export function isDisplacementRune(rune: Pick<Rune, "category" | "name">): boolean {
+  return rune.category === "Modifier" && rune.name.trim().toLowerCase() === "displacement";
+}
+
+export const DISPLACEMENT_DESCRIPTION =
+  `Each rune adds ${DISPLACEMENT_FEET} ft to the manifestation's origin offset or directed travel.`;
+
 export function loadRunes(storage?: Pick<Storage, "getItem">): Rune[] {
   try {
     const saved = JSON.parse(
@@ -87,14 +95,13 @@ export function loadRunes(storage?: Pick<Storage, "getItem">): Rune[] {
     return saved.map(rune => {
       const category = inferRuneCategory(rune.strokes ?? []) ?? (rune.category === "Modifier" ? "Modifier" : "Element");
       const name = rune.name?.trim().toLowerCase();
-      const displacementDescription = rune.description?.replace(/\b(?:ten|10) feet(?= (?:of displacement|per rune)\b)/gi, `${DISPLACEMENT_FEET} feet`);
       return {
         description: "",
         temporalIndex: 0,
         active: false,
         ...rune,
-        ...(category === "Modifier" && name === "projection" ? {name:"Displacement", description:`Displaces the origin of a manifestation by ${DISPLACEMENT_FEET} feet per rune.`} : {}),
-        ...(category === "Modifier" && name === "displacement" && displacementDescription !== undefined ? { description: displacementDescription } : {}),
+        ...(category === "Modifier" && name === "projection" ? {name:"Displacement", description: DISPLACEMENT_DESCRIPTION} : {}),
+        ...(category === "Modifier" && name === "displacement" ? { description: DISPLACEMENT_DESCRIPTION } : {}),
         ...(category === "Element" && ["earth", "materia"].includes(rune.name?.trim().toLowerCase() ?? "") ? {name:"Matter", description: rune.description && !["Manifests solid earthen matter, including soil and stone.", "Governs the creation and density of solid physical substances."].includes(rune.description) ? rune.description : "Governs the creation and manipulation of solid physical matter. Amplification increases its density, while attenuation produces lighter, less dense materials. Interactions with other elements allow for the transformation of matter into more complex substances, structures, and organic material."} : {}),
         ...(category === "Element" && rune.name?.trim().toLowerCase() === "fire" ? {name:"Heat", description:"Governs thermal energy, allowing heating and cooling through temperature manipulation."} : {}),
         ...(category === "Element" && rune.name?.trim().toLowerCase() === "force" &&

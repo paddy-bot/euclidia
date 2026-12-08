@@ -9,6 +9,7 @@ import {
   MATRIX_RADIUS,
   generateMatrixPoints,
   getGridSpacing,
+  getRingLayout,
 } from "../engine/geometry";
 
 import type {
@@ -39,6 +40,7 @@ interface Props {
   strokeColors?: Record<number, string>;
   runeGroups?: readonly (readonly number[])[];
   suggestedStrokes?: Stroke[];
+  symmetryMidpoint?: RunePoint | null;
   arrayControls?: HTMLDivElement | null;
 }
 
@@ -105,6 +107,7 @@ export default function MatrixDrawing({
   strokeColors = {},
   runeGroups = [],
   suggestedStrokes,
+  symmetryMidpoint,
   arrayControls,
 }: Props) {
   const [hover, setHover] =
@@ -169,11 +172,37 @@ export default function MatrixDrawing({
     window.addEventListener("keydown", handleKeys);
     return () => window.removeEventListener("keydown", handleKeys);
   }, [anchorId, canPlace, diameter, hover, onChange, onStart, onStartChange, selected, strokes]);
-  function replicate(n:number){
-    const next=[...strokes];
-    const equal=(a:RunePoint,b:RunePoint)=>Math.hypot(a.x-b.x,a.y-b.y)<1e-7;
-    for(let j=1;j<n;j++)for(const i of selected){const a=j*2*Math.PI/n;const line=strokes[i].map(p=>{const x=p.x*Math.cos(a)+p.y*Math.sin(a),y=p.y*Math.cos(a)-p.x*Math.sin(a);return points.reduce((best,q)=>Math.hypot(q.x-x,q.y-y)<Math.hypot(best.x-x,best.y-y)?q:best,points[0]);}).map(({x,y})=>({x,y}));if(!next.some(s=>s.length===line.length&&(s.every((p,k)=>equal(p,line[k]))||s.every((p,k)=>equal(p,line[line.length-1-k])))))next.push(line);}
-    onStart();onChange(next);setSelected([]);onStartChange(null);
+  function replicate(count: number) {
+    const next = [...strokes];
+    const equal = (a: RunePoint, b: RunePoint) => Math.hypot(a.x - b.x, a.y - b.y) < 1e-7;
+    const sectors = getRingLayout(diameter).n;
+    for (let copy = 1; copy < count; copy++) {
+      // Snap the rotation as a whole so vertices at the same angular offset stay aligned.
+      const offset = copy > count / 2 ? copy - count : copy;
+      // Place the second quarter-turn copy opposite the first on the 18-sector grid.
+      const steps = count === 4
+        ? Math.floor(copy % 2 * sectors / 4) + Math.floor(copy / 2) * sectors / 2
+        : Math.sign(offset) * Math.round(Math.abs(offset) * sectors / count);
+      const angle = steps * 2 * Math.PI / sectors;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (const index of selected) {
+        const line = strokes[index].map(point => {
+          const x = point.x * cos + point.y * sin;
+          const y = point.y * cos - point.x * sin;
+          const nearest = points.reduce((best, candidate) =>
+            Math.hypot(candidate.x - x, candidate.y - y) < Math.hypot(best.x - x, best.y - y) ? candidate : best, points[0]);
+          return { x: nearest.x, y: nearest.y };
+        });
+        const duplicate = next.some(stroke => stroke.length === line.length &&
+          (stroke.every((point, i) => equal(point, line[i])) ||
+            stroke.every((point, i) => equal(point, line[line.length - 1 - i]))));
+        if (!duplicate) next.push(line);
+      }
+    }
+    onStart();
+    onChange(next);
+    setSelected([]);
+    onStartChange(null);
   }
   const erasing = useRef(false);
 
@@ -577,6 +606,10 @@ export default function MatrixDrawing({
   const previewStrokes = moved ? pasting ? moved.slice(strokes.length) : selected.map(index => moved[index]) : [];
   const anchor = points.find(vertex => vertex.id === anchorId);
   const anchorPosition = anchor ? toSVG(anchor) : null;
+  const symmetryZoneRadius = 8;
+  const midpoint = symmetryMidpoint ? toSVG(symmetryMidpoint) : null;
+  const midpointInZone = midpoint !== null &&
+    Math.hypot(midpoint.x - MATRIX_CENTER, midpoint.y - MATRIX_CENTER) <= symmetryZoneRadius;
 
   /* Render geometry */
 
@@ -627,6 +660,18 @@ export default function MatrixDrawing({
           const { x, y } = toSVG(point);
           return `${x},${y}`;
         }).join(" ")} />)}
+      </g>}
+
+      {symmetryMidpoint !== undefined && <g className="symmetry-guide" pointerEvents="none" role="img"
+        data-zone={midpoint ? midpointInZone ? "inside" : "outside" : undefined}
+        aria-label={midpoint
+          ? `Symmetry guide. The modifier midpoint is ${midpointInZone ? "inside" : "outside"} the target ring.`
+          : "Symmetry guide. No modifier midpoint yet."}>
+        <title>Center the midpoint in the ring for full balance. Full symmetry also requires the modifier arrangement to match under reflection or rotation.</title>
+        <circle cx={MATRIX_CENTER} cy={MATRIX_CENTER} r={symmetryZoneRadius} fill="none"
+          stroke="currentColor" strokeDasharray="3 2" strokeWidth={1.4} />
+        {midpoint && <circle cx={midpoint.x} cy={midpoint.y}
+          r={3.8} fill="currentColor" stroke="var(--matrix-background)" strokeWidth={1.5} />}
       </g>}
 
       {/* Dashed preview line */}
@@ -707,11 +752,11 @@ export default function MatrixDrawing({
           liftPen();
         }}
       />
-      {selected.length > 0 && (arrayControls ? createPortal(
-        [2, 3, 6].map(count => <button key={count} type="button" aria-label={`${count}-fold radial array`}
+      {selected.length > 0 && arrayControls && createPortal(
+        [2, 3, 4, 5, 6, 9].map(count => <button key={count} type="button" aria-label={`${count}-fold radial array`}
           onClick={() => replicate(count)}>{count}&times;</button>),
         arrayControls
-      ) : arrayControls === undefined && <g transform="translate(160 424)">{[2,3,6].map((n,i)=><g key={n} transform={`translate(${i*42} 0)`} role="button" tabIndex={0} aria-label={`${n}-fold radial array`} onPointerDown={e=>e.stopPropagation()} onClick={()=>replicate(n)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' ')replicate(n);}} style={{cursor:'pointer'}}><rect width="38" height="25" rx="4" fill="var(--matrix-background)" stroke="var(--matrix-gold)"/><text x="19" y="17" textAnchor="middle" fontSize="12" fill="var(--matrix-gold)">{n}×</text></g>)}</g>)}
+      )}
     </g>
   );
 }

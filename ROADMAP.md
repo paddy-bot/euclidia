@@ -151,26 +151,33 @@ The fundamental magical laws should be stable before a large official spell libr
 ### Elemental Laws
 
 - [ ] Verify the elemental domains, including Vitality and Void.
-- [ ] Verify Heat amplification and attenuation.
-- [ ] Verify Water quantity progression: 1, 5, 10, 15, 20 gallons, and so on.
-- [ ] Verify Matter density calculations.
-- [ ] Finalize Matter baseline volume and density.
-- [ ] Finalize Matter density classifications.
-- [ ] Verify Air amplification increases wind strength by 10 mph per rune.
-- [ ] Verify Light illumination increments.
-- [ ] Verify Light attenuation and darkness.
-- [ ] Finalize Force amplification and attenuation.
-- [ ] Finalize Psychic amplification and attenuation.
-- [ ] Verify all elemental descriptions and units.
+- [x] Start sigil Energy at zero. Amplify adds 1, Attenuate subtracts 1, and positive-only elements stop at zero. Keep output constants configurable per element.
+- [x] Let valid polar geometry determine how many modifiers fit.
+- [ ] Review registered spells against the new scale and retest their interaction thresholds.
+
+### Standalone Sigil Review
+
+Review one element at a time. Compare Element Scales, Sigil Analysis, and the casting preview using a bare rune, one Amplify, one Attenuate, Condense, Disperse, and a changed output constant. Record the math and units in [DESIGN.md](DESIGN.md#standalone-sigil-review), then check representative linked spells. Implementation of a standalone rule and encounter playtesting are separate milestones.
+
+- [x] Heat uses signed Intensity for its descriptors and rounded Intensity magnitude for sigil Power. Keep Fire and Cold damage thresholds explicit.
+- [x] Water shows volume in gallons created or destroyed. Volume is `abs(Energy)² × k` (default `k = 1`). Spread changes coverage. Force Intensity supplies jet damage.
+- [x] Ward Power equals positive Energy. Neutral Spread covers one hex, net Disperse adds rings, and net Condense makes it single-target. At zero aperture and zero displacement, a single-target Ward becomes a Mental Ward. Each direction after the first costs one-sixth of original Power. Round the final defense to the nearest whole number.
+- [ ] Matter — playtest mass, material volume, and density bands. Matter supplies the projectile and Force supplies impact Power starting at Force Intensity 4.
+- [ ] Air — playtest cubic feet created or removed and vacuum coverage. Review cross-element effects separately.
+- [ ] Light — verify lumens generated or suppressed and the thresholds for blinding or obscuring.
+- [ ] Force — settle standalone movement, pressure, and damage, then check propulsion thresholds with linked elements.
+- [ ] Psychic — verify standalone mental damage and linked mental effects. Record which effects still need design.
+- [ ] Void — define its standalone output, units, and behavior before calibrating its scale.
+- [ ] Vitality — verify healing and necrotic output, decide how Spread affects each, and reconcile guide and casting readouts.
+- [ ] Playtest the reviewed elements and their constants against representative registered spells and encounters.
 
 ### Spatial Modifiers
 
-- [ ] Verify the baseline manifestation extent of 5 feet.
-- [ ] Verify each net Disperse increases extent by 5 feet.
-- [ ] Verify Condense reverses Disperse.
-- [ ] Verify sub-baseline condensation.
-- [ ] Verify the relationship between area and intensity.
-- [x] Verify Displacement contributes 15 feet per rune.
+- [x] Calculate Spread as Disperse minus Condense and derive the Area of Effect from hex rings. Keep Range tied to Displacement.
+- [x] Use Energy unchanged at neutral Spread, multiply by the Condense magnitude at negative Spread, and use `abs(Energy) ÷ Spread − 1` at positive Spread with a zero floor and the original sign.
+- [x] Sum Energy and Spread for compatible linked sigils of the same element and origin in one stage. Sum their affected hex counts separately.
+- [ ] Playtest the shared Spread and Intensity rules, including pooled and independent effects. Check element-specific exceptions such as volume-preserving Water and aperture-scaled Ward.
+- [x] Verify Displacement contributes 5 feet per rune.
 - [ ] Distinguish origin displacement from directed movement.
 - [ ] Verify Force transfers movement to connected manifestations.
 
@@ -588,11 +595,14 @@ The Game Master can teach magical concepts interactively, allowing players to de
 
 ## Long-Term Possibilities
 
+- Explore a counterclockwise aperture lens with a distinct meaning. Its effects and notation are open design decisions.
+
 The following are potential extensions, not approved implementation tasks:
 
 - Full campaign backup and restoration.
 - Magical institutions and schools.
 - Campaign-specific rune libraries.
+- Alternate shapes for a single rune in the Rune Registry. Each shape would be recognized independently while sharing the rune’s identifier, name, description, color, and effect. For example, two Displacement shapes could fit different spaces alongside Condense and Disperse.
 - Restricted or forbidden magical knowledge.
 - Advanced rune categories.
 - Material transmutation.
@@ -617,10 +627,11 @@ Avoid adding arbitrary exceptions that undermine the consistency of the magic sy
 
 1. Verify the player ZIP and starter library on a clean machine.
 2. Playtest the Character sheet, Grimoire, and Lab guides.
-3. Expand staged spell interpretation and verify that equivalent inscriptions produce equivalent results.
-4. Test Power and ink recovery in a short encounter.
-5. Build a local GM battlemap with active effects and a tracker for the player response window.
-6. Prototype timed drawing reactions after the encounter flow works.
+3. Continue the standalone sigil review for Matter, Air, Light, Force, Psychic, Void, and Vitality. Recheck registered spells as each element's rules settle.
+4. Expand staged spell interpretation and verify that equivalent inscriptions produce equivalent results.
+5. Test Power and ink recovery in a short encounter.
+6. Build a local GM battlemap with active effects and a tracker for the player response window.
+7. Prototype timed drawing reactions after the encounter flow works.
 
 The project owner may reorder these priorities as needed.
 

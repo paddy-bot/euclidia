@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 
@@ -12,7 +12,7 @@ const hooks = registerHooks({
   },
 });
 const {
-  applyLibraryImport, exportLibrary, parseLibrary, planLibraryImport, sigilLibraryKey,
+  applyLibraryImport, exportLibrary, loadSpellbooks, parseLibrary, planLibraryImport, saveSpellbook, sigilLibraryKey,
 } = await import("../src/engine/libraryTransfer.ts");
 const { inscriptionKey } = await import("../src/engine/inscription.ts");
 const { RUNE_STORAGE_KEY } = await import("../src/engine/runes.ts");
@@ -80,6 +80,49 @@ test("combined export and clean-store import preserve library records and graph 
   assert.equal(destination.getItem("euclidia.submissions.v1"), null);
   assert.equal(destination.getItem("euclidia.dmWorkshopSpellDraft.v1"), null);
   assert.equal(planLibraryImport(destination, exported).changes.length, 0);
+});
+
+test("published books share only their referenced spells and preserve book and entry lore", () => {
+  const gm = source();
+  gm.setItem(SPELL_REGISTRY_KEY, JSON.stringify([spell, { ...spell, id: "unrelated", name: "Private Spell" }]));
+  const draft = {
+    id: "book-1", name: "The Steam Atlas", lore: "Collected experiments from the foundry.", revision: 0, published: false,
+    entries: [{ spellId: spell.id, lore: "Invented to signal across the harbor." }],
+  };
+  const saved = saveSpellbook(gm, draft);
+  assert.throws(() => exportLibrary(gm, "books"), /Publish a spellbook/);
+  const published = saveSpellbook(gm, { ...saved, published: true });
+  saveSpellbook(gm, { ...draft, id: "draft-only", name: "Private Book" });
+  const exported = parsedExport(gm, "books");
+  assert.deepEqual(exported.books, [published]);
+  assert.deepEqual(exported.spells, [spell]);
+  assert.deepEqual(exported.runes, []);
+  assert.equal(exported.sigils, undefined);
+  assert.deepEqual(parsedExport(gm, "all").books, [published]);
+  const player = makeStore();
+  applyLibraryImport(player, planLibraryImport(player, exported, "player"));
+  assert.deepEqual(loadSpellbooks(player), [published]);
+  assert.deepEqual(get(player, SPELL_REGISTRY_KEY), [spell]);
+  assert.equal(planLibraryImport(player, exported, "player").changes.length, 0);
+
+  const edition = saveSpellbook(gm, { ...published, lore: "Revised introduction." });
+  const update = planLibraryImport(player, parsedExport(gm, "books"), "player");
+  assert.equal(update.summary.find(row => row.label === "Spellbooks").updated, 1);
+  applyLibraryImport(player, update);
+  assert.deepEqual(loadSpellbooks(player), [edition]);
+  assert.throws(() => planLibraryImport(player, exported, "player"), /Spellbooks ID conflict/);
+});
+
+test("books reject unavailable spell references and a stale editor cannot overwrite saved lore", () => {
+  const gm = source();
+  const draft = { id: "book-2", name: "Foundry Recipes", lore: "", revision: 0, published: true,
+    entries: [{ spellId: spell.id, lore: "" }] };
+  assert.throws(() => saveSpellbook(gm, { ...draft, entries: [{ spellId: "unknown", lore: "" }] }), /missing or inactive/);
+  const saved = saveSpellbook(gm, draft);
+  assert.throws(() => saveSpellbook(gm, draft), /book changed/);
+  assert.deepEqual(loadSpellbooks(gm), [saved]);
+  const exported = parsedExport(gm, "books");
+  assert.throws(() => parseLibrary(JSON.stringify({ ...exported, spells: [] })), /missing or inactive/);
 });
 
 test("player imports place shared sigils in the player Lab and reject conflicting copies", () => {
@@ -332,7 +375,7 @@ test("prepared spell summaries upgrade old displacement distances once", () => {
     "euclidia.preparedSpells.v1": { version: 1, spells: [first], savedDrafts: ["draft-1"] },
   });
   const [updated] = loadPreparedSpells(storage);
-  assert.equal(updated.manifestations[0], "Steam ? Origin 90 ft away ? Travel 30 ft");
+  assert.equal(updated.manifestations[0], "Steam ? Origin 30 ft away ? Travel 10 ft");
   prepareSpell(storage, "draft-2", { ...updated, id: "prepared-2" });
   assert.equal(consumePreparedSpell(storage, first.id).manifestations[0], updated.manifestations[0]);
   assert.equal(loadPreparedSpells(storage)[0].manifestations[0], updated.manifestations[0]);

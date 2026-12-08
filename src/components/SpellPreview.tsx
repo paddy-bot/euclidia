@@ -1,10 +1,10 @@
+import MatrixOrnaments from "./MatrixOrnaments";
 import { recognizeRunes } from "../engine/recognition";
 import { loadRunes } from "../engine/runes";
 import { useId, useMemo, type CSSProperties } from "react";
 import { castingCircleLayout } from "../engine/castingCircleLayout";
 import { getGridSpacing, getRingLayout, SPELL_TEMPORAL_RADIUS } from "../engine/geometry";
 import { connectionStage, orderedConnectionStages, type Inscription } from "../engine/inscription";
-import CastingOrnaments from "./CastingOrnaments";
 import Lens from "./Lens";
 
 export default function SpellPreview({ drawing, thumbnail = false, prepared = false, animated = false, burnDirection = 0, burnPace = 0, colors, onAnimationComplete }: {
@@ -92,20 +92,19 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
    </defs>
    <g clipPath={animated ? `url(#${marker}-unburnt)` : undefined}>
    <g id={animated ? `${marker}-inscription` : undefined}>
-   <circle cx="220" cy="220" r="195" />
+   <circle cx="220" cy="220" r="195" /><MatrixOrnaments />
    {prepared && <>
-     <CastingOrnaments family={drawing.family === "rectilinear" ? "rectilinear" : "radial"} />
      <Lens radius={162} value={drawing.angle} label="Aperture Lens" />
      <Lens radius={SPELL_TEMPORAL_RADIUS} value={drawing.time * 30} label="Temporal Lens" thick />
    </>}
    {links.flatMap(link => link.kind === "synthesis" ? [link, { ...link, a: link.b, b: link.a }] : [link]).map(({ a, b, stage }, i, directed) => {
      const reciprocal = directed.some(link => link.a.id === b.id && link.b.id === a.id);
-     const { path, arrowPath } = route({ id: a.id, target: b.id }, { id: b.id, target: a.id }, stage ?? 1, reciprocal);
+     const { path, arrowPath, crossbarPath } = route({ id: a.id, target: b.id }, { id: b.id, target: a.id }, stage ?? 1, reciprocal);
      return <g className={animated ? "prepared-cast-link" : undefined} key={i}
        style={animated ? { animationDelay: `${stages.indexOf(connectionStage({ stage })) * stageInterval}ms` } : undefined}
      >
        <path d={path} />
-       {arrowPath && <path d={arrowPath} strokeWidth={thumbnail ? 2.5 : 1.6} />}
+       <path d={arrowPath || crossbarPath} strokeWidth={thumbnail ? 2.5 : 1.6} />
      </g>;
    })}
    {positioned.map(part => <g key={part.id} transform={`translate(${part.x} ${part.y})`}>

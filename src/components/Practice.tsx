@@ -1,9 +1,13 @@
-import { ElementThresholds, MatterDensityCalculation } from "./CalculationTables";
+import { minimumSigilInk } from "../engine/ink";
+import type { ElementConstants } from "../engine/elementalLaws";
+import { ElementScaleFormulas } from "./CalculationTables";
+import SigilFootprintPreview from "./SigilFootprintPreview";
+import { sigilFootprint, wardBarrierLabel } from "../engine/sigilFootprint";
 import CastingCircleHelp from "./CastingCircleHelp";
 import type { Inscription } from "../engine/inscription";
 import { saveOnEnter } from "./saveOnEnter";
 import { suggestEquilibriumMove } from "../engine/equilibriumHelp";
-import {elementalOutput, fmt} from "../engine/elementalLaws";
+import { airAmountLabel, airNature, DIRECT_DAMAGE_THRESHOLD, fmt, matterEffect, matterMassLabel, matterProperties, sigilPower, waterEffect } from "../engine/elementalLaws";
 import PracticeSigilLibrary from "./PracticeSigilLibrary";
 import SpellWorkshop from "./SpellWorkshop";
 import ManifestationPreview from "./ManifestationPreview";
@@ -19,9 +23,10 @@ import MatrixDrawing, { HistoryArrow } from "./MatrixDrawing";
 
 import type { DrawingMode } from "./MatrixDrawing";
 
-import { loadRunes } from "../engine/runes";
+import { DISPLACEMENT_DESCRIPTION, isDisplacementRune, loadRunes } from "../engine/runes";
 
 import type {
+  Rune,
   RunePoint,
   Stroke,
 } from "../engine/runes";
@@ -53,7 +58,7 @@ interface Props {
   onPreparedDrawingOpened?: () => void;
   allowGrimoire?: boolean;
   allowReference?: boolean;
-  detailed?: boolean;
+  elementConstants?: ElementConstants;
 }
 
 /* Drawing history */
@@ -134,11 +139,12 @@ function redoHistory(history: History): History {
 /* Recognized rune preview */
 
 function RecognitionPreview({
-  match,
+  rune, color,
 }: {
-  match: RecognizedRune;
+  rune: Rune;
+  color: string;
 }) {
-  const points = match.rune.strokes.flat();
+  const points = rune.strokes.flat();
 
   if (!points.length) {
     return null;
@@ -178,7 +184,7 @@ function RecognitionPreview({
       height="100%"
       aria-hidden="true"
     >
-      {match.rune.strokes.map(
+      {rune.strokes.map(
         (stroke, index) => (
           <polyline
             key={index}
@@ -187,7 +193,7 @@ function RecognitionPreview({
               `${32 - (point.y - centerY) * scale}`
             ).join(" ")}
             fill="none"
-            stroke={match.color}
+            stroke={color}
             strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -201,11 +207,13 @@ function RecognitionPreview({
 /* Recognized rune information */
 
 function RecognitionCard({
-  match, count = 1,
+  match, count = 1, variants,
 }: {
   match: RecognizedRune;
   count?: number;
+  variants?: Rune[];
 }) {
+  const description = variants ? DISPLACEMENT_DESCRIPTION : match.rune.description;
   return (
     <article
       style={{
@@ -226,9 +234,14 @@ function RecognitionCard({
           gap: "12px",
         }}
       >
-        <div className="library-preview">
-          <RecognitionPreview match={match} />
-        </div>
+        {(variants ?? [match.rune]).map((rune, index) => (
+          <Fragment key={rune.id}>
+            {index > 0 && <span style={{ color: match.color }}>or</span>}
+            <div className="library-preview">
+              <RecognitionPreview rune={rune} color={match.color} />
+            </div>
+          </Fragment>
+        ))}
 
         <div
           style={{
@@ -260,7 +273,7 @@ function RecognitionCard({
         </div>
       </div>
 
-      {match.rune.description && (
+      {description && (
         <p
           style={{
             margin: 0,
@@ -271,7 +284,7 @@ function RecognitionCard({
             overflowWrap: "anywhere",
           }}
         >
-          {match.rune.description}
+          {description}
         </p>
       )}
 
@@ -283,12 +296,14 @@ function RecognitionCard({
 
 export default function Practice({
   
-  feetPerUnit = 5, connectionStageLimit, player = false, dm = false, scope = "practice", allowPreparation = false, allowSpellDuplication, onPreparedRegisteredSpell, preparedDrawing, onPreparedDrawingOpened, allowGrimoire = true, allowReference = false, detailed = false, affinityElement="", affinityMultiplier=1,
+  feetPerUnit = 5, connectionStageLimit, player = false, dm = false, scope = "practice", allowPreparation = false, allowSpellDuplication, onPreparedRegisteredSpell, preparedDrawing, onPreparedDrawingOpened, allowGrimoire = true, allowReference = false, elementConstants, affinityElement="", affinityMultiplier=1,
 }: Props) {
   const prefix = `euclidia.${scope === "practice" ? "practice" : scope+"Workshop"}`;
+  const [arrayControls, setArrayControls] = useState<HTMLDivElement | null>(null);
   const [page,setPage] = useState("Sigil");
   const [workshop,setWorkshop]=useState(()=>preparedDrawing?"Spell Creation":player?"Sigil Creation":readLocal(`${prefix}Workshop.v1`,"Sigil Creation"));
-  const [practiceSaved,setPracticeSaved]=useState<RecordedSpell[]>(()=>readLocal(`${prefix}Sigils.v1`,[]));
+  const sigilStorageKey = player ? "euclidia.savedSigils.v1" : `${prefix}Sigils.v1`;
+  const [practiceSaved,setPracticeSaved]=useState<RecordedSpell[]>(()=>readLocal(sigilStorageKey,[]));
   const currentPage = (!allowGrimoire && page === "Grimoire") || (!allowReference && page === "Runes") ? "Sigil" : page;
   const [book,setBook] = useState<RecordedSpell[]>(()=>readLocal("euclidia.grimoire.v1", []));
   const [personalRunes,setPersonalRunes]=useState<RecordedRune[]>(()=>readLocal("euclidia.personalSigils.v1",[]));
@@ -364,14 +379,14 @@ export default function Practice({
     runes,
     temporalIndex, dm,
   ]);
-  const evaluation = useMemo(()=>evaluate(recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier),[recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier]);
-  const [equilibriumHelp, setEquilibriumHelp] = useState<{
+  const evaluation = useMemo(()=>evaluate(recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier,elementConstants),[recognition,strokes,temporalIndex,diameter,feetPerUnit,aperture,affinityElement,affinityMultiplier,elementConstants]);
+  const [symmetryHelp, setSymmetryHelp] = useState<{
     source: typeof recognition;
     move: ReturnType<typeof suggestEquilibriumMove>;
   } | null>(null);
-  const help = equilibriumHelp?.source === recognition ? equilibriumHelp : null;
-  function toggleEquilibriumHelp() {
-    setEquilibriumHelp(help ? null : {
+  const suggestedMove = symmetryHelp?.source === recognition ? symmetryHelp.move : null;
+  function toggleSymmetryHelp() {
+    setSymmetryHelp(symmetryHelp ? null : {
       source: recognition,
       move: evaluation.warnings.length ? null : suggestEquilibriumMove(strokes, recognition, runes, diameter, temporalIndex),
     });
@@ -382,14 +397,24 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
 
   function updateBook(next: RecordedSpell[]) {localStorage.setItem("euclidia.grimoire.v1",JSON.stringify(next));setBook(next);}
   const [editing,setEditing]=useState<{id:string;history:History;name:string;notes?:string;mode:DrawingMode}|null>(()=>player?null:readLocal(`${prefix}Edit.v1`,null));
-  const [recordName,setRecordName]=useState(()=>player?"":readLocal(`${prefix}Name.v1`,""));
+  const [recordName,setRecordName]=useState(() => {
+    if (player) return "";
+    const name = readLocal(`${prefix}Name.v1`, "");
+    return editing && name === practiceSaved.find(sigil => sigil.id === editing.id)?.name ? "" : name;
+  });
   useEffect(()=>{if(!player){try{localStorage.setItem(`${prefix}Workshop.v1`,JSON.stringify(workshop));localStorage.setItem(`${prefix}Drawing.v1`,JSON.stringify(history));localStorage.setItem(`${prefix}Mode.v1`,JSON.stringify(mode));}catch{}}},[player,workshop,history,mode]);
   useEffect(()=>{if(!player)localStorage.setItem(`${prefix}Name.v1`,JSON.stringify(recordName));},[player,recordName]);
   useEffect(()=>{if(!player)localStorage.setItem(`${prefix}Edit.v1`,JSON.stringify(editing));},[player,editing]);
   function editSigil(s:RecordedSpell){
     if(editing?.id===s.id)return;
-    const action=()=>{setEditing(editing?{...editing,id:s.id}:{id:s.id,history,name:recordName,notes:recordNotes,mode});setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:0,aperture:0}});setRecordName(s.name);setRecordNotes(s.notes);setStart(null);setMode("draw");setRecordFeedback("");};
-    if(editing){setConfirmation({title:"Discard current sigil edits and open another?",action});}else action();
+    setEditing(editing ? {...editing,id:s.id} : {id:s.id,history,name:recordName,notes:recordNotes,mode});
+    setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:0,aperture:0}});
+    setRecordName("");
+    setClearingSigilName(false);
+    setRecordNotes(s.notes);
+    setStart(null);
+    setMode("draw");
+    setRecordFeedback("");
   }
   function finishEdit(){if(!editing)return;setHistory(editing.history);setRecordName(editing.name);setRecordNotes(editing.notes??"");setMode(restoredMode(editing.mode));setStart(null);setEditing(null);}
   const [recordNotes,setRecordNotes]=useState("");
@@ -397,15 +422,52 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
   const canSaveWorkshopSigil = scope !== "player" || allowPreparation;
   const canRecordWorkshopRune = scope === "player" && allowReference;
   const canRecordDrawing = strokes.length > 0 && recordName.trim().length > 0;
+  const signedLevel = (level: number) => level >= 0 ? `+${level}` : String(level);
+  const { netAmplification, spread } = evaluation;
+  const { sigilEnergy } = evaluation;
+  const waterGallons = Math.abs(evaluation.energy);
+  const elementalName = recognition.matches.find(match => match.rune.category === "Element")?.rune.name.trim();
+  const generatedSigilName = elementalName && !evaluation.warnings.length
+    ? `${elementalName} ${signedLevel(netAmplification)} ${signedLevel(spread)}`
+    : "";
+  const [clearingSigilName, setClearingSigilName] = useState(false);
+  const displayedSigilName = recordName || (!player && !clearingSigilName ? generatedSigilName : "");
+  const sigilName = displayedSigilName.trim();
+  function changeSigilName(name: string) {
+    setRecordName(name);
+    setClearingSigilName(!name.trim());
+    setRecordFeedback("");
+  }
+  const validSigil = !!sigilName && strokes.length > 0 && (!dm || !evaluation.warnings.length);
+  const sigilNotes = recordNotes || (scope === "player" ? "" : practiceSaved.find(sigil => sigil.id === editing?.id)?.notes ?? "");
+  const strokeData = JSON.stringify(strokes);
+  const matchesSavedSigil = (sigil: RecordedSpell) =>
+    sigil.name === sigilName && (sigil.notes ?? "") === sigilNotes &&
+    sigil.diameter === diameter && JSON.stringify(sigil.strokes) === strokeData;
+  const canSaveSigil = validSigil && !practiceSaved.some(sigil =>
+    (!editing || sigil.id === editing.id) && matchesSavedSigil(sigil));
   function recordRune(){if(!allowReference||!recordName.trim()||!strokes.length)return;updatePersonalRunes([...readLocal<RecordedRune[]>("euclidia.personalSigils.v1",[]),{id:crypto.randomUUID(),name:recordName.trim(),notes:recordNotes,strokes}]);setRecordFeedback("Rune recorded.");setRecordName("");setRecordNotes("");}
-  function recordSigil(asNew=false){if((scope==="player"&&!player&&!allowPreparation)||!recordName.trim()||!strokes.length)return;const key=player?"euclidia.savedSigils.v1":`${prefix}Sigils.v1`;const saved=readLocal<RecordedSpell[]>(key,[]);const existing=!asNew&&!player&&editing?saved.find(s=>s.id===editing.id):undefined;if(!asNew&&!player&&editing&&!existing){setRecordFeedback("This sigil no longer exists.");return;}const entry={...existing,id:existing?.id??crypto.randomUUID(),name:recordName.trim(),notes:recordNotes || (scope === "player" ? "" : existing?.notes ?? ""),diameter,strokes,temporalIndex:0,aperture:0};const next=existing?saved.map(s=>s.id===entry.id?entry:s):[...saved,entry];localStorage.setItem(key,JSON.stringify(next));if(!player)setPracticeSaved(next);setRecordFeedback("Sigil saved.");if(editing&&!player)finishEdit();else setRecordName("");setRecordNotes("");}
+  function recordSigil(asNew = false) {
+    if (!(asNew ? validSigil : canSaveSigil) || (scope === "player" && !player && !allowPreparation)) return;
+    const saved = readLocal<RecordedSpell[]>(sigilStorageKey, []);
+    const existing = !asNew && editing ? saved.find(sigil => sigil.id === editing.id) : undefined;
+    if (!asNew && editing && !existing) {
+      setRecordFeedback("This sigil no longer exists.");
+      return;
+    }
+    if (!asNew && (existing ? matchesSavedSigil(existing) : saved.some(matchesSavedSigil))) return;
+    const entry = {
+      ...existing, id: existing?.id ?? crypto.randomUUID(), name: sigilName, notes: sigilNotes,
+      diameter, strokes, temporalIndex: 0, aperture: 0,
+    };
+    const next = existing ? saved.map(sigil => sigil.id === entry.id ? entry : sigil) : [...saved, entry];
+    localStorage.setItem(sigilStorageKey, JSON.stringify(next));
+    setPracticeSaved(next);
+    setRecordFeedback("");
+    if (asNew) finishEdit();
+  }
   function recordSpell(){if(!recordName.trim())return;updateBook([...book,{id:crypto.randomUUID(),name:recordName.trim(),notes:recordNotes,diameter,strokes,temporalIndex,aperture}]);setRecordFeedback("Spell recorded.");setRecordName("");setRecordNotes("");}
   function openSpell(s:RecordedSpell){if(s.diameter!==diameter){setConfirmation({title:"This spell was recorded on a different Sigil diameter."});return;}const action=()=>{setHistory({...emptyHistory(),present:{strokes:s.strokes,temporalIndex:s.temporalIndex,aperture:s.aperture??0}});setStart(null);setMode("draw");setPage("Sigil");};if(strokes.length){setConfirmation({title:"Replace the current drawing?",action});return;}action();}
-
-  const recognizedLineCount =
-    Object.keys(
-      recognition.strokeColors
-    ).length;
 
   const unrecognizedLineCount =
     recognition.unrecognizedStrokeIndices.length;
@@ -590,8 +652,12 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
       {confirmation && <ConfirmDialog title={confirmation.title} confirmLabel={confirmation.action ? "Replace" : "OK"} onCancel={()=>setConfirmation(null)} onConfirm={()=>{const action=confirmation.action;setConfirmation(null);action?.();}}/>}
       {!player && <nav className="player-nav" aria-label="Practice workshops">{["Sigil Creation","Spell Creation"].map(t=><button key={t} className={workshop===t?"selected":""} onClick={()=>setWorkshop(t)}>{t}</button>)}</nav>}
       {player && <nav className="player-nav" inert={!!release} aria-label="Player pages">{["Sigil", ...(allowGrimoire ? ["Grimoire"] : []),  "Notes"].map(tab => <button key={tab} className={currentPage === tab ? "selected" : ""} aria-current={currentPage === tab ? "page" : undefined} onClick={()=>setPage(tab)}>{tab}</button>)}</nav>}
-      {!player && workshop==="Spell Creation" ? <SpellWorkshop scope={scope} preparedDrawing={preparedDrawing} onPreparedDrawingOpened={onPreparedDrawingOpened} connectionStageLimit={connectionStageLimit} allowPreparation={allowPreparation} allowSpellDuplication={allowSpellDuplication} onPreparedRegisteredSpell={onPreparedRegisteredSpell} feet={feetPerUnit} detailed={detailed} affinityElement={affinityElement} affinityMultiplier={affinityMultiplier}/> : player && currentPage !== "Sigil" ? <div className="player-subpage"><PlayerBook page={currentPage} book={book} onChange={updateBook} onOpen={openSpell} allowGrimoire={allowGrimoire} allowReference={allowReference} personalRunes={personalRunes} onRunesChange={updatePersonalRunes}/></div> : <div className={`rune-creator practice-page${player?"":" sigil-workshop"}`}>
-      {!player && <PracticeSigilLibrary scope={scope} onImport={()=>{setPracticeSaved(readLocal(`${prefix}Sigils.v1`,[]));setRunes(loadRunes())}} runes={runes} saved={practiceSaved} editingId={editing?.id} onEdit={editSigil} onChange={next=>{localStorage.setItem(`${prefix}Sigils.v1`,JSON.stringify(next));setPracticeSaved(next)}}/>}
+      {!player && workshop==="Spell Creation" ? <SpellWorkshop scope={scope} preparedDrawing={preparedDrawing} onPreparedDrawingOpened={onPreparedDrawingOpened} connectionStageLimit={connectionStageLimit} allowPreparation={allowPreparation} allowSpellDuplication={allowSpellDuplication} onPreparedRegisteredSpell={onPreparedRegisteredSpell} feet={feetPerUnit} elementConstants={elementConstants} affinityElement={affinityElement} affinityMultiplier={affinityMultiplier}/> : player && currentPage !== "Sigil" ? <div className="player-subpage"><PlayerBook page={currentPage} book={book} onChange={updateBook} onOpen={openSpell} allowGrimoire={allowGrimoire} allowReference={allowReference} personalRunes={personalRunes} onRunesChange={updatePersonalRunes}/></div> : <div className={`rune-creator practice-page${player?"":" sigil-workshop"}`}>
+      {!player && <PracticeSigilLibrary scope={scope} onImport={()=>{setPracticeSaved(readLocal(sigilStorageKey,[]));setRunes(loadRunes())}} runes={runes} saved={practiceSaved} editingId={editing?.id} onEdit={editSigil} onChange={next=>{
+        localStorage.setItem(sigilStorageKey, JSON.stringify(next));
+        setPracticeSaved(next);
+        if (editing && !next.some(sigil => sigil.id === editing.id)) finishEdit();
+      }}/>}
 
       {/* Casting workspace */}
 
@@ -658,10 +724,10 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
           </button>
         </div>
         {!player && <div className="rune-toolbar equilibrium-toolbar">
-          <button type="button" aria-pressed={!!help} onClick={toggleEquilibriumHelp}>
-            Equilibrium Help
+          <button type="button" aria-pressed={!!symmetryHelp} onClick={toggleSymmetryHelp}>
+            Symmetry
           </button>
-          {scope === "player" && <CastingCircleHelp topic="sigil" />}
+          <CastingCircleHelp topic="sigil" runes={runes} elementConstants={elementConstants} />
         </div>}
         </div>
 
@@ -682,7 +748,7 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
             onApertureChange={!player||release?undefined:v=>{setHistory(h=>h.present.aperture===v?h:{...checkpoint(h),present:{...h.present,aperture:v}});setStart(null);}}
             onTemporalIndexChange={!player||release ? undefined : changeTemporalIndex}
           >
-            {release ? <CastRelease {...release} diameter={diameter} onDone={()=>{clear();setRelease(null);}}/> : <MatrixDrawing
+            {release ? <CastRelease {...release} diameter={diameter} onDone={()=>{clear();setRelease(null);}}/> : <MatrixDrawing arrayControls={arrayControls}
               diameter={diameter}
               strokes={strokes}
               mode={mode}
@@ -691,22 +757,25 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
               onChange={changeStrokes}
               onStart={recordHistory}
               runeGroups={recognition.matches.map(match => match.strokeIndices)}
-              suggestedStrokes={help?.move?.preview}
+              suggestedStrokes={suggestedMove?.preview}
+              symmetryMidpoint={symmetryHelp ? evaluation.equilibriumScores.midpoint : undefined}
               strokeColors={
                 player ? {} : recognition.strokeColors
               }
             />}
           </CastingMatrix>
         </section>
+        <div className="sigil-array-actions" ref={setArrayControls} />
 
-        {player && <div className="player-actions" inert={!!release}>{allowReference && <button onClick={recordRune} disabled={!strokes.length || !recordName.trim()}><span aria-hidden="true">◇</span> Record Rune</button>}{allowGrimoire && <button onClick={()=>recordSigil()} disabled={!strokes.length || !recordName.trim()}>Save Sigil</button>}{allowGrimoire && <button onClick={recordSpell} disabled={!strokes.length || !recordName.trim()}><span aria-hidden="true">✧</span> Record Spell</button>}<button className="cast-action" onClick={cast} disabled={!strokes.length}><span aria-hidden="true">✦</span> Cast Spell</button></div>}
+        {player && <div className="player-actions" inert={!!release}>{allowReference && <button onClick={recordRune} disabled={!strokes.length || !recordName.trim()}><span aria-hidden="true">◇</span> Record Rune</button>}{allowGrimoire && <button onClick={()=>recordSigil()} disabled={!canSaveSigil}>Save Sigil</button>}{allowGrimoire && <button onClick={recordSpell} disabled={!canRecordDrawing}><span aria-hidden="true">✧</span> Record Spell</button>}<button className="cast-action" onClick={cast} disabled={!strokes.length}><span aria-hidden="true">✦</span> Cast Spell</button></div>}
         {!player && scope !== "player" && <div className="player-actions">
           <input className="practice-sigil-name" aria-label="Sigil name"
-            placeholder="Sigil name" value={recordName}
-            onChange={event => { setRecordName(event.target.value); setRecordFeedback(""); }} />
-          <button type="button" onClick={() => recordSigil()} disabled={!canRecordDrawing}>Save Sigil</button>
+            placeholder="Sigil name" value={displayedSigilName}
+            onBlur={() => setClearingSigilName(false)}
+            onChange={event => changeSigilName(event.target.value)} />
+          <button type="button" onClick={() => recordSigil()} disabled={!canSaveSigil}>Save Sigil</button>
           {editing && <>
-            <button type="button" onClick={() => recordSigil(true)} disabled={!canRecordDrawing}>Save as New Sigil</button>
+            <button type="button" onClick={() => recordSigil(true)} disabled={!validSigil}>Save as New Sigil</button>
             <button type="button" onClick={() => { finishEdit(); setRecordFeedback(""); }}>Cancel</button>
           </>}
           <small role="status">{recordFeedback}</small>
@@ -719,21 +788,22 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
         {separateNotes && (canRecordWorkshopRune || canSaveWorkshopSigil) && <form className="library-group inscription lab-notes"
           onSubmit={event => {
             event.preventDefault();
-            if (confirmation || !canRecordDrawing) return;
+            if (confirmation) return;
             if (canSaveWorkshopSigil) recordSigil();
             else recordRune();
           }}>
           <h3>Lab Notes</h3>
           <div className="lab-notes-fields">
-          <label>Name<input value={recordName} onChange={event => { setRecordName(event.target.value); setRecordFeedback(""); }} /></label>
+          <label>Name<input value={canSaveWorkshopSigil ? displayedSigilName : recordName}
+            onBlur={() => setClearingSigilName(false)} onChange={event => changeSigilName(event.target.value)} /></label>
           <label>Notes (optional)<textarea value={recordNotes} onChange={event => setRecordNotes(event.target.value)} rows={2} /></label>
           </div>
           <div className="registry-editor-actions">
-            {canSaveWorkshopSigil && <button type="submit" disabled={!canRecordDrawing}>Save Sigil</button>}
+            {canSaveWorkshopSigil && <button type="submit" disabled={!canSaveSigil}>Save Sigil</button>}
             {canRecordWorkshopRune && <button type={canSaveWorkshopSigil ? "button" : "submit"}
               onClick={canSaveWorkshopSigil ? recordRune : undefined} disabled={!canRecordDrawing}>Record Rune</button>}
             {editing && <>
-              {canSaveWorkshopSigil && <button type="button" onClick={() => recordSigil(true)} disabled={!canRecordDrawing}>Save as New Sigil</button>}
+              {canSaveWorkshopSigil && <button type="button" onClick={() => recordSigil(true)} disabled={!validSigil}>Save as New Sigil</button>}
               <button type="button" onClick={() => { finishEdit(); setRecordFeedback(""); }}>Cancel Edit</button>
             </>}
           </div>
@@ -747,37 +817,47 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
         if (release || confirmation || !strokes.length) return;
         if (allowGrimoire) recordSigil();
         else if (allowReference) recordRune();
-      })}><h2>Inscription</h2><label>Name<input value={recordName} onChange={e=>{setRecordName(e.target.value);setRecordFeedback("")}} placeholder="Name your spell or rune"/></label><label>Personal notes (optional)<textarea value={recordNotes} onChange={e=>setRecordNotes(e.target.value)} rows={3}/></label><small role="status">{recordFeedback}</small></section><section className="library-group"><h2>Manifestation</h2><p>{latest || "Cast a spell to reveal its manifestation."}</p>{lastManifestation&&<ManifestationPreview value={lastManifestation}/>}</section><h2>Casting History</h2>{casts.length===0&&<p>No spells cast yet.</p>}{casts.map(c=><article className="library-group" key={c.id}>{detailed && <small>{new Date(c.id).toLocaleString()}</small>}<p>{c.text.replace(/0 ft · Self/g,"Self")}</p></article>)}</aside> : <aside className="rune-library">
+      })}><h2>Inscription</h2><label>Name<input value={recordName} onChange={e=>{setRecordName(e.target.value);setRecordFeedback("")}} placeholder="Name your spell or rune"/></label><label>Personal notes (optional)<textarea value={recordNotes} onChange={e=>setRecordNotes(e.target.value)} rows={3}/></label><small role="status">{recordFeedback}</small></section><section className="library-group"><h2>Manifestation</h2><p>{latest || "Cast a spell to reveal its manifestation."}</p>{lastManifestation&&<ManifestationPreview value={lastManifestation}/>}</section><h2>Casting History</h2>{casts.length===0&&<p>No spells cast yet.</p>}{casts.map(c=><article className="library-group" key={c.id}><p>{c.text.replace(/0 ft · Self/g,"Self")}</p></article>)}</aside> : <aside className="rune-library">
 
 
         <div className="section-heading">
           <h2>Sigil Analysis</h2>
         </div>
 
-        {!evaluation.warnings.length && <section className="library-group">
-          <p>{elementalOutput(evaluation)}</p>
-          <p>Magical Equilibrium: {evaluation.equilibrium.toFixed(2)}</p>
-        </section>}
-        <section className="library-group"><p>Ink Cost: {Number(evaluation.ink.toFixed(2))} units</p></section>
-        {detailed && <section className="library-group">
-          <h2>Mathematical Analysis</h2>
-          <ElementThresholds elements={[evaluation.element]} />
-          {evaluation.element === "matter" && !evaluation.warnings.length &&
-            <MatterDensityCalculation effect={evaluation} />}
-          {evaluation.ink > 0 && <p>Ink cost: {evaluation.inkBreakdown.lines} rune strokes + {evaluation.inkBreakdown.innerCircle} inner circle + {evaluation.inkBreakdown.outerCircle} outer circle
-            {evaluation.inkBreakdown.discount > 0 && <> &minus; {evaluation.inkBreakdown.discount} stroke ink saved ({evaluation.inkBreakdown.discountPercent}%)</>}
-          </p>}
-          {evaluation.equilibriumScores.balance !== null && evaluation.equilibriumScores.symmetry !== null &&
-            <p>Ink balance: {(evaluation.equilibriumScores.balance * 100).toFixed(1)}%, ink symmetry: {(evaluation.equilibriumScores.symmetry * 100).toFixed(1)}%</p>}
-          <p>Base energy: {evaluation.baseEnergy}</p>
-          <p>Effective energy: {evaluation.baseEnergy} &times; {evaluation.affinity} = {evaluation.energy}</p>
-          <p>Net spread: {evaluation.spread}. Relative area: {evaluation.area}.</p>
-          <p>Intensity: energy &divide; relative area = {evaluation.energy} &divide; {evaluation.area} = {fmt(evaluation.intensity)}</p>
-          <p>Recognized lines: {recognizedLineCount}. Unrecognized lines: {unrecognizedLineCount}.</p>
-        </section>}
-        {/* Recognized runes */}
-
+        {evaluation.warnings.filter(warning => warning.startsWith("A sigil can contain")).map(warning =>
+          <p key={warning} role="alert">{warning}</p>)}
         <section className="library-group">
+          {!evaluation.warnings.length && elementalName && <h3>
+            {elementalName} Sigil
+          </h3>}
+          <dl className="manifestation-summary">
+            {!evaluation.warnings.length && <>
+              {evaluation.element === "water"
+                ? <><dt>Volume</dt><dd>{evaluation.energy < 0 && "Up to "}{fmt(waterGallons)} {waterGallons === 1 ? "gallon" : "gallons"}</dd></>
+                : evaluation.element === "air"
+                  ? <><dt>Volume</dt><dd>{airAmountLabel(evaluation.energy)}</dd><dt>Effect</dt><dd>{airNature(evaluation.energy)}</dd></>
+                : evaluation.element === "matter"
+                  ? <><dt>Mass</dt><dd>{matterMassLabel(evaluation.energy)}</dd>
+                    {evaluation.energy > 0 && <><dt>Density</dt><dd>{fmt(matterProperties(evaluation).density)} lb/ft³</dd></>}
+                    <dt>Effect</dt><dd>{matterEffect(evaluation.energy)}</dd></>
+                : evaluation.element === "ward"
+                  ? <><dt>Power</dt><dd>{fmt(Math.max(0, sigilEnergy))}</dd></>
+                  : <><dt>Power</dt><dd>{fmt(evaluation.element === "psychic" && Math.abs(evaluation.intensity) < DIRECT_DAMAGE_THRESHOLD ? 0 : sigilPower(evaluation.intensity))}</dd></>}
+              {!["water", "air", "matter", "ward"].includes(evaluation.element) && <><dt>Intensity</dt><dd>{fmt(evaluation.intensity)}</dd></>}
+              {evaluation.element === "water" && <><dt>Effect</dt><dd>{waterEffect(evaluation.energy)}</dd></>}
+              {evaluation.element === "heat" && <><dt>Effect</dt><dd>{evaluation.nature}</dd></>}
+              {evaluation.element === "ward" && evaluation.energy > 0 && evaluation.spread < 0 && evaluation.range === 0 &&
+                <><dt>Effect</dt><dd>Mental Ward</dd></>}
+              <dt>Spread</dt><dd>{fmt(evaluation.spread)}</dd>
+              {evaluation.element === "ward"
+                ? <><dt>Area of Effect</dt><dd>{wardBarrierLabel(evaluation.spread, evaluation.range)}</dd></>
+                : <><dt>Area of Effect</dt><dd>{sigilFootprint(evaluation.spread, evaluation.element).hexLabel}</dd></>}
+              <dt>Range</dt><dd>{evaluation.range} ft</dd>
+              <dt>Symmetry Score</dt><dd>{evaluation.equilibriumScores.score.toFixed(2)}</dd>
+            </>}
+            <dt>Ink</dt><dd>{fmt(strokes.length ? evaluation.ink : minimumSigilInk)} units{!strokes.length && " minimum"}</dd>
+          </dl>
+          {!evaluation.warnings.length && <SigilFootprintPreview spread={evaluation.spread} color={evaluation.color} range={evaluation.range} element={evaluation.element} />}
           <div className="library-group-heading">
             <h3>Recognized Runes</h3>
 
@@ -797,7 +877,7 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
           )}
 
           {Array.from(recognition.matches.reduce((groups, match) => {
-            const key = match.rune.category === "Modifier"
+            const key = isDisplacementRune(match.rune) ? "modifier:displacement" : match.rune.category === "Modifier"
               ? match.rune.id
               : match.rune.id + ":" + match.strokeIndices.join(",");
             const group = groups.get(key);
@@ -812,9 +892,28 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
               key={key}
               match={group.match}
               count={group.count}
+              variants={isDisplacementRune(group.match.rune) ? runes.filter(isDisplacementRune) : undefined}
             />
           ))}
         </section>
+
+        <details className="library-group calculations-disclosure">
+          <summary>Calculations</summary>
+          {evaluation.ink > 0 && <>
+            <p>Total Ink = Symmetry Bonus &times; (Elemental Ring + Modifier Ring + Brush Strokes)</p>
+            <p>Cost = {fmt(evaluation.inkBreakdown.multiplier)}({evaluation.inkBreakdown.innerCircle} + {evaluation.inkBreakdown.outerCircle} + {evaluation.inkBreakdown.lines}) = {fmt(evaluation.ink)}</p>
+          </>}
+          {!evaluation.warnings.length && <ElementScaleFormulas
+            element={evaluation.element}
+            net={evaluation.netAmplification}
+            spread={evaluation.spread}
+            signed={evaluation.canGoNegative}
+            energy={sigilEnergy}
+            constant={evaluation.outputConstant}
+            affinity={evaluation.affinity}
+            displacement={evaluation.range}
+          />}
+        </details>
 
         {/* Unrecognized geometry */}
 

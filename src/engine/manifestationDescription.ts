@@ -1,9 +1,10 @@
 import { connectionStage } from "./inscription";
 import { resolvePrismaticWard, resolveRefractingCloak, resolveWaterInteractions } from "./spellResolution";
 import { connectedGroups, interpret } from "./interpretation";
-import { fmt, matterProperties } from "./elementalLaws";
+import { airVolumeLabel, fmt, matterMassLabel, matterProperties } from "./elementalLaws";
 import { combatProfile } from "./combat";
 import type { PatternContext } from "./spellPatterns";
+import { pooledManifestation } from "./spellGeometry";
 
 const wardWords = {
   physical: { subject: "A magical barrier", incoming: "attacks" },
@@ -272,13 +273,16 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
       if (effect.intensity >= 5) return "You produce fire.";
       if (effect.intensity > 0) return "You warm the affected area.";
       if (effect.intensity < 0) return "You draw heat away, cooling the affected area.";
-      return "You create a comfortable thermal effect.";
+      return "No heat is added or removed.";
     case "water":
-      return effect.energy > 0 ? "You conjure water." : "This inscription produces no water.";
+      return effect.energy < 0 ? "You draw moisture out of the affected target or area."
+        : effect.energy > 0 ? "You conjure water." : "This inscription produces no water.";
     case "matter":
-      return "You conjure solid matter.";
+      return effect.energy > 0 ? "You conjure solid matter." : effect.energy < 0
+        ? `${matterMassLabel(effect.energy)} of solid matter is destroyed.` : "This inscription produces no solid matter.";
     case "air":
-      return effect.intensity > 0 ? "You generate a flow of air." : "This inscription produces no wind.";
+      return effect.energy < 0 ? `You remove air from the affected space. ${airVolumeLabel(effect.energy)}.`
+        : effect.energy > 0 ? "You conjure air in the affected space." : "The air remains unchanged.";
     case "light":
       if (effect.energy > 0) return context.projection + combat.movement === 0
         ? "You cause a target you touch to emit light." : "You create light.";
@@ -295,14 +299,14 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
       }
       return "This inscription leaves the ambient light unchanged.";
     case "force":
-      return "You exert magical force to impart motion or apply pressure.";
+      return effect.energy > 0 ? "You exert magical force to impart motion or apply pressure." : "This inscription exerts no force.";
     case "psychic":
-      return effect.intensity > 0 ? "You exert magical influence on the mind." : "This inscription produces no mental influence.";
+      return effect.intensity !== 0 ? "You exert magical influence on the mind." : "This inscription produces no mental influence.";
     case "vitality":
       if (effect.energy < 0) return "You sap vitality from a living target, causing plants to wilt or flesh to decay. The spell deals necrotic damage.";
       return combat.healing > 0 ? "You stimulate the target’s natural healing." : "This inscription provides no restorative Power.";
     case "ward":
-      return describeWard(context, combat);
+      return combat.defense > 0 ? describeWard(context, combat) : "This inscription provides no protection.";
     default:
       return undefined;
   }
@@ -322,6 +326,7 @@ export function finalManifestationTargets(context: PatternContext) {
 export function resolveManifestation(context: PatternContext) {
   const water = resolveWaterInteractions(context);
   const combat = combatProfile(context, undefined, water);
+  const pooled = pooledManifestation(context.effects, context.ids, context.links);
   const refractingSigils = new Set(water.flatMap(event =>
     event.kind === "refract" && event.frozen ? [event.source] : []));
   const waterStates = new Map<string, string>();
@@ -338,7 +343,9 @@ export function resolveManifestation(context: PatternContext) {
     invisibility: Boolean(resolveRefractingCloak(context, water)),
     refractingSigils,
     propelledWater: new Set(water.flatMap(event => event.kind === "propel" ? [event.target] : [])),
-    description: describeManifestation(context, combat, water),
+    description: pooled
+      ? describeManifestation({ ...context, effects: [pooled], ids: [context.ids[0]], links: [] }, combat, [])
+      : describeManifestation(context, combat, water),
     stages: describeManifestationStages(context, combat, water),
   };
 }

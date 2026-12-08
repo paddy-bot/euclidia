@@ -41,7 +41,8 @@ Euclidia should feel like an elegant magical manuscript and practical arcane wor
 - Keep fixed rune recognition, symmetric casting layouts, and uniform arrowheads. Increase the available space by shrinking all placed sigils equally for a crowded layout. Geometry rendering must preserve arrows, stages, saved geometry, and existing mathematical laws.
 - Use the final stage's valid receiving sigils for the Manifestation footprint and colors. Use registered names and authored descriptions as library metadata. Keep color and geometry independent of a spell's name.
 - Extend descriptions from existing elemental outcomes and computed Power. Separate narrative interpretation from combat mechanics. Use D&D as inspiration for situations and effects while keeping Euclidia's Power, duration, range, and ink rules.
-- Keep all detailed calculations under Show Calculations. Update the Lab's shared Interactions cheat sheet and DESIGN.md when an interaction or threshold changes.
+- Use the elemental scaling rules in DESIGN.md, including signed quadratic output for Air, Water, and Matter. The polar grid determines modifier capacity. Keep constants configurable per element and use the existing shared area when pooling compatible Heat.
+- Use collapsed Calculations sections in the Lab for both players and GMs. Show the formulas directly in the Element Scales guide. Keep live calculations out of instant casting. Update the Lab's shared Interactions cheat sheet and DESIGN.md when an interaction or threshold changes.
 - The player Character sheet tracks Health, Ink, Inventory, and Active Spells. Instant casts spend ink. Prepared casts consume one copy and also spend ink unless the copy was issued by the GM. Practice uses unlimited ink.
 
 ## Planned work

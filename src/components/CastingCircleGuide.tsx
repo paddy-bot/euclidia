@@ -3,7 +3,6 @@ import { castingCircleLayout } from "../engine/castingCircleLayout";
 import { SPELL_TEMPORAL_RADIUS } from "../engine/geometry";
 import { spellRingInk } from "../engine/ink";
 import { getGlowColor, loadRunes } from "../engine/runes";
-import CastingOrnaments from "./CastingOrnaments";
 import Lens from "./Lens";
 
 const accent = "var(--matrix-accent)";
@@ -13,11 +12,11 @@ const features = [
     anchor: [25, 220], badge: [14, 255] },
   { name: "Temporal lens", text: `Sets duration. Each 30-degree step costs ${spellRingInk(0, 1) - borderInk} ink. An empty lens is instantaneous. A full turn lasts 24 hours.`,
     anchor: [371, 113], badge: [414, 97] },
-  { name: "Aperture lens", text: `Sets the shape and spread. Each 30-degree step costs ${spellRingInk(30, 0) - borderInk} ink.`,
+  { name: "Aperture lens", text: `Sets the angle of coverage on the hex grid. Each 30-degree step costs ${spellRingInk(30, 0) - borderInk} ink.`,
     anchor: [376, 262], badge: [412, 285] },
   { name: "Sigils", text: "The center holds the elemental rune. The space around it holds modifiers.",
     anchor: [145, 288], badge: [145, 323] },
-  { name: "Connections", text: "The arrow points from the acting sigil to its target. The number of arrowheads gives the stage. An unmarked connection resolves with stage 1.",
+  { name: "Connections", text: "A crossbar marks the initial connection, which resolves at stage 1. The arrow points from the acting sigil to its target. The number of arrowheads gives the stage.",
     anchor: [199, 103], badge: [184, 146] },
 ];
 
@@ -32,14 +31,13 @@ export default function CastingCircleGuide() {
   return <section className="library-group casting-circle-guide">
     <h2>Anatomy of a Casting Circle</h2>
     <div className="casting-guide-layout">
-      <svg viewBox="-6 0 452 440" role="img" aria-label="Radial casting circle with two sigils and five numbered callouts">
+      <svg viewBox="-6 0 452 440" role="img" aria-label="Casting circle with two sigils and five numbered callouts">
         <defs>
           <marker id={marker} markerWidth="7" markerHeight="7" refX="4" refY="3" orient="auto">
             <path d="M0 0L4 3L0 6" fill="none" stroke={accent} strokeWidth="1" />
           </marker>
         </defs>
         <circle cx={220} cy={220} r={195} fill="none" stroke={accent} />
-        <CastingOrnaments family="radial" />
         <Lens radius={SPELL_TEMPORAL_RADIUS} value={270} label="Temporal lens" thick color={accent} />
         <Lens radius={162} value={120} label="Aperture lens" color={accent} />
         <path d={route(left, right).path} fill="none" stroke={accent} strokeWidth="1.8" markerMid={`url(#${marker})`} />

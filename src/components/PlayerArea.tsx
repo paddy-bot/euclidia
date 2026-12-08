@@ -4,6 +4,7 @@ import Practice from "./Practice";
 import PlayerBook, { readLocal, type RecordedSpell, type RecordedRune } from "./PlayerBook";
 import SpellWorkshop from "./SpellWorkshop";
 import SpellPreview from "./SpellPreview";
+import SpellbookLibrary from "./SpellbookLibrary";
 import { TransferIcon } from "./LibraryTransfer";
 import { exportGrimoireSpells, parsePreparedGrant } from "../engine/grimoireTransfer";
 import type { GameSettings } from "../settings/game";
@@ -122,10 +123,14 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
     <div className="role-section"><CharacterSheet maxInk={settings.maxInk} /></div>
   </div>;
 
+  if (section === "library") return <div className="role-dashboard" data-section={section}>
+    <div className="role-section"><SpellbookLibrary /></div>
+  </div>;
+
   return <div className="role-dashboard" data-section={section}>
     {showLab ? <Practice scope="player" onPreparedRegisteredSpell={() => onSectionChange("book")} allowPreparation={settings.allowGrimoire} allowSpellDuplication={settings.allowSpellDuplication} allowReference={settings.allowReference}
       diameter={settings.matrixDiameter} feetPerUnit={settings.feetPerUnit} connectionStageLimit={settings.playerConnectionStageLimit}
-      detailed={settings.showDetailedSpellData} affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} />
+      affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} elementConstants={settings.elementConstants} />
     : <div className="role-section">
       <PlayerBook page="Grimoire" book={book}
         onChange={next => { setBook(next); localStorage.setItem("euclidia.grimoire.v1", JSON.stringify(next)); }}
@@ -158,7 +163,7 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
                   onCast: () => void cast(inspected.id),
                 }}
                 connectionStageLimit={settings.playerConnectionStageLimit} feet={settings.feetPerUnit}
-                detailed={settings.showDetailedSpellData} affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} />
+                affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} elementConstants={settings.elementConstants} />
             </section>}
           <section className="grimoire-page grimoire-index" aria-label="Spell index">
             <div className="section-heading library-transfer-heading">

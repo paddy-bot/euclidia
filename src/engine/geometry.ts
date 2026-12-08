@@ -18,11 +18,21 @@ export const TEMPORAL_RADIUS = 194;
 export const SPELL_TEMPORAL_RADIUS = 186;
 export const OUTER_RADIUS = 207;
 
+export const MODIFIER_RING_COUNT = 2;
+export const LEGACY_MODIFIER_RING_COUNT = 3;
+// Expand the visible grid while keeping stored stroke coordinates stable.
+export const SIGIL_GRID_DISPLAY_SCALE = 4.75 / 3.75;
+
 export function getRingLayout(_diameter: number) {
-  const c = {e:1,m:3,n:18};
+  return ringLayout(MODIFIER_RING_COUNT);
+}
+
+function ringLayout(modifierRings: number) {
+  const c = {e:1,m:modifierRings,n:18};
   // Uniform radial pitch, with 25% extra clearance across the dividing circle.
   const extra = 0.25;
-  const pitch = MATRIX_RADIUS / (c.e + c.m + extra + 0.5);
+  // Retain the original vertex coordinates for the two remaining rings.
+  const pitch = MATRIX_RADIUS / (c.e + LEGACY_MODIFIER_RING_COUNT + extra + 0.5);
   const boundary = (c.e + (1 + extra)/2)*pitch;
   return { ...c, boundary,
     elementRadii: Array.from({length:c.e}, (_,i)=>(i+1)*pitch),
@@ -30,8 +40,16 @@ export function getRingLayout(_diameter: number) {
 }
 
 export function generateMatrixPoints(diameter: number): MatrixPoint[] {
+  return generatePolarPoints(diameter, MODIFIER_RING_COUNT);
+}
+
+export function generateLegacyRuneTemplatePoints(diameter: number): MatrixPoint[] {
+  return generatePolarPoints(diameter, LEGACY_MODIFIER_RING_COUNT);
+}
+
+function generatePolarPoints(diameter: number, modifierRings: number): MatrixPoint[] {
   const points: MatrixPoint[] = [{id: "0,0", x: 0, y: 0}];
-  const layout = getRingLayout(diameter);
+  const layout = ringLayout(modifierRings);
   const spacing = getGridSpacing(diameter);
   const clean = (v:number) => Math.round(v*1e10)/1e10;
   function ring(radius:number, count:number, offset:number, prefix:string) {

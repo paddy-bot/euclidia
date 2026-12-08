@@ -1,4 +1,4 @@
-﻿import { useRef, useState, type ChangeEvent } from "react";
+﻿import { useRef, useState, type ReactNode, type ChangeEvent } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import {
   applyLibraryImport, exportLibrary, parseLibrary, planLibraryImport, planSpellDescriptionUpdate,
@@ -7,16 +7,19 @@ import {
 
 type Props = {
   heading: string;
+  headingAction?: ReactNode;
   kind: Exclude<LibraryKind, "all">;
   scope?: SigilScope;
   combined?: boolean;
   importOnly?: boolean;
+  bookId?: string;
+  canExport?: boolean;
   onImport: () => void;
 };
 
-const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells" };
+const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells", books: "Spellbooks" };
 
-export default function LibraryTransfer({ heading, kind, scope, combined = false, importOnly = false, onImport }: Props) {
+export default function LibraryTransfer({ heading, headingAction, kind, scope, combined = false, importOnly = false, bookId, canExport = true, onImport }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<ReturnType<typeof planLibraryImport> | null>(null);
   const [descriptionUpdate, setDescriptionUpdate] = useState<ReturnType<typeof planSpellDescriptionUpdate>>();
@@ -33,12 +36,13 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     setMessage("");
     setError("");
     try {
-      const library = exportLibrary(localStorage, selection, scope);
+      const library = exportLibrary(localStorage, selection, scope, bookId);
       const blob = new Blob([JSON.stringify(library, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `euclidia-${selection === "all" ? "magical-libraries" : selection}.json`;
+      const bookName = bookId && library.books?.[0]?.name.trim().replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase();
+      link.download = `euclidia-${bookName || (selection === "all" ? "magical-libraries" : selection)}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -82,7 +86,7 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     try {
       applyLibraryImport(localStorage, pending);
       onImport();
-      setMessage(pending.summary.map(row => `${row.label}: ${row.added} added, ${row.identical} already present.`).join(" "));
+      setMessage(pending.summary.map(row => `${row.label}: ${row.added} added, ${row.identical} already present.${row.updated ? ` ${row.updated} updated.` : ""}`).join(" "));
     } catch (cause) { reportError(cause); }
   }
 
@@ -97,17 +101,18 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
   }
 
   const importLabel = playerLibrary ? "Import Magical Library" : `Import ${labels[kind]}${combined ? " or All Libraries" : ""}`;
-  const exportLabel = `Export ${labels[kind]}`;
+  const exportLabel = bookId ? "Export selected spellbook" : `Export ${labels[kind]}`;
 
   return <div className="library-transfer">
     <div className="section-heading library-transfer-heading">
       <h2>{heading}</h2>
       <div className="library-transfer-actions">
+        {headingAction}
         <input ref={input} type="file" accept=".json,application/json" hidden onChange={read} />
         <button type="button" title={importLabel} aria-label={importLabel} disabled={reading} onClick={() => input.current?.click()}>
           <TransferIcon direction="import" />
         </button>
-        {!importOnly && <button type="button" title={exportLabel} aria-label={exportLabel} onClick={() => download(kind)}>
+        {!importOnly && <button type="button" title={exportLabel} aria-label={exportLabel} disabled={!canExport} onClick={() => download(kind)}>
           <TransferIcon direction="export" />
         </button>}
         {combined && !importOnly && <button type="button" title="Export All Libraries" aria-label="Export All Libraries" onClick={() => download("all")}>
@@ -125,12 +130,14 @@ export default function LibraryTransfer({ heading, kind, scope, combined = false
     </ConfirmDialog>}
     {pending && <ConfirmDialog title="Merge magical library?" confirmLabel="Merge" onCancel={() => setPending(null)} onConfirm={merge}>
       <table className="library-merge-summary">
-        <thead><tr><th scope="col">Library</th><th scope="col">New</th><th scope="col">Already present</th></tr></thead>
+        <thead><tr><th scope="col">Library</th><th scope="col">New</th><th scope="col">Already present</th>
+          {pending.summary.some(row => row.updated) && <th scope="col">Updated</th>}</tr></thead>
         <tbody>{pending.summary.map(row => (
           <tr key={row.label}>
             <th scope="row">{row.label}</th>
             <td>{row.added}</td>
             <td>{row.identical}</td>
+            {pending.summary.some(row => row.updated) && <td>{row.updated ?? 0}</td>}
           </tr>
         ))}</tbody>
       </table>

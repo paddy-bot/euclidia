@@ -66,6 +66,13 @@ export function castingCircleLayout<T extends { id: string }>(parts: T[]) {
     const marks = Array.from({ length: arrowCount }, (_, index) =>
       midpoint + (index - (arrowCount - 1) / 2) * spacing);
     const length = curved ? arcRadius * delta : Math.hypot(dx, dy);
+    const middle = point(midpoint);
+    const before = point(midpoint - .001), after = point(midpoint + .001);
+    const tangent = Math.atan2(after.y - before.y, after.x - before.x);
+    const crossX = 4 * Math.sin(tangent), crossY = 4 * Math.cos(tangent);
+    const crossbarPath = arrowCount === 0
+      ? `M${middle.x + crossX} ${middle.y - crossY}L${middle.x - crossX} ${middle.y + crossY}`
+      : "";
     const arrowPath = marks.map(mark => {
       const tip = point(mark);
       const ahead = point(mark + .001);
@@ -78,6 +85,7 @@ export function castingCircleLayout<T extends { id: string }>(parts: T[]) {
     }).join(" ");
     return {
       arrowPath,
+      crossbarPath,
       path: pathThrough([0, ...marks, 1]),
       hitPath: pathThrough([reciprocal ? .5 : 0, 1]),
       length,

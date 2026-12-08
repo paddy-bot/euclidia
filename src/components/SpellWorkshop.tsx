@@ -1,12 +1,15 @@
+import MatrixOrnaments from "./MatrixOrnaments";
+import { hexPolygon, hexWidth, wardHexBoundary } from "../engine/hexGrid";
+import type { ElementConstants } from "../engine/elementalLaws";
 import MatrixDrawing, { type DrawingMode } from "./MatrixDrawing";
 import { SigilDrawing, SigilThumbnail } from "./SigilDrawing";
 import CastingCircleHelp from "./CastingCircleHelp";
 import { describeMatterProjectiles, resolveManifestation } from "../engine/manifestationDescription";
 import { resolveRefractingCloak } from "../engine/spellResolution";
 import { castInstantSpell, prepareSpell, wasDraftPrepared, withPreparedSpellLock, type PreparedSpell } from "../engine/preparedSpells";
-import CastingOrnaments from "./CastingOrnaments";
 import { castingCircleLayout } from "../engine/castingCircleLayout";
-import LibraryTransfer from "./LibraryTransfer";
+import SigilLibraryGroups from "./SigilLibraryGroups";
+
 import { inscriptionKey, type Inscription } from "../engine/inscription";
 import { castingLimits, complexityIssue, type CastingMode } from "../engine/castingPolicy";
 import { openRegisteredInscription, replaceRegisteredInscription } from "../engine/registeredDraft";
@@ -15,15 +18,17 @@ import {RegistryEditor, SubmissionEditor} from "./SpellRegistry";
 import {candidateRules,type Rule} from "../engine/spellRecognition";
 import Lens from "./Lens";
 import {spellInk} from "../engine/ink";
-import {matterProperties, fmt,isSelfWard,originDistance} from "../engine/elementalLaws";
+import {airAmountLabel,airNature,airVolumeLabel,elementalOutput,matterProperties, fmt,isSelfWard,originDistance,lightNature,movementDistance,matterEffect,matterMassLabel,thermalNature,wardDirectionCount,waterEffect} from "../engine/elementalLaws";
+import { thermalColor } from "../engine/thermalColor";
 import {loadRegistry, recognizeSpell, saveRegistry, type RegisteredSpell} from "../engine/spellRecognition";
 import {connectedGroups,interpret} from "../engine/interpretation";
-import {useState,useRef,useEffect,useMemo} from "react";
-import {roundDistance,formatDistance,gridStep} from "../engine/gameplayScale";
+import {Fragment,useState,useRef,useEffect,useMemo} from "react";
+import {formatDistance} from "../engine/gameplayScale";
 import { SpellThresholds } from "./CalculationTables";
-import {pooledManifestationArea, spellGeometry} from "../engine/spellGeometry";
+import {manifestationHexes, manifestationOutlines, pooledManifestation} from "../engine/spellGeometry";
+import { sigilFootprint, targetsMaterialByFootprint } from "../engine/sigilFootprint";
 import {readLocal,type RecordedSigil} from "./PlayerBook";
-import {generateMatrixPoints, getGridSpacing, MATRIX_CENTER, MATRIX_RADIUS, SPELL_TEMPORAL_RADIUS} from "../engine/geometry";
+import {generateMatrixPoints, getGridSpacing, MATRIX_CENTER, MATRIX_RADIUS, SIGIL_GRID_DISPLAY_SCALE, SPELL_TEMPORAL_RADIUS} from "../engine/geometry";
 import {durations,evaluate} from "../engine/evaluation";
 import {recognizeRunes} from "../engine/recognition";
 import {loadRunes, type RunePoint} from "../engine/runes";
@@ -41,7 +46,7 @@ type PreparedCastControls = {
   onCast: () => void;
 };
 
-export default function SpellWorkshop({scope="practice",allowPreparation=false,allowSpellDuplication=false,onPreparedRegisteredSpell,onPreparedSpell,instantSigilCapacity,instantMaxInk=1000,onInstantCast,diameter=5,draftKey,preparedCast,preparedDrawing,onPreparedDrawingOpened,connectionStageLimit,detailed=false,feet=5,affinityElement="",affinityMultiplier=1}:{scope?:"practice"|"player"|"dm";allowPreparation?:boolean;allowSpellDuplication?:boolean;onPreparedRegisteredSpell?:()=>void;onPreparedSpell?:()=>void;instantSigilCapacity?:number;instantMaxInk?:number;onInstantCast?:(spell:PreparedSpell)=>void;diameter?:number;draftKey?:string;preparedCast?:PreparedCastControls;preparedDrawing?:Inscription;onPreparedDrawingOpened?:()=>void;connectionStageLimit?:number;detailed?:boolean;feet?:number;affinityElement?:string;affinityMultiplier?:number}){
+export default function SpellWorkshop({scope="practice",allowPreparation=false,allowSpellDuplication=false,onPreparedRegisteredSpell,onPreparedSpell,instantSigilCapacity,instantMaxInk=1000,onInstantCast,diameter=5,draftKey,preparedCast,preparedDrawing,onPreparedDrawingOpened,connectionStageLimit,elementConstants,feet=5,affinityElement="",affinityMultiplier=1}:{scope?:"practice"|"player"|"dm";allowPreparation?:boolean;allowSpellDuplication?:boolean;onPreparedRegisteredSpell?:()=>void;onPreparedSpell?:()=>void;instantSigilCapacity?:number;instantMaxInk?:number;onInstantCast?:(spell:PreparedSpell)=>void;diameter?:number;draftKey?:string;preparedCast?:PreparedCastControls;preparedDrawing?:Inscription;onPreparedDrawingOpened?:()=>void;connectionStageLimit?:number;elementConstants?:ElementConstants;feet?:number;affinityElement?:string;affinityMultiplier?:number}){
  const instant = instantSigilCapacity !== undefined;
  const inspectingPrepared = !!preparedCast;
  const compactCasting = instant || inspectingPrepared;
@@ -169,11 +174,8 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
  const n=parts.length;
  const {positioned,radius,outer,endpoint,route}=castingCircleLayout(parts);
  const drawingSlot = positioned.find(part => part.id === drawingSigil);
- const drawingScale = radius / MATRIX_RADIUS;
- const d=0,c=0,rectified=family==='rectilinear';
- const baseGeometry=spellGeometry(d,c,angle,feet,rectified);
- const g=baseGeometry;
- const shape=rectified&&angle===30?'Square beam':g.rect?g.rect.kind:angle===0?'Point':angle===30?'Cone':angle===180?'Hemisphere':angle===360?(rectified?'Cube':'Sphere'):angle<180?'Cone':'Spherical sector';
+ const drawingScale = radius / MATRIX_RADIUS * SIGIL_GRID_DISPLAY_SCALE;
+ const shape = angle === 0 ? "Point" : angle === 360 ? "Hex area" : "Directional hex area";
  function add(sigil: RecordedSigil) {
    if (replacementId) {
      rememberEdit();
@@ -206,50 +208,113 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
 
 
 
- const effects=useMemo(()=>{const base=parts.map(p=>evaluate(recognition.get(p.sigil)!,p.sigil.strokes,0,p.sigil.diameter,feet));const pure=base.length>0&&base.every(e=>e.element===affinityElement&&!e.warnings.length);return parts.map(p=>evaluate(recognition.get(p.sigil)!,p.sigil.strokes,0,p.sigil.diameter,feet,0,pure?affinityElement:"",affinityMultiplier));},[parts,recognition,feet,affinityElement,affinityMultiplier]);
+ const effects=useMemo(()=>{const base=parts.map(p=>evaluate(recognition.get(p.sigil)!,p.sigil.strokes,0,p.sigil.diameter,feet,0,"",1,elementConstants));const pure=base.length>0&&base.every(e=>e.element===affinityElement&&!e.warnings.length);return parts.map(p=>evaluate(recognition.get(p.sigil)!,p.sigil.strokes,0,p.sigil.diameter,feet,0,pure?affinityElement:"",affinityMultiplier,elementConstants));},[parts,recognition,feet,affinityElement,affinityMultiplier,elementConstants]);
  const ink=spellInk({ parts, links: visibleLinks, angle, time, family }, effects.map(effect => effect.ink));
 
- const renderGeometry=(effect:typeof effects[number],groupProjection:number,overlays:typeof effects=[effect],travel=0)=>{
- const g=spellGeometry(0,0,angle,feet,rectified,effect.area);
- const colors=[...new Set([effect].filter(e=>e.energy!==0&&!e.warnings.length).map(e=>e.color))];
- const color=colors.length===1?colors[0]:gold;
- const projection=groupProjection+travel;
- const touch = projection === 0 && (effect.element !== "ward" || angle > 0);
- const round=roundDistance;
- const reach=round(g.radius), width=round(g.rect?.width??5), depth=round(g.rect?.depth??g.radius), height=round(g.rect?.height??5);
- const centered=angle===360, t=angle*Math.PI/360;
- const left=angle===0?projection:rectified?(centered?projection-depth/2:angle>=180?projection-(depth-width/2):projection):projection-(angle>180?reach:0);
- const right=projection+(angle===0?0:rectified?(centered?depth/2:angle>=180?width/2:depth):reach);
- const half=angle===0?0:rectified?width/2:reach;
- const xmin=Math.min(-5,5*Math.floor(left/5)-5),xmax=Math.max(10,5*Math.ceil(right/5)+5),ymax=Math.max(10,5*Math.ceil(half/5)+5);
- const scale=Math.min(210/(xmax-xmin),160/(2*ymax)), X=(x:number)=>120+(x-(xmin+xmax)/2)*scale,Y=(y:number)=>95-y*scale;
- const ox=X(projection),oy=Y(0);
- const miles=Math.max(reach,width,depth,height,projection)>=5280;
- const step=gridStep(Math.max(xmax-xmin,2*ymax),miles);
- const ticks=(lo:number,hi:number)=>Array.from({length:Math.max(0,Math.floor(hi/step)-Math.ceil(lo/step)+1)},(_,i)=>(Math.ceil(lo/step)+i)*step);
- const fmt=(v:number)=>formatDistance(v,miles);
- const unit=miles?'mi':'ft';
- const label=(v:number)=>Number((v/(miles?5280:1)).toFixed(2)).toLocaleString('en-US');
- const wardDescription = angle === 0
-   ? isSelfWard(angle,groupProjection,travel) ? "A mental ward on the caster" : "A ward at the destination"
-   : rectified ? angle === 360 ? "An enclosing square ward"
-   : angle > 180 ? "A three-sided ward"
-   : `A ${fmt(width)} wide barrier`
-   : angle === 360 ? "A ward dome"
-   : `A curved ward covering ${angle} degrees`;
- const description=effect.element==="ward" ? wardDescription : touch && angle === 0 ? "Affects a target you touch" : angle===0?'Affects the '+(travel?'destination':groupProjection?'displaced point':'target'):rectified?(angle===30?`A ${fmt(width)} wide beam extending ${fmt(depth)}`:g.rect?.factor===1/3?`A square pyramid extending ${fmt(depth)} with a ${fmt(width)} wide base`:width===depth&&depth===height?`A ${fmt(width)} cube`:`A ${label(width)} × ${label(depth)} × ${label(height)} ${unit} ${shape.toLowerCase()}`):angle===360?`A sphere with a ${fmt(reach)} radius`:angle===180?`A hemisphere with a ${fmt(reach)} radius`:`A ${angle}° ${shape.toLowerCase()} extending ${fmt(reach)}`;
- return <>{(!touch || angle > 0) && <svg viewBox="0 0 240 205" width="100%" style={{display:'block',maxHeight:280,flexShrink:0}} aria-label="Manifestation coordinate plane"><g stroke={gold} strokeWidth=".5" opacity=".25">{ticks(xmin,xmax).map(x=><line key={x} x1={X(x)} x2={X(x)} y1={Y(-ymax)} y2={Y(ymax)}/>)}{ticks(-ymax,ymax).map(y=><line key={y} x1={X(xmin)} x2={X(xmax)} y1={Y(y)} y2={Y(y)}/>)}</g><g stroke={gold} opacity=".65"><line x1={X(xmin)} x2={X(xmax)} y1={oy} y2={oy}/><line x1={X(0)} x2={X(0)} y1={Y(-ymax)} y2={Y(ymax)}/></g>{[...overlays].sort((a,b)=>b.area-a.area).map((e,i)=>{const z=spellGeometry(0,0,angle,feet,rectified,e.area),r=round(z.radius)*scale,w=round(z.rect?.width??5)*scale,d=round(z.rect?.depth??z.radius)*scale;if(e.element==="ward"){
-   const panelX=angle>=180?w/2:d;
-   const rearX=panelX-d;
-   return <g key={i} transform={`translate(${ox} ${oy})`} stroke={e.color} strokeWidth="2.5" fill="none">
-     {angle===0?<circle r="6"/>:rectified?(angle===360?<rect x={-w/2} y={-w/2} width={w} height={w}/>
-       :angle>180?<path d={`M${rearX} ${-w/2}H${panelX}V${w/2}H${rearX}`}/>
-       :<line x1={panelX} x2={panelX} y1={-w/2} y2={w/2}/>)
-       :angle===360?<circle r={r}/>
-       :<path d={`M${r*Math.cos(t)} ${-r*Math.sin(t)} A${r} ${r} 0 ${angle>180?1:0} 1 ${r*Math.cos(t)} ${r*Math.sin(t)}`}/>}
-   </g>;
- }
- return <g key={i} transform={`translate(${ox} ${oy})`} stroke={e.color} fill={e.color} fillOpacity=".18" strokeWidth="1.4">{angle===0?<circle r="3"/>:rectified?(z.rect?.factor===1/3?<path d={`M0 0L${d} ${-w/2}L${d} ${w/2}Z`}/>:<rect x={centered?-d/2:angle>=180?-(d-w/2):0} y={-w/2} width={d} height={w}/>):angle===360?<circle r={r}/>:<path d={`M0 0L${r*Math.cos(t)} ${-r*Math.sin(t)} A${r} ${r} 0 ${angle>180?1:0} 1 ${r*Math.cos(t)} ${r*Math.sin(t)}Z`}/>}</g>})}{groupProjection>0&&<line x1={X(0)} x2={X(groupProjection)} y1={oy} y2={oy} stroke={gold} strokeDasharray="4 3"/>}{travel>0&&<g stroke={gold} fill="none"><path d={`M${X(groupProjection)} ${oy}H${ox}m-6 -4l6 4l-6 4`}/></g>}<circle cx={X(0)} cy={oy} r="3" fill={gold}/><circle cx={ox} cy={oy} r="2" fill={color}/><g fill="var(--text-secondary)" fontSize="8" textAnchor="middle">{ticks(xmin,xmax).filter((_,i)=>i%Math.max(1,Math.ceil(46/(step*scale)))===0).map(x=><text key={x} x={X(x)} y={Y(-ymax)+10}>{label(x)}</text>)}<text x="120" y="198">{step===5?'5 × 5 ft grid':`${fmt(step)} grid (zoomed out)`} · overhead view</text>{!touch && <text x={X(0)} y={oy-6}>Caster</text>}</g></svg>}<p><strong>{description}</strong></p>{groupProjection>0&&<p>Origin displaced {fmt(groupProjection)} from caster.</p>}{travel>0&&<p>Travel distance: {fmt(travel)} (direction chosen at casting).</p>}</>;};
+ const renderGeometry = (effect: typeof effects[number], groupProjection: number,
+   overlays: readonly (typeof effects[number] & { footprintHexCount?: number })[] = [effect], travel = 0, targetsByTouch = false) => {
+   const projection = groupProjection + travel;
+   const step = 5;
+   const originColumn = Math.round(projection / step);
+   const halfAngle = angle * Math.PI / 360;
+   const hasWard = overlays.some(overlay => overlay.element === "ward");
+   const wardDirections = wardDirectionCount(angle);
+   const footprints = overlays.map(overlay => {
+     const hexes = overlay.footprintHexCount ?? sigilFootprint(overlay.spread, overlay.element).hexCount;
+     const cells = manifestationHexes(Math.max(1, hexes), overlay.element === "ward" ? 360 : angle);
+     const column = overlay.element === "ward"
+       ? (movementDistance(overlay.projection) + travel) / step : originColumn;
+     return { overlay, hexes, cells, column };
+   });
+   const affected = footprints.flatMap(footprint => footprint.cells);
+   const columns = footprints.flatMap(({ cells, column }) => cells.map(({ q, r }) => column + q + r / 2));
+   const left = Math.min(0, originColumn, ...columns) - 1;
+   const right = Math.max(0, originColumn, ...columns) + 1;
+   const rows = Math.max(...affected.map(({ r }) => Math.abs(r))) + 1;
+   const scale = Math.min(210 / (right - left + 1), 84 / (rows * 1.5 / hexWidth + 1));
+   const hexSize = scale / hexWidth;
+   const x = (column: number) => 120 + (column - (left + right) / 2) * scale;
+   const y = (row: number) => 92 + 1.5 * row * hexSize;
+   const originX = x(originColumn);
+   const transform = (q: number, r: number) => `translate(${x(q + r / 2)} ${y(r)}) scale(${hexSize})`;
+   const cells: { q: number; r: number; key: string }[] = [];
+   if (scale >= 3) {
+     for (let r = -rows; r <= rows; r++) {
+       for (let q = Math.ceil(left - r / 2); q <= Math.floor(right - r / 2); q++) {
+         cells.push({ q, r, key: `${q}:${r}` });
+       }
+     }
+   }
+   const hexes = Math.max(...footprints.map(footprint => footprint.hexes));
+   const coverageLabel = `${wardDirections} ${wardDirections === 1 ? "direction" : "directions"} covered`;
+   const touch = projection === 0 && !hexes;
+   const apertureRadius = Math.max(10, Math.min(22, hexSize * 0.8));
+   const apertureX = apertureRadius * Math.cos(halfAngle);
+   const apertureY = apertureRadius * Math.sin(halfAngle);
+   const viewHalfWidth = Math.max(
+     (right - left + 1) * scale / 2,
+     Math.abs(x(0) - 120) + 14,
+     Math.abs(originX - 120) + (angle > 0 && !hasWard ? apertureRadius : 0),
+   ) + 6;
+   const viewHalfHeight = Math.max(31, (1.5 * rows + 1) * hexSize);
+   const viewTop = y(0) - viewHalfHeight - 5;
+   const captionY = y(0) + viewHalfHeight + 11;
+   const scaleLabelY = captionY + (hasWard || angle > 0 ? 11 : 0);
+   const miles = projection >= 5280;
+   const fmtDistance = (distance: number) => formatDistance(distance, miles);
+   const description = effect.element === "ward"
+     ? !hexes
+       ? isSelfWard(angle, groupProjection, travel) ? "A mental ward on the caster"
+         : projection === 0 ? "A directional ward on the caster" : "A ward at the destination"
+       : wardDirections === 6 ? "An enclosing ward along the hex perimeter" : "Ward on the affected hexes"
+     : hexes ? `Affects ${hexes} ${hexes === 1 ? "hex" : "hexes"}`
+       : touch ? (targetsByTouch ? "Affects the touched target" : "Affects the caster") : "Affects the destination";
+
+   return <>
+     <svg viewBox={`${120 - viewHalfWidth} ${viewTop} ${2 * viewHalfWidth} ${scaleLabelY + 5 - viewTop}`}
+       width="100%" style={{ display: "block", maxHeight: hasWard ? 480 : 560 }} role="img"
+       aria-label={`Manifestation hex grid, ${hasWard ? coverageLabel : `${angle} degree aperture`}, ${hexes ? `${hexes} affected hexes` : "point effect"}`}>
+       <g fill="none" stroke={gold} strokeWidth=".5" opacity=".25">
+         {cells.map(({ q, r, key }) => <polygon key={key} points={hexPolygon} transform={transform(q, r)} vectorEffect="non-scaling-stroke" />)}
+       </g>
+       {footprints.sort((a, b) => b.hexes - a.hexes).map(({ overlay, hexes, cells: footprint, column }, index) => {
+         if (overlay.element === "ward" && hexes > 0) {
+           const boundary = wardHexBoundary(footprint, wardDirections);
+           return boundary.length > 1 && <polyline key={index} points={boundary.map(point => point.join(",")).join(" ")}
+             transform={`translate(${x(column)} ${y(0)}) scale(${hexSize})`} fill="none"
+             stroke={overlay.color} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />;
+         }
+         return <g key={index} stroke={overlay.color}>
+           {footprint.map(({ q, r }) => {
+             const key = `${q}:${r}`;
+             const position = transform(q + column, r);
+             return hexes ? <polygon key={key} points={hexPolygon} transform={position}
+               fill={overlay.color} fillOpacity=".18" strokeWidth="1" vectorEffect="non-scaling-stroke" /> : null;
+           })}
+         </g>;
+       })}
+       {groupProjection > 0 && <path d={`M${x(0)} 92H${x(groupProjection / step)}`} stroke={gold} strokeDasharray="4 3" />}
+       {travel > 0 && <path d={`M${x(groupProjection / step)} 92H${originX}m-6 -4l6 4l-6 4`} stroke={gold} fill="none" />}
+       {angle > 0 && !hasWard && <g transform={`translate(${originX} 92)`} stroke={gold} fill="none" strokeDasharray="3 2">
+         {angle === 360
+           ? <circle r={apertureRadius} />
+           : <path d={`M0 0L${apertureX} ${-apertureY}A${apertureRadius} ${apertureRadius} 0 ${angle > 180 ? 1 : 0} 1 ${apertureX} ${apertureY}Z`} />}
+       </g>}
+       <circle cx={x(0)} cy={92} r="3" fill={gold} />
+       {footprints.map(({ overlay, column }, index) =>
+         <circle key={index} cx={x(column)} cy={92} r="2" fill={overlay.color} />)}
+       <g fill="var(--text-secondary)" fontSize="8" textAnchor="middle">
+         <text x="120" y={scaleLabelY}>{fmtDistance(step)} per hex &middot; overhead view</text>
+         <text x={x(0)} y={projection === 0 && angle > 0 ? 62 : 86}>Caster</text>
+         {!hasWard && angle > 0 && <text x="120" y={captionY}>{angle}° aperture</text>}
+         {hasWard && <text x="120" y={captionY}>{coverageLabel}</text>}
+       </g>
+     </svg>
+     <p><strong>{description}</strong></p>
+     {groupProjection > 0 && <p>Origin displaced {fmtDistance(groupProjection)} from caster.</p>}
+     {travel > 0 && <p>Travel distance: {fmtDistance(travel)} (direction chosen at casting).</p>}
+   </>;
+ };
  const groups=connectedGroups(parts.map(p=>p.id),visibleLinks);
  const circleContext = { ids: parts.map(part => part.id), effects, links: visibleLinks, angle, family, projection: originDistance(effects), duration: time };
  const circleInscription = { parts: positioned, links: visibleLinks, family, time, angle };
@@ -258,6 +323,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    JSON.stringify({ parts: draft.parts, links: draft.links, family: draft.family, time: draft.time, angle: draft.angle });
  const registeredCircle = parts.length ? recognizeSpell(circleContext, circleInscription) : undefined;
  const projectileDescription = groups.length > 1 ? describeMatterProjectiles(circleContext) : undefined;
+ const geometryIssue = effects.flatMap(effect => effect.warnings)[0];
  const validCircle = !restriction && parts.length > 0 && !effects.some(effect => effect.warnings.length);
  const canRegisterCircle = import.meta.env.MODE !== "player" && scope !== "practice" &&
    !registeredEdit && !registeredCircle && validCircle;
@@ -328,17 +394,19 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      const { combat, description, invisibility } = resolveManifestation({ ids, effects: es, links: edges, angle, family, projection, duration: time });
      const results = interpret(es, ids, edges).results;
      const effectName = combat.mental ? "Mental Ward" : results.map(result => result.name).join(" \u00b7 ") || es.map(effect => effect.nature).join(" \u00b7 ");
-     const rawPower = Math.max(combat.power, combat.defense, combat.healing);
-     const damageType = combat.power >= Math.max(combat.defense, combat.healing) && combat.type ? ` · ${combat.type}` : "";
+     const rawPower = Math.max(combat.power, combat.healing);
+     const damageType = combat.power >= combat.healing && combat.type ? ` · ${combat.type}` : "";
      const power = rawPower > 0 ? `Power: ${Math.max(1, Math.round(rawPower))}${damageType}` : "";
-     const quantities = invisibility ? [] : es.flatMap(effect => {
-       if (effect.element === "water") return [`${fmt(effect.energy)} gal water`];
+     const defense = combat.wardPower > 0 ? `Defensive Power: ${fmt(combat.defense)}` : "";
+     const pooled = pooledManifestation(es, ids, edges);
+     const quantities = invisibility ? [] : (pooled ? [pooled] : es).flatMap(effect => {
+       if (effect.element === "water") return [elementalOutput(effect)];
        if (effect.element === "matter") return [`${fmt(matterProperties(effect).mass)} lb matter`];
-       if (effect.element === "air") return [`${fmt(effect.intensity * 5)} mph wind`];
+       if (effect.element === "air") return [airVolumeLabel(effect.energy)];
        if (effect.element === "light") return [`${fmt(Math.abs(effect.energy) * 100)} lumens ${effect.energy < 0 ? "suppressed" : "generated"}`];
        return [];
      });
-     return [registeredSpell || projectileDescription ? "" : description || effectName, ...quantities, power, combat.condition,
+     return [registeredSpell || projectileDescription ? "" : description || effectName, ...quantities, power, defense, combat.condition,
        projection > 0 ? `Origin ${fmt(projection)} ft away` : "",
        combat.movement > 0 ? `Travel ${fmt(combat.movement)} ft` : ""].filter(Boolean).join(" · ");
    });
@@ -415,19 +483,30 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    "Forced movement": "The spell pushes affected targets.",
    "Potential difficult terrain": "The affected area may become difficult terrain.",
  };
- const preview=<>{groups.map((ids,i)=>{const members=ids.map(id=>parts.findIndex(p=>p.id===id));const es=members.map(j=>effects[j]);const p=originDistance(es);const edges=visibleLinks.filter(l=>ids.includes(l.a.id)&&ids.includes(l.b.id));const context={ids,effects:es,links:edges,angle,family,projection:p,duration:time};const {combat,description,stages,invisibility,thermalTitle,prismaticWard,finalTargets}=resolveManifestation(context);const pooledArea = angle > 0 ? pooledManifestationArea(es, edges) : undefined;const pooledEffect = pooledArea === undefined ? undefined : {...es[0], area: pooledArea};const generatedTitle = invisibility ? "Invisibility" : prismaticWard ? "Prismatic Wall" : thermalTitle || (combat.mental ? "Mental Ward"
+ const preview=<>{groups.map((ids,i)=>{const members=ids.map(id=>parts.findIndex(p=>p.id===id));const es=members.map(j=>effects[j]);const p=originDistance(es);const edges=visibleLinks.filter(l=>ids.includes(l.a.id)&&ids.includes(l.b.id));const context={ids,effects:es,links:edges,angle,family,projection:p,duration:time};const {combat,description,invisibility,thermalTitle,prismaticWard,finalTargets}=resolveManifestation(context);const pooledEffect = pooledManifestation(es, ids, edges);const generatedTitle = invisibility ? "Invisibility" : prismaticWard ? "Prismatic Wall" : thermalTitle || (combat.mental ? "Mental Ward"
    : interpret(es, ids, edges).results.map(result => result.name).join(", ")
-     || [...new Set(es.filter(effect => !effect.warnings.length).map(effect => effect.nature))].filter(Boolean).join(", "));
+     || [...new Set((pooledEffect ? [pooledEffect] : es).filter(effect => !effect.warnings.length).map(effect =>
+       effect.element === "water" ? waterEffect(effect.energy) :
+       effect.element === "matter" ? matterEffect(effect.energy) :
+       effect.element === "air" ? airNature(effect.energy) :
+       effect.element === "heat" ? thermalNature(effect.intensity) :
+       effect.element === "light" ? lightNature(effect.intensity) : effect.nature))].filter(Boolean).join(", "));
    const title = registeredCircle ? i === 0 ? registeredCircle.name : undefined
      : i === 0 || !projectileDescription ? generatedTitle : undefined;
-   const rawPower=Math.max(combat.power,combat.defense,combat.healing);const power = rawPower > 0 ? Math.max(1, Math.round(rawPower)) : 0;
-   const recipients = es.filter((_, index) => finalTargets.includes(ids[index]));
-   const outlines = pooledEffect ? [pooledEffect] : recipients.length ? recipients : es;
+   const rawPower=Math.max(combat.power,combat.healing);const power = rawPower > 0 ? Math.max(1, Math.round(rawPower)) : 0;
+   const combined = pooledEffect ? [pooledEffect] : es;
+   const outlines = pooledEffect ? [{ ...pooledEffect, color: pooledEffect.element === "heat" ? thermalColor(pooledEffect.intensity) : pooledEffect.color }]
+     : manifestationOutlines(es, ids, finalTargets);
    const geometryEffect = outlines.reduce((largest, effect) => effect.area > largest.area ? effect : largest);
-   const distance = p + combat.movement;
+   const previewOrigin = es.every(effect => effect.element === "ward")
+     ? Math.max(...outlines.map(effect => movementDistance(effect.projection))) : p;
+   const distance = previewOrigin + combat.movement;
+   const targetsByTouch = distance === 0 && outlines.every(effect =>
+     (effect.element === "light" && effect.spread <= 0) ||
+     (targetsMaterialByFootprint(effect.element) && (pooledEffect?.footprintHexCount ?? sigilFootprint(effect.spread, effect.element).hexCount) === 0));
    const range = invisibility ? "Touch" : distance > 0 ? formatDistance(distance, distance >= 5280)
-     : geometryEffect.element === "ward" && angle === 0 ? "Self" : "Touch";
-   const gallons = es.reduce((total, effect) =>
+     : targetsByTouch ? "Touch" : outlines.every(effect => targetsMaterialByFootprint(effect.element)) ? "Caster's hex" : "Self";
+   const gallons = combined.reduce((total, effect) =>
      total + (effect.element === "water" && !effect.warnings.length ? effect.energy : 0), 0);
    const waterVolume = fmt(gallons) + (gallons === 1 ? " gallon of water" : " gallons of water");
    const generatedDescription = gallons > 0 && !invisibility
@@ -441,6 +520,14 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    const manifestationDescription = registeredCircle ? i === 0 ? registeredCircle.description.trim() : ""
      : projectileDescription ? i === 0 ? projectileDescription : ""
      : [generatedDescription, ...conditionProse].filter(Boolean).join(" ");
+   const sigilCounts = new Map<string, number>();
+   for (const member of members) {
+     const name = parts[member].sigil.name;
+     sigilCounts.set(name, (sigilCounts.get(name) ?? 0) + 1);
+   }
+   const sigilSummary = Array.from(sigilCounts, ([name, count]) =>
+     count === 1 ? name : `${name} ×${count}`
+   ).join(", ");
    return <div key={ids.join("-")} className="spell-math"><div className="spell-manifestation-text">
      <dl className="manifestation-summary">
        {title && <><dt>Name</dt><dd className="manifestation-name">
@@ -448,28 +535,63 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
          {registeredCircle && <span role="img" aria-label="Registered spell"> ★</span>}
        </dd></>}
        {i === 0 && <><dt>Ink cost</dt><dd>{ink.toFixed(2)} units</dd></>}
-       <dt>Sigils</dt><dd>{members.map(j => parts[j].sigil.name).join(", ")}</dd>
+       <dt>Sigils</dt><dd>{sigilSummary}</dd>
        <dt>Duration</dt><dd>{durations[time]}</dd>
        <dt>Range</dt><dd>{range}</dd>
+       {!invisibility && combined.filter(effect => effect.element === "air" && !effect.warnings.length).map((effect, index) =>
+         <Fragment key={`air-${index}`}><dt>Volume</dt><dd>{airAmountLabel(effect.energy)}</dd>
+           <dt>Effect</dt><dd>{airNature(effect.energy)}</dd></Fragment>)}
+       {!invisibility && combined.filter(effect => effect.element === "matter" && !effect.warnings.length).map((effect, index) => {
+         const { density } = matterProperties(effect);
+         return <Fragment key={index}>
+           <dt>Mass</dt><dd>{matterMassLabel(effect.energy)}</dd>
+           <dt>Effect</dt><dd>{matterEffect(effect.energy)}</dd>
+           {effect.energy > 0 && <><dt>Density</dt><dd>{fmt(density)} lb/ft³</dd></>}
+         </Fragment>;
+       })}
      </dl>
-     {power > 0 && <p>Power: {power}{combat.power >= Math.max(combat.defense, combat.healing) && combat.type &&
+     {power > 0 && <p>{combat.power >= combat.healing && combat.type ? "Damage Power" : "Power"}: {power}{combat.power >= combat.healing && combat.type &&
        <>, {combat.type} damage</>}</p>}
-     {!invisibility && es.filter(e => ["matter", "air", "light"].includes(e.element)).map((e, j) =>
-       <p key={j}>{e.element === "matter" ? fmt(matterProperties(e).mass) + " lb matter" :
-         e.element === "air" ? fmt(e.intensity * 5) + " mph wind" :
-         fmt(Math.abs(e.energy) * 100) + (e.energy < 0 ? " lumens suppressed" : " lumens generated")}</p>)}
+     {combat.wardPower > 0 && <p>Defensive Power: {fmt(combat.defense)}</p>}
+     {!invisibility && combined.filter(e => e.element === "light").map((e, j) =>
+       <p key={j}>{fmt(Math.abs(e.energy) * 100) + (e.energy < 0 ? " lumens suppressed" : " lumens generated")}</p>)}
      {registeredCircle && gallons > 0 && !invisibility && <p>{waterVolume}</p>}
+     {!invisibility && combined.filter(e => e.element === "water" && e.energy < 0).map((e, j) =>
+       <p key={j}>{elementalOutput(e)}</p>)}
      {manifestationDescription && <p>{manifestationDescription}</p>}
-</div><div className="spell-manifestation-geometry">{!invisibility && renderGeometry(geometryEffect, p, outlines, combat.movement)}</div>{detailed&&<div className="spell-manifestation-math"><h3>Mathematical Analysis</h3>
- {stages.length > 0 && <section>
-   <h4>Stages</h4>
-   <ul className="manifestation-stages" role="list">
-     {stages.map(({ stage, connection, result }) => <li key={connection}>
-       <strong>Stage {stage} &middot; {connection}</strong><span className="manifestation-stage-result">{result}</span>
-     </li>)}
-   </ul>
- </section>}
- <SpellThresholds context={context} />{members.map(j=><p key={parts[j].id}>{parts[j].sigil.name}: {fmt(effects[j].baseEnergy)} × {fmt(effects[j].affinity)} = {fmt(effects[j].energy)}; area factor = {fmt(effects[j].area)}; Intensity = {fmt(effects[j].energy)} / {fmt(effects[j].area)} = {fmt(effects[j].intensity)}</p>)}{power>0&&<p>Power: {fmt(rawPower)} → {power}</p>}</div>}</div>})}</>;
+</div><div className="spell-manifestation-geometry">{!invisibility && renderGeometry(geometryEffect, previewOrigin, outlines, combat.movement, targetsByTouch)}</div><details className="spell-manifestation-math calculations-disclosure"><summary>Calculations</summary>
+ <div className="calculations-content">
+   <SpellThresholds context={context} elementConstants={elementConstants} />
+   {(pooledEffect ? [pooledEffect] : members.length === 1 ? es : []).map(effect => {
+     const matter = effect.element === "matter" && effect.energy > 0 ? matterProperties(effect) : undefined;
+     return <p key={ids[0]}>
+       <strong>{pooledEffect ? "Combined manifestation" : sigilSummary}</strong><br />
+       Energy = {fmt(effect.sigilEnergy)}<br />
+       Spread = {fmt(effect.spread)}<br />
+       {pooledEffect && <>Area of Effect = {fmt(pooledEffect.footprintHexCount)} hexes<br /></>}
+       {effect.element === "ward"
+         ? <>Power = Positive Energy = {fmt(Math.max(0, effect.sigilEnergy))}</>
+         : effect.element === "water"
+         ? <>Water volume = |Energy|&sup2; &times; k = {fmt(Math.abs(effect.sigilEnergy))}&sup2; &times; {fmt(effect.outputConstant)} = {elementalOutput(effect)}</>
+         : effect.element === "air" ? <>Volume = |Energy|&sup2; &times; k = {airAmountLabel(effect.energy)}<br />Effect = {airNature(effect.energy)}</>
+         : effect.element === "matter" ? <>Mass = |Energy|&sup2; &times; k = {matterMassLabel(effect.energy)}<br />
+           Effect = {matterEffect(effect.energy)}
+           {matter && <><br />Density = {fmt(matter.mass)} lb &divide; {fmt(matter.volume)} ft&sup3; = {fmt(matter.density)} lb/ft&sup3;</>}</>
+         : <>Intensity = {fmt(effect.intensity)}<br />
+           Elemental output = Energy &times; k = {fmt(effect.sigilEnergy)} &times; {fmt(effect.outputConstant)} = {fmt(effect.energy)}</>}
+     </p>;
+   })}
+   {members.length > 1 && !pooledEffect && <p>
+     <strong>Combined manifestation</strong><br />
+     Area of Effect = {Math.max(...outlines.map(effect => sigilFootprint(effect.spread, effect.element).hexCount))} hexes<br />
+     Range = {range}
+   </p>}
+   {combat.wardPower > 0 && <p>
+     Defensive Power = Round(Power − extra directions × Power/6)<br />
+     Round({fmt(combat.wardPower)} − {Math.max(0, combat.wardDirections - 1)} × {fmt(combat.wardPower)}/6) = {fmt(combat.defense)}
+   </p>}
+   {power > 0 && <p>Power = max(1, Round({fmt(rawPower)})) = {power}</p>}
+ </div></details></div>})}</>;
  return <div className={`rune-creator practice-page spell-workshop${compactCasting ? " instant-workshop" : ""}`} inert={preparing}>{!compactCasting && <aside className="rune-library workshop-library">
  {scope === "dm" && <nav className="workshop-library-switch" aria-label="Lab libraries">
    <button type="button" aria-pressed={library === "sigils"} onClick={() => setLibrary("sigils")}>Sigils</button>
@@ -492,13 +614,15 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      </div>}
    </div>)}
  </section> : <section className="library-group">
-   <LibraryTransfer heading="Sigils" kind="sigils" scope={scope} onImport={() => {
+   <SigilLibraryGroups scope={scope} onImport={() => {
      setSaved(readLocal(`${prefix}Sigils.v1`, [])); setRunes(loadRunes());
-   }} />
-   {replacementId && <p role="status">Choose a replacement for {parts.find(part => part.id === replacementId)?.sigil.name}.</p>}
-   {!saved.length && <p>Save a sigil in Sigil Creation first.</p>}
-   {saved.map(sigil => <div className="workshop-sigil-card" key={sigil.id}>
-     <SigilThumbnail sigil={sigil} colors={recognized(sigil).strokeColors} />
+   }} onDeleteSigils={ids => {
+     const key = `${prefix}Sigils.v1`;
+     const next = readLocal<RecordedSigil[]>(key, []).filter(sigil => !ids.has(sigil.id));
+     localStorage.setItem(key, JSON.stringify(next));
+     setSaved(next);
+   }} sigils={saved} runes={runes} recognize={recognized} renderCard={(sigil, result) => <div className="workshop-sigil-card" key={sigil.id}>
+     <SigilThumbnail sigil={sigil} colors={result.strokeColors} />
      <div><strong>{sigil.name}</strong></div>
      <div className="sigil-card-actions">
        <button type="button" disabled={!replacementId && parts.length >= capacity} onClick={() => add(sigil)}
@@ -507,7 +631,9 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
          onClick={() => { const last = [...parts].reverse().find(part => part.sigil.id === sigil.id); if (last) remove(last.id); }}
          aria-label={`Remove ${sigil.name} from spell`}>&minus;</button>}
      </div>
-   </div>)}
+   </div>}>
+   {replacementId && <p role="status">Choose a replacement for {parts.find(part => part.id === replacementId)?.sigil.name}.</p>}
+   </SigilLibraryGroups>
  </section>}
  </aside>}<div className="rune-workspace" onClickCapture={event => {
    if (drawingSigil && event.target instanceof Element &&
@@ -520,7 +646,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    setDrawMode("draw");
    setMode("application");
    setDrawingSigil(partId);
- }}>Draw Sigil</button>}<label><select aria-label="Spell border" className="practice-sigil-name" value={family} onChange={e=>{rememberEdit();setFamily(e.target.value as "radial"|"rectilinear")}}><option value="radial">Radial</option><option value="rectilinear">Rectilinear</option></select></label>
+ }}>Draw Sigil</button>}
    <button type="button" className={!drawingSigil && mode === "application" ? "selected" : ""}
      onClick={selectConnectionTool} aria-label="Directional connection">→</button>
    <button type="button" className={(drawingSigil ? drawMode : mode) === "erase" ? "selected" : ""}
@@ -539,13 +665,13 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      clearDraft();
      setPreparationMessage("");
    }}>Clear</button>
- </div><div className="rune-toolbar">{!compactCasting && <CastingCircleHelp topic="spell" />}{instant && <span className="grimoire-cast-cost">Cost: {ink.toFixed(2)}</span>}{preparedCast && <button type="button" aria-label="Close prepared spell" onClick={preparedCast.onClose}>&times;</button>}</div></div><section className="matrix-container"><svg ref={svg} viewBox="0 0 440 440" width="100%" style={{maxHeight:"65vh",touchAction:'none'}}>
+ </div><div className="rune-toolbar">{!compactCasting && <CastingCircleHelp topic="spell" runes={runes} elementConstants={elementConstants} />}{instant && <span className="grimoire-cast-cost">Cost: {ink.toFixed(2)}</span>}{preparedCast && <button type="button" aria-label="Close prepared spell" onClick={preparedCast.onClose}>&times;</button>}</div></div><section className="matrix-container"><svg ref={svg} viewBox="0 0 440 440" width="100%" style={{maxHeight:"65vh",touchAction:'none'}}>
  
- <defs></defs><circle cx="220" cy="220" r="195" fill="none" stroke={gold}/> <CastingOrnaments family={family} /><Lens radius={162} value={angle} onChange={(value, firstChange)=>{if(firstChange) rememberEdit();setAngle(value)}} label="Aperture Lens" color={gold}/><Lens radius={SPELL_TEMPORAL_RADIUS} value={time*30} onChange={(value, firstChange)=>{if(firstChange) rememberEdit();setTime(value/30)}} label="Temporal Lens" thick color={gold}/>
+ <defs></defs><circle cx="220" cy="220" r="195" fill="none" stroke={gold}/><MatrixOrnaments /> <Lens radius={162} value={angle} onChange={(value, firstChange)=>{if(firstChange) rememberEdit();setAngle(value)}} label="Aperture Lens" color={gold}/><Lens radius={SPELL_TEMPORAL_RADIUS} value={time*30} onChange={(value, firstChange)=>{if(firstChange) rememberEdit();setTime(value/30)}} label="Temporal Lens" thick color={gold}/>
  {!drawingSigil && visibleLinks.map(link => {
    const reciprocal = visibleLinks.some(other => other.a.id === link.b.id && other.b.id === link.a.id);
    const arrows = link.stage ?? 1;
-   const { path, hitPath, arrowPath } = route(link.a, link.b, arrows, reciprocal);
+   const { path, hitPath, arrowPath, crossbarPath } = route(link.a, link.b, arrows, reciprocal);
    function editConnection() {
      rememberEdit();
      setPort(null);
@@ -554,7 +680,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    }
    return <g key={JSON.stringify([link.a.id, link.b.id])}>
      <path d={path} fill="none" stroke={gold} strokeWidth="1.8" pointerEvents="none" />
-     {arrowPath && <path d={arrowPath} fill="none" stroke={gold} strokeWidth="1.6" pointerEvents="none" />}
+     <path d={arrowPath || crossbarPath} fill="none" stroke={gold} strokeWidth="1.6" pointerEvents="none" />
      <path d={hitPath} fill="none" stroke="transparent" strokeWidth="14" style={{cursor:"pointer"}}
        role="button" tabIndex={0} aria-label={`${mode === "erase" ? "Erase" : "Change stage of"} connection from ${parts.find(part => part.id === link.a.id)?.sigil.name} to ${parts.find(part => part.id === link.b.id)?.sigil.name}. Arrowheads: ${arrows}`}
        onClick={editConnection} onKeyDown={event => {
@@ -591,17 +717,17 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      else if (registeredEdit) setReplacementId(current => current === p.id ? null : p.id);
    }} /><g pointerEvents="none"><SigilDrawing sigil={p.sigil} colors={instant ? {} : recognized(p.sigil).strokeColors} radius={radius} glow={!instant} /></g></g>{!drawingSigil && positioned.filter(q=>neighbors(p.id,q.id)).map(q=>{const v={id:p.id,target:q.id},xy=endpoint(v);return <g key={q.id} role="button" tabIndex={0} aria-label={`Connection from ${p.sigil.name} toward ${q.sigil.name}`} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();connect(v)}}} onClick={()=>connect(v)} style={{cursor:'pointer'}}><circle cx={xy.x} cy={xy.y} r="6" fill="transparent"/><circle cx={xy.x} cy={xy.y} r={port?.id===p.id&&port.target===q.id?4:2.5} fill={gold}/></g>})}</g>)}
  </svg></section><div className={compactCasting ? "instant-cast-footer" : undefined}>{compactCasting && <div className="sigil-array-actions" ref={setArrayControls} />}{!compactCasting && <div className="matrix-information">
-   {cloak ? "Invisibility" : effects.some(effect => effect.element === "ward") ? "Ward" : shape} &middot; {angle}? &middot; {durations[time]} &middot; {parts.length}/{capacity} sigils
+   {cloak ? "Invisibility" : effects.some(effect => effect.element === "ward") ? "Ward" : shape} &middot; {angle}&deg; &middot; {durations[time]} &middot; {parts.length}/{capacity} sigils
  </div>}
  {instant && <div className="player-actions">
    <button type="button" className="cast-action" disabled={!parts.length || preparing} onClick={() => void activateInstantSpell()}>Cast Spell</button>
  </div>}
  {preparedCast && <div className="player-actions">
-   <button type="button" className="cast-action" disabled={preparedCast.busy || !!restriction || preparedChanged}
+   <button type="button" className="cast-action" disabled={preparedCast.busy || !!restriction || !!geometryIssue || preparedChanged}
      onClick={preparedCast.onCast}>Cast Spell</button>
  </div>}
- {preparedCast && (restriction || preparedCast.error || preparedChanged) && <p role="status">
-   {restriction || preparedCast.error || "Undo your edits to cast the prepared copy."}
+ {preparedCast && (restriction || geometryIssue || preparedCast.error || preparedChanged) && <p role="status">
+   {restriction || geometryIssue || preparedCast.error || "Undo your edits to cast the prepared copy."}
  </p>}
  {instantError && <p role="alert">{instantError}</p>}
  </div></div>{!compactCasting && <aside className="rune-library workshop-analysis"><section className="library-group">
@@ -633,7 +759,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
  )}
  {!parts.length?<p>Add a sigil to begin.</p>:<>{preview}</>}
  <div className="preparation-footer">
- {restriction && <p role="alert">{restriction} Edit the inscription to use it.</p>}
+ {(restriction || geometryIssue) && <p role="alert">{restriction || geometryIssue} Edit the inscription to use it.</p>}
  {canPrepare && preparationName === null && <button type="button" disabled={preparing} onClick={() => {
    setPreparationNotes("");
    setPreparationName(registeredCircle?.name ?? "");

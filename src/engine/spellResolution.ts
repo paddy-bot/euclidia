@@ -55,7 +55,7 @@ export function resolveWaterInteractions({ effects, ids, links }: Pick<PatternCo
     for (const stage of stages) {
       const active = incoming.filter(link => connectionStage(link) === stage)
         .map(link => ({ link, source: effectsById.get(link.a.id) }))
-        .filter(({ source }) => source && !source.warnings.length);
+        .filter(({ source }) => source && source.energy !== 0 && !source.warnings.length);
       const thermal = active.filter(({ link, source }) => link.kind === "application" && source?.element === "heat");
       if (water.energy > 0 && thermal.length) {
         const delta = thermal.reduce((sum, { source }) => sum + (source?.energy ?? 0), 0);

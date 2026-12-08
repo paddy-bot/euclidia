@@ -1,4 +1,4 @@
-import { getGridSpacing, getRingLayout } from "../engine/geometry";
+import { getGridSpacing, getRingLayout, MATRIX_RADIUS, SIGIL_GRID_DISPLAY_SCALE } from "../engine/geometry";
 import type { Stroke } from "../engine/runes";
 
 type DrawingProps = {
@@ -9,7 +9,7 @@ type DrawingProps = {
 };
 
 export function SigilDrawing({ sigil, colors, radius = 36, glow = false }: DrawingProps) {
-  const scale = radius / 178;
+  const scale = radius / MATRIX_RADIUS * SIGIL_GRID_DISPLAY_SCALE;
   const spacing = getGridSpacing(sigil.diameter) * scale;
   const gold = "var(--matrix-accent)";
   return <>

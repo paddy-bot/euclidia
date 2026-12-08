@@ -1,3 +1,4 @@
+import { runeCanGoNegative } from "../engine/elementalLaws";
 import { saveOnEnter } from "./saveOnEnter";
 import LibraryTransfer from "./LibraryTransfer";
 import InlineColorPicker from "./InlineColorPicker";
@@ -155,9 +156,12 @@ export default function RuneCreator({
 
   const [name, setName] = useState("");
   const [glowColor, setGlowColor] = useState<string | undefined>(undefined);
+  const [negativeOverride, setNegativeOverride] = useState<boolean>();
+  const canGoNegative = runeCanGoNegative({ name, canGoNegative: negativeOverride });
   const [description, setDescription] = useState("");
 
 
+  const [arrayControls, setArrayControls] = useState<HTMLDivElement | null>(null);
   const [runes, setRunes] = useState(loadRunes);
 
   const [editingId, setEditingId] =
@@ -204,6 +208,7 @@ export default function RuneCreator({
         glowColor !== existingRune.glowColor ||
         description !== existingRune.description ||
         category !== existingRune.category ||
+        (category === "Element" && canGoNegative !== runeCanGoNegative(existingRune)) ||
         temporalIndex !== existingRune.temporalIndex ||
         JSON.stringify(strokes) !==
           JSON.stringify(existingRune.strokes)
@@ -269,6 +274,7 @@ export default function RuneCreator({
     setName("");
     setGlowColor(undefined);
     setDescription("");
+    setNegativeOverride(undefined);
 
     setHistory(emptyHistory());
     setStart(null);
@@ -295,6 +301,7 @@ export default function RuneCreator({
     setName(rune.name);
     setGlowColor(rune.glowColor);
     setDescription(rune.description);
+    setNegativeOverride(rune.canGoNegative);
 
     setHistory({
       past: [],
@@ -334,6 +341,7 @@ export default function RuneCreator({
       description: description.trim(),
       category,
       glowColor,
+      ...(category === "Element" ? { canGoNegative } : {}),
       orientation: "Independent",
       diameter: editorDiameter,
       strokes,
@@ -802,8 +810,9 @@ export default function RuneCreator({
           <section className="matrix-container">
             <CastingMatrix
               diameter={editorDiameter}
+              showOrnaments={false}
             >
-              <MatrixDrawing
+              <MatrixDrawing arrayControls={arrayControls}
                 diameter={editorDiameter}
                 strokes={strokes}
                 mode={mode}
@@ -814,6 +823,7 @@ export default function RuneCreator({
               />
             </CastingMatrix>
           </section>
+          <div className="sigil-array-actions" ref={setArrayControls} />
 
           <div className="matrix-information">
 
@@ -863,8 +873,13 @@ export default function RuneCreator({
               }
             />
 
-            {category ? <p>{category === "Element" ? "Elemental Rune" : "Modifier Rune"}</p>
-              : strokes.length > 0 && <p className="rune-message" role="status">Use only the inner or outer grid for this rune.</p>}
+            {category === "Element" && <label className="rune-negative-option">
+              <input type="checkbox" checked={canGoNegative} disabled={name.trim().toLowerCase() === "water"}
+                onChange={event => setNegativeOverride(event.target.checked)} />
+              Can go negative
+            </label>}
+
+            {!category && strokes.length > 0 && <p className="rune-message" role="status">Use only the inner or outer grid for this rune.</p>}
 
               <label htmlFor="rune-glow-color">Glow Color</label>
             <InlineColorPicker value={getGlowColor({ name, category, glowColor })} onChange={setGlowColor} onAuto={()=>setGlowColor(undefined)} />

@@ -1,4 +1,4 @@
-import { generateMatrixPoints } from "./geometry";
+import { generateLegacyRuneTemplatePoints, generateMatrixPoints, LEGACY_MODIFIER_RING_COUNT, MODIFIER_RING_COUNT } from "./geometry";
 import { distance as segmentDistance } from "./separation";
 import { getGlowColor, runeVertexCategory } from "./runes";
 import type {
@@ -436,8 +436,9 @@ function recognizePolar(rune: Rune, components: Segment[][]): RecognizedRune[] {
   const points = generateMatrixPoints(5);
   const element = rune.category === "Element";
   const template = polarSegments(rune.strokes);
-  function encode(p: Point): [number, number] | null {
-    const v = points.find(q => distance(p,q) < EPSILON);
+  const templatePoints = element ? points : generateLegacyRuneTemplatePoints(5);
+  function encode(p: Point, grid: typeof points): [number, number] | null {
+    const v = grid.find(q => distance(p,q) < EPSILON);
     if (!v) return null;
     if (v.id === "0,0") return element ? [0,0] : null;
     const [ring, index] = v.id.split(":");
@@ -446,9 +447,9 @@ function recognizePolar(rune: Rune, components: Segment[][]): RecognizedRune[] {
     return [r, element ? Number(index) : 2*Number(index)+(r-1)%2];
   }
   const period = element ? 6 : 36;
-  function edgeKey(line: Segment, dr: number, da: number): string | null {
-    const a = encode(line.a);
-    const b = encode(line.b);
+  function edgeKey(line: Segment, dr: number, da: number, grid = points): string | null {
+    const a = encode(line.a, grid);
+    const b = encode(line.b, grid);
     if (!a || !b) return null;
     return [a, b].map(([ring, angle]) =>
       `${ring + dr}:${element && ring === 0 ? 0 : (angle + da + period) % period}`
@@ -465,9 +466,14 @@ function recognizePolar(rune: Rune, components: Segment[][]): RecognizedRune[] {
 
   const matches: RecognizedRune[] = [];
   const hasSeparatePieces = connectedComponents(template).length > 1;
-  for (const dr of element ? [0] : [-2, -1, 0, 1, 2]) {
+  // Legacy templates can shift inward, but every matched edge must exist on the current grid.
+  const ringShifts = element ? [0] : Array.from(
+    { length: MODIFIER_RING_COUNT + LEGACY_MODIFIER_RING_COUNT - 1 },
+    (_, i) => i + 1 - LEGACY_MODIFIER_RING_COUNT,
+  );
+  for (const dr of ringShifts) {
     for (let da = 0; da < period; da++) {
-      const keys = new Set(template.map(segment => edgeKey(segment, dr, da)));
+      const keys = new Set(template.map(segment => edgeKey(segment, dr, da, templatePoints)));
       if (keys.has(null) || keys.size !== template.length) continue;
 
       // All pieces use the same transform, and every touched component must match in full.

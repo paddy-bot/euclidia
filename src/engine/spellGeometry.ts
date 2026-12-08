@@ -1,34 +1,72 @@
+import { hexWidth } from "./hexGrid";
 import type { ElementEffect } from "./interpretation";
 import type { SpellEdge } from "./spellPatterns";
+import { connectedGroups } from "./interpretation";
+import { sigilFootprint, targetsMaterialByFootprint } from "./sigilFootprint";
+import { elementalIntensity, materialConcentration, materialOutput } from "./elementalLaws";
+
+export function manifestationOutlines<T extends ElementEffect>(effects: readonly T[], ids: readonly string[], finalTargets: readonly string[]) {
+  if (!finalTargets.length) return effects;
+  return effects.filter((effect, index) => finalTargets.includes(ids[index]) ||
+    (effect.element === "ward" && effect.energy > 0 && !effect.warnings.length));
+}
 
 export function pooledManifestationArea(
-  effects: readonly (ElementEffect & { spread: number })[],
+  effects: readonly ElementEffect[],
   links: readonly SpellEdge[],
 ) {
   const first = effects[0];
   if (effects.length < 2 || !first.element || effects.some(effect =>
-    effect.warnings.length || effect.element !== first.element || effect.nature !== first.nature ||
-    Math.sign(effect.energy) !== Math.sign(first.energy) || effect.projection !== first.projection
+    effect.warnings.length || effect.element !== first.element || effect.projection !== first.projection
   )) return undefined;
 
   const stages = new Set(links.map(link => Math.max(1, link.stage ?? 1)));
   if (stages.size !== 1) return undefined;
 
-  // Each net Disperse contributes five feet. Preserve the largest individual footprint.
-  const spread = effects.reduce((total, effect) => total + Math.max(0, effect.spread), 0);
-  return Math.max(spread ** 2, ...effects.map(effect => effect.area));
+  return effects.reduce((total, effect) => total + effect.area, 0);
 }
 
-export function spellGeometry(disperse:number,condense:number,angle:number,feet=5,rectified=false,areaFactor?:number){
- const net=disperse-condense;
- const radius=areaFactor===undefined?(net>=0?5*(1+net):5*2**net):5*Math.sqrt(areaFactor),area=Math.PI*radius**2;
- void feet;
- const omega=2*Math.PI*(1-Math.cos(angle*Math.PI/360));
- // Point effects and lines have no defined physical thickness yet.
- const volume=angle<=30?null:omega*radius**3/3;
- const fraction=omega/(4*Math.PI);
- const side=Math.cbrt(4*Math.PI*radius**3/3);
- // Directional square pyramid below 180°, cube slice at and above 180°.
- const rect= !rectified||volume===null?null:angle<180?{kind:'Square pyramid',width:Math.sqrt(3*volume/radius),depth:radius,height:Math.sqrt(3*volume/radius),factor:1/3}:{kind:angle===360?'Cube':angle===180?'Half-cube':'Rectangular prism',width:side,depth:side*fraction,height:side,factor:1};
- return {area,radius,omega,volume,rect,cubeSide:rectified&&angle===360&&volume!==null?Math.cbrt(volume):null};
+export function pooledManifestation<T extends ElementEffect>(effects: readonly T[], ids: string[], links: readonly SpellEdge[]) {
+  if (ids.length !== effects.length || connectedGroups(ids, [...links]).length !== 1) return undefined;
+  const area = pooledManifestationArea(effects, links);
+  if (area === undefined) return undefined;
+  const sigilEnergy = effects.reduce((total, effect) => total + (effect.sigilEnergy ?? effect.energy), 0);
+  const first = effects[0];
+  const spread = effects.reduce((total, effect) => total + (effect.spread ?? 0), 0);
+  const energy = targetsMaterialByFootprint(first.element) && first.outputConstant !== undefined
+    ? materialOutput(sigilEnergy, first.outputConstant)
+    : effects.reduce((total, effect) => total + effect.energy, 0);
+  const mass = first.element === "matter" ? Math.abs(energy) : first.mass;
+  const footprintCounts = effects.map(effect => sigilFootprint(effect.spread ?? 0, effect.element).hexCount);
+  // Material footprints at the same origin overlap concentrically.
+  const footprintHexCount = targetsMaterialByFootprint(first.element) ? Math.max(...footprintCounts)
+    : footprintCounts.reduce((total, count) => total + count, 0);
+  const intensity = targetsMaterialByFootprint(first.element) ? materialConcentration(energy, spread, footprintHexCount)
+    : elementalIntensity(sigilEnergy, spread);
+  return { ...first, area, energy, sigilEnergy, mass, spread, footprintHexCount, intensity };
+}
+
+export function manifestationHexDistance(q: number, r: number, aperture: number) {
+  if (q === 0 && r === 0) return 0;
+  if (aperture < 360) {
+    const heading = Math.abs(Math.atan2(1.5 * r, hexWidth * (q + r / 2)));
+    if (aperture === 0 || heading > aperture * Math.PI / 360 + 1e-10) return Infinity;
+  }
+  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+}
+
+export function manifestationHexes(count: number, aperture: number) {
+  const cells: { q: number; r: number }[] = [];
+  for (let ring = 0; cells.length < count; ring++) {
+    for (let r = -ring; r <= ring; r++) {
+      const first = Math.max(-ring, -r - ring), last = Math.min(ring, -r + ring);
+      const columns = Math.abs(r) === ring
+        ? Array.from({ length: last - first + 1 }, (_, index) => first + index)
+        : [first, last];
+      for (const q of columns) {
+        if (manifestationHexDistance(q, r, aperture || 360) === ring) cells.push({ q, r });
+      }
+    }
+  }
+  return cells.slice(0, count);
 }

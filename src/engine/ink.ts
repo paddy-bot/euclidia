@@ -4,8 +4,9 @@ import type { Inscription } from "./inscription";
 import { castingCircleLayout } from "./castingCircleLayout";
 
 const vertices = generateMatrixPoints(5);
-const innerCircleCost = 12;
-const outerCircleCost = 48;
+const innerCircleCost = Math.floor(2 * Math.PI * 1.5);
+const outerCircleCost = Math.floor(2 * Math.PI * 3);
+export const minimumSigilInk = innerCircleCost + outerCircleCost;
 
 function vertexId(point: RunePoint): string | undefined {
   return vertices.find(vertex => Math.hypot(vertex.x - point.x, vertex.y - point.y) < 1e-5)?.id;
@@ -65,6 +66,7 @@ export function sigilInk(strokes: Stroke[], equilibrium = 1) {
   const innerCircle = lines > 0 ? innerCircleCost : 0;
   const outerCircle = lines > 0 ? outerCircleCost : 0;
   const discountPercent = Math.max(0, Math.min(20, Math.round((equilibrium - 1) * 20)));
-  const discount = lines * discountPercent / 100;
-  return { lines, innerCircle, outerCircle, discount, discountPercent, total: lines + innerCircle + outerCircle - discount };
+  const subtotal = lines + innerCircle + outerCircle;
+  const multiplier = 1 - discountPercent / 100;
+  return { lines, innerCircle, outerCircle, discountPercent, multiplier, total: subtotal * multiplier };
 }

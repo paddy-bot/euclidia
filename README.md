@@ -35,12 +35,24 @@ In the player copy, open **Lab** and click the import icon in **Sigils**. Select
 
 There is no automatic sync between devices. Send a fresh export to share new records.
 
+## Publish spellbooks
+
+In the GM workshop, open **Spellbooks → New Book**. Add an introduction, choose active registered spells with saved inscriptions, and write notes for each entry. Check **Show in the player Library** and save the book. Local players can then open it from **Library**.
+
+For a separate player copy, export the published book from **Spellbooks** and send the JSON file. Players import it from **Library**. The file includes the book and its registered spell designs. Republishing changes to a book updates the same book when players import the newer edition.
+
 ## Use the Lab and Character sheet
 
 - Draw runes on the fixed polar grid, record them and save sigils from Lab Notes, and link saved sigils in Spell Creation. A connection points from the acting sigil to its recipient. The arrowhead count sets the stage.
 - Open **? → Interactions** at the top right of Spell Creation for the player and GM cheat sheet. It explains combinations such as mud, fog, water jets, thermal effects, and sensory illusions. The diagram takes its shape and color from the last stage's recipients.
-- Turn on **Show Calculations** in Game Settings to see the ink breakdown, thresholds, and stage details. Normal summaries keep the final ink cost, Power, duration, range, and description visible.
+- Expand **Calculations** in the Lab to see the ink breakdown, thresholds, and stage details. It starts collapsed for both players and GMs.
 - Use the Character sheet to apply damage and healing, track Ink, Inventory, and Active Spells, and record notes. Recent Casts keeps the last 50 successful casts on this device. Practice and preparation are free. Instant casts spend ink. Prepared casts consume one copy and also spend ink unless the copy was issued by the GM. The GM can configure Max Ink and allow duplicate copies.
+
+## Element scaling
+
+A bare sigil starts at zero Energy. Amplify adds 1 and Attenuate subtracts 1. Positive-only elements stop at zero. At positive Spread, Intensity divides the magnitude of Energy by Spread, subtracts 1 (to a minimum of zero), and restores the sign. At negative Spread, Intensity multiplies Energy by net Condense. Most sigils show Power as rounded Intensity magnitude. Air and Water report volume, and Matter reports mass. All three use squared Energy magnitude times the configured output constant and use the sign to distinguish creation from removal. Modifiers can fill the available polar grid wherever their geometry is valid.
+
+Adjust each element?s base output constant in **Game Settings ? Elemental Output**. Open **Element Scales** from Sigil Creation help to explore energy, area, and rounded output. Compatible linked sigils add their Energy and Spread before calculating Intensity.
 
 ## Playtest priorities
 

@@ -1,8 +1,10 @@
+import MatrixOrnaments from "./MatrixOrnaments";
 import Lens from "./Lens";
 import type { ReactNode } from "react";
 
 import {
   MATRIX_CENTER,
+  SIGIL_GRID_DISPLAY_SCALE,
   generateMatrixPoints,
   getGridSpacing,
   getRingLayout,
@@ -11,6 +13,7 @@ import {
 interface CastingMatrixProps {
   diameter?: number;
   sigilEditor?: boolean;
+  showOrnaments?: boolean;
   temporalIndex?: number;
   onTemporalIndexChange?: (index: number) => void;
   children?: ReactNode;
@@ -23,6 +26,7 @@ interface CastingMatrixProps {
 export default function CastingMatrix({
   diameter = 7,
   sigilEditor = false,
+  showOrnaments = true,
   temporalIndex = 0,
   onTemporalIndexChange,
   children, aperture, onApertureChange,
@@ -52,7 +56,8 @@ export default function CastingMatrix({
         strokeWidth={editorRingWidth ?? "var(--circle-weight, 1)"}
       />
 
-      {aperture===undefined?<circle cx="220" cy="220" r={layout.boundary} fill="none" stroke={ringStroke} strokeWidth={editorRingWidth}/>:<Lens radius={layout.boundary} value={aperture} label="Aperture Lens"/>}
+      <g transform={`translate(${MATRIX_CENTER} ${MATRIX_CENTER}) scale(${SIGIL_GRID_DISPLAY_SCALE}) translate(${-MATRIX_CENTER} ${-MATRIX_CENTER})`}>
+      {aperture===undefined && <circle cx="220" cy="220" r={layout.boundary} fill="none" stroke={ringStroke} strokeWidth={editorRingWidth}/>}
 
       <g className="appearance-grid" pointerEvents="none" stroke="var(--matrix-gold, #C9B47D)" strokeWidth="0.5" opacity="0.3">
         {[...layout.elementRadii,...layout.modifierRadii].map((r,i)=><circle key={i} cx={MATRIX_CENTER} cy={MATRIX_CENTER} r={r} fill="none"/>)}
@@ -72,19 +77,11 @@ export default function CastingMatrix({
         />
       ))}
 
-      <g pointerEvents="none" fill="none" stroke="#C9B47D" strokeWidth="1.1" className="matrix-ornaments" transform="translate(220 220)">
-        <g className="ornament Compass"><circle r="202"/>{Array.from({length:72},(_,i)=><path key={i} transform={`rotate(${i*5})`} d={`M0 -201V${i%6===0?-195:-198}`}/>)}{[0,90,180,270].map(a=><path key={a} transform={`rotate(${a})`} d="M0 -215L-7 -203L0 -195L7 -203Z" fill="#C9B47D"/>)}</g>
-        <g className="ornament Arcane"><circle r="186" strokeDasharray="2 5"/>{Array.from({length:12},(_,i)=><path key={i} transform={`rotate(${i*30+15})`} d="M0 -193L12 -186L0 -179L-12 -186Z M0 -190L6 -186L0 -182L-6 -186Z"/>)}</g>
-        <g className="ornament Astral"><circle r="202"/><circle r="174"/>{Array.from({length:12},(_,i)=><g key={i} transform={`rotate(${i*30+15})`}><path d="M0 -193Q3 -187 10 -186Q3 -185 0 -179Q-3 -185 -10 -186Q-3 -187 0 -193Z"/><circle cy="-186" r="1.5"/></g>)}</g>
-        <g className="ornament Runic"><circle r="174"/>{Array.from({length:24},(_,i)=><path key={i} transform={`rotate(${i*15+7.5})`} d={["M0 -192V-180 M0 -192L6 -186L0 -184","M-5 -192L5 -180 M5 -192L-5 -180","M-5 -180V-192L5 -184V-192","M0 -192L-6 -186L0 -180L6 -186Z"][i%4]}/>)}</g>
-        <g className="ornament Eclipse"><circle r="202"/>{Array.from({length:12},(_,i)=><g key={i} transform={`rotate(${i*30+15})`}><path d="M-25 -186Q0 -205 25 -186Q0 -173 -25 -186Z"/><circle cy="-186" r="4"/></g>)}</g>
-      </g>
-      {/* Drawing layer */}
-
       {children}
-
       </g>
-      {onApertureChange&&<Lens radius={layout.boundary} value={aperture??0} onChange={onApertureChange} label="Aperture Lens"/>}
+      {aperture!==undefined && <Lens radius={layout.boundary * SIGIL_GRID_DISPLAY_SCALE} value={aperture} onChange={onApertureChange} label="Aperture Lens"/>}
+      {showOrnaments && <MatrixOrnaments />}
+      </g>
       {(aperture!==undefined||onTemporalIndexChange||temporalIndex>0)&&<Lens radius={186} value={temporalIndex*30} onChange={onTemporalIndexChange?v=>onTemporalIndexChange(v/30):undefined} label="Temporal Lens" thick/>}
     </svg>
   );

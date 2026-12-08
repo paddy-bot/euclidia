@@ -2,9 +2,15 @@ import { previousLibraryFormat } from "../settings/storageMigration";
 import { inscriptionKey, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
 import { inferRuneCategory, RUNE_CATEGORIES, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
 import { SPELL_REGISTRY_KEY, type RegisteredSpell, type Rule } from "./spellRecognition";
+import { recognizeRunes } from "./recognition";
 
-export type LibraryKind = "runes" | "sigils" | "spells" | "all";
+export type LibraryKind = "runes" | "sigils" | "spells" | "books" | "all";
 export type SigilScope = "dm" | "player" | "practice";
+export type Spellbook = {
+  id: string; name: string; lore: string; published: boolean; revision: number;
+  entries: { spellId: string; lore: string }[];
+};
+export const SPELLBOOK_STORAGE_KEY = "euclidia.spellbooks.v1";
 type SavedSigil = {
   id: string; name: string; notes: string; diameter: number; strokes: Stroke[];
   temporalIndex: number; aperture?: number;
@@ -12,8 +18,9 @@ type SavedSigil = {
 type LibraryFile = {
   format: "euclidia-magical-library"; schemaVersion: 1; coordinateSystem: "polar";
   kind: LibraryKind; runes: Rune[]; sigils?: Partial<Record<SigilScope, SavedSigil[]>>;
-  spells?: RegisteredSpell[];
+  spells?: RegisteredSpell[]; books?: Spellbook[];
 };
+type LibrarySections = Pick<LibraryFile, "sigils" | "spells" | "books">;
 
 const scopes = ["dm", "player", "practice"] as const;
 export const sigilLibraryKey = (scope: SigilScope) => scope === "practice"
@@ -81,6 +88,7 @@ function rune(value: unknown, path: string): Rune {
     orientation: choice(r.orientation ?? "Sensitive", ORIENTATION_MODES, `${path}.orientation`),
     temporalIndex: indexed(r.temporalIndex ?? 0, `${path}.temporalIndex`),
     active: active(r.active ?? false, `${path}.active`),
+    ...(r.canGoNegative === undefined ? {} : { canGoNegative: active(r.canGoNegative, `${path}.canGoNegative`) }),
     ...(glowColor === undefined ? {} : { glowColor }),
   };
 }
@@ -148,7 +156,35 @@ function spell(value: unknown, path: string): RegisteredSpell {
   };
 }
 
-function file(kind: LibraryKind, runes: Rune[], sections: Pick<LibraryFile, "sigils" | "spells"> = {}): LibraryFile {
+function book(value: unknown, path: string): Spellbook {
+  const record = object(value, path);
+  const revision = number(record.revision, `${path}.revision`);
+  if (!Number.isSafeInteger(revision) || revision < 1) invalid(`${path}.revision`);
+  const entries = array(record.entries, `${path}.entries`, (value, path) => {
+    const entry = object(value, path);
+    return { spellId: string(entry.spellId, `${path}.spellId`, true), lore: string(entry.lore, `${path}.lore`) };
+  });
+  if (entries.length !== new Set(entries.map(entry => entry.spellId)).size) invalid(`${path}.entries`);
+  return {
+    id: string(record.id, `${path}.id`, true), name: string(record.name, `${path}.name`, true),
+    lore: string(record.lore, `${path}.lore`), published: active(record.published, `${path}.published`), revision, entries,
+  };
+}
+
+function bookSpellIds(books: readonly Spellbook[], spells: readonly RegisteredSpell[]) {
+  const available = new Set(spells.filter(spell => spell.active && spell.inscription).map(spell => spell.id));
+  const ids = new Set<string>();
+  for (const book of books) {
+    if (!book.published || !book.entries.length) throw new Error(`“${book.name}” must be published with at least one spell.`);
+    for (const entry of book.entries) {
+      if (!available.has(entry.spellId)) throw new Error(`“${book.name}” references a missing or inactive registered spell.`);
+      ids.add(entry.spellId);
+    }
+  }
+  return ids;
+}
+
+function file(kind: LibraryKind, runes: Rune[], sections: LibrarySections = {}): LibraryFile {
   return { format: "euclidia-magical-library", schemaVersion: 1, coordinateSystem: "polar", kind, runes, ...sections };
 }
 
@@ -164,9 +200,9 @@ export function parseLibrary(json: string): LibraryFile {
     return file("runes", array(data.runes, "runes", rune));
   }
   if (data.format !== "euclidia-magical-library" && data.format !== previousLibraryFormat("magical-library")) invalid("format");
-  const kind = choice(data.kind, ["runes", "sigils", "spells", "all"] as const, "kind");
+  const kind = choice(data.kind, ["runes", "sigils", "spells", "books", "all"] as const, "kind");
   const runes = array(data.runes, "runes", rune);
-  const sections: Pick<LibraryFile, "sigils" | "spells"> = {};
+  const sections: LibrarySections = {};
   if (kind === "sigils" || kind === "all") {
     const groups = object(data.sigils, "sigils");
     const keys = Object.keys(groups);
@@ -178,8 +214,13 @@ export function parseLibrary(json: string): LibraryFile {
       sections.sigils[scope] = array(groups[scope], `sigils.${scope}`, sigil);
     }
   } else if (data.sigils !== undefined) invalid("sigils");
-  if (kind === "spells" || kind === "all") sections.spells = array(data.spells, "spells", spell);
+  if (kind === "spells" || kind === "all" || kind === "books") sections.spells = array(data.spells, "spells", spell);
   else if (data.spells !== undefined) invalid("spells");
+  if (kind === "books" || (kind === "all" && data.books !== undefined)) {
+    sections.books = array(data.books, "books", book);
+    const ids = bookSpellIds(sections.books, sections.spells ?? []);
+    if (kind === "books" && sections.spells?.some(spell => !ids.has(spell.id))) invalid("books spell dependencies");
+  } else if (data.books !== undefined) invalid("books");
   return file(kind, runes, sections);
 }
 
@@ -209,24 +250,62 @@ function withStoredAuthorship(storage: Store) {
     !spell.source && approved.has(spell.name) ? { ...spell, source: "player" } : spell;
 }
 
-export function exportLibrary(storage: Store, kind: LibraryKind, scope: SigilScope = "dm"): LibraryFile {
+export function loadSpellbooks(storage: Pick<Store, "getItem"> = localStorage) {
+  return array(stored(storage.getItem(SPELLBOOK_STORAGE_KEY), "Spellbook"), "books", book);
+}
+
+export function saveSpellbook(storage: Store, draft: Spellbook) {
+  const books = loadSpellbooks(storage);
+  const previous = books.find(book => book.id === draft.id);
+  if ((previous?.revision ?? 0) !== draft.revision) throw new Error("This book changed. Reopen it before saving.");
+  const next = book({ ...draft, name: draft.name.trim(), revision: draft.revision + 1 }, "book");
+  if (next.published) {
+    const spells = array(stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell"), "spells", spell);
+    bookSpellIds([next], spells);
+  }
+  storage.setItem(SPELLBOOK_STORAGE_KEY, JSON.stringify(previous
+    ? books.map(book => book.id === next.id ? next : book) : [...books, next]));
+  return next;
+}
+
+export function exportLibrary(storage: Store, kind: LibraryKind, scope: SigilScope = "dm", bookId?: string): LibraryFile {
   const runes = array(stored(storage.getItem(RUNE_STORAGE_KEY), "Rune"), "runes", rune);
-  const sections: Pick<LibraryFile, "sigils" | "spells"> = {};
+  const sections: LibrarySections = {};
   if (kind === "sigils" || kind === "all") {
     sections.sigils = {};
     for (const group of kind === "all" ? (["dm", "player"] as const) : [scope]) {
       sections.sigils[group] = array(stored(storage.getItem(sigilLibraryKey(group)), "Sigil"), `sigils.${group}`, sigil);
     }
   }
-  if (kind === "spells" || kind === "all") {
+  if (kind === "spells" || kind === "all" || kind === "books") {
     sections.spells = array(stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell"), "spells", spell);
     sections.spells = sections.spells.map(withStoredAuthorship(storage));
+  }
+  if (kind === "books" || kind === "all") {
+    const books = loadSpellbooks(storage).filter(book => book.published && (!bookId || book.id === bookId));
+    if (kind === "books" && !books.length) throw new Error("Publish a spellbook before exporting it.");
+    if (books.length) {
+      const ids = bookSpellIds(books, sections.spells ?? []);
+      sections.books = books;
+      if (kind === "books") {
+        sections.spells = sections.spells?.filter(spell => ids.has(spell.id));
+        const runeIds = new Set<string>();
+        const activeRunes = runes.filter(rune => rune.active);
+        for (const spell of sections.spells ?? []) {
+          for (const part of spell.inscription?.parts ?? []) {
+            const recognized = recognizeRunes(part.sigil.strokes, activeRunes);
+            for (const match of recognized.matches) runeIds.add(match.rune.id);
+          }
+        }
+        return file(kind, runes.filter(rune => runeIds.has(rune.id)), sections);
+      }
+    }
   }
   return file(kind, runes, sections);
 }
 
 type Change = { key: string; before: string | null; after: string };
-type Summary = { label: string; added: number; identical: number };
+type Summary = { label: string; added: number; identical: number; updated?: number };
 export function planLibraryImport(storage: Store, incoming: LibraryFile, target: SigilScope = "dm") {
   const changes: Change[] = [];
   const snapshots = new Map<string, string | null>();
@@ -235,6 +314,7 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
   function append<T extends RecordWithId>(
     key: string, label: string, entries: T[], read: (value: unknown, path: string) => T,
     conflictKeys: (item: T) => string[] = () => [],
+    isNewer?: (entry: T, previous: T) => boolean,
   ) {
     const before = storage.getItem(key);
     snapshots.set(key, before);
@@ -248,6 +328,7 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
     }
     const seen = new Set<string>();
     const added: T[] = [];
+    const updated = new Map<string, T>();
     let identical = 0;
     for (const entry of entries) {
       if (seen.has(entry.id)) throw new Error(`${label} file contains duplicate ID ${entry.id}.`);
@@ -255,6 +336,10 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
       const match = byId.get(entry.id);
       if (match) {
         if (JSON.stringify(read(match, label)) !== JSON.stringify(read(entry, label))) {
+          if (isNewer?.(entry, match)) {
+            updated.set(entry.id, entry);
+            continue;
+          }
           throw new Error(`${label} ID conflict for “${entry.name}” (${entry.id}).`);
         }
         identical++;
@@ -267,8 +352,10 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
       for (const item of keys) byConflict.add(item);
       added.push(entry);
     }
-    if (added.length) changes.push({ key, before, after: JSON.stringify([...raw, ...added]) });
-    summary.push({ label, added: added.length, identical });
+    if (added.length || updated.size) changes.push({
+      key, before, after: JSON.stringify([...raw.map((item, index) => updated.get(existing[index].id) ?? item), ...added]),
+    });
+    summary.push({ label, added: added.length, identical, ...(updated.size ? { updated: updated.size } : {}) });
   }
 
   if (incoming.runes.length) append(RUNE_STORAGE_KEY, "Runes", incoming.runes, rune);
@@ -301,6 +388,10 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
       `name:${entry.name.trim().toLowerCase()}`,
       ...(entry.inscription ? [`inscription:${inscriptionKey(entry.inscription)}`] : []),
     ]);
+  }
+  if (incoming.books?.length) {
+    bookSpellIds(incoming.books, incoming.spells ?? []);
+    append(SPELLBOOK_STORAGE_KEY, "Spellbooks", incoming.books, book, undefined, (next, previous) => next.revision > previous.revision);
   }
   return { changes, snapshots, summary };
 }

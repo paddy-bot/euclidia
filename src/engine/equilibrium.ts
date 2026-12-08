@@ -65,14 +65,15 @@ export function sigilEquilibriumAnalysis(result: RecognitionResult, strokes: Str
       totalMoment += Math.hypot(x, y) * ink;
     }
   }
-  if (!totalInk) return { multiplier: 1, balance: null, symmetry: null };
+  if (!totalInk) return { multiplier: 1, score: 0, balance: null, symmetry: null, midpoint: null };
 
   const balance = totalMoment ? Math.max(0, 1 - Math.hypot(xMoment, yMoment) / totalMoment) : 1;
   const symmetry = inkSymmetry(lines, totalInk);
   const combined = .75 * balance + .25 * symmetry;
   const cap = balance >= .95 - 1e-9 && symmetry >= .95 - 1e-9 ? 40 : 39;
   const steps = Math.min(cap, Math.ceil(10 + 30 * combined - 1e-9));
-  return { multiplier: steps / 20, balance, symmetry };
+  return { multiplier: steps / 20, score: combined, balance, symmetry,
+    midpoint: { x: xMoment / totalInk, y: yMoment / totalInk } };
 }
 
 export function sigilEquilibrium(result: RecognitionResult, strokes: Stroke[]): number {

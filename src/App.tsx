@@ -94,7 +94,7 @@ export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSi
   }, []);
 
   return (
-    <div className="app" data-page={page} style={{"--matrix-gold":"#C9B47D", "--circle-weight":appearance.circleWeight, "--inner-radius":`${194-appearance.annulus}px`, "--drawing-weight":appearance.lineWeight, "--glow-near":`${3*appearance.glow}px`, "--glow-far":`${7*appearance.glow}px`, "--glow-animation":appearance.animate?"rune-awaken 550ms ease-out":"none"} as CSSProperties} data-matrix-theme="Classic" data-grid="vertices" data-ticks={appearance.ticks} data-axes={appearance.axes} data-diamonds={appearance.diamonds}>
+    <div className="app" data-page={page} style={{"--matrix-gold":"#C9B47D", "--circle-weight":appearance.circleWeight, "--inner-radius":`${194-appearance.annulus}px`, "--drawing-weight":appearance.lineWeight, "--glow-near":`${3*appearance.glow}px`, "--glow-far":`${7*appearance.glow}px`, "--glow-animation":appearance.animate?"rune-awaken 550ms ease-out":"none"} as CSSProperties} data-matrix-theme={appearance.matrixTheme} data-grid="vertices" data-ticks={appearance.ticks} data-axes={appearance.axes} data-diamonds={appearance.diamonds}>
 
       {/* Settings toggle */}
 
