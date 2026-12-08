@@ -1,5 +1,6 @@
 import type {Page} from "./Navigation";
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
+import { CAST_PRESENTATION_KEY, PRESENTATION_MODES, loadCastPresentation, type CastPresentationMode } from "../engine/castingTimeline";
 
 import CastingMatrix from "./CastingMatrix";
 
@@ -28,6 +29,7 @@ export default function SettingsPanel({
   onChange,
   onClose,
 }: Props) {
+  const [castMode, setCastMode] = useState(loadCastPresentation);
   return (
     <aside className="settings-panel">
 
@@ -80,15 +82,20 @@ export default function SettingsPanel({
         </div>
       </section>
 
+      <section className="settings-section">
+        <label>Casting presentation <select value={castMode} onChange={event => {
+          const mode = event.target.value as CastPresentationMode;
+          localStorage.setItem(CAST_PRESENTATION_KEY, mode);
+          setCastMode(mode);
+        }}>
+          {PRESENTATION_MODES.map(mode => <option key={mode}>{mode}</option>)}
+        </select></label>
+      </section>
+
       {/* Appearance themes */}
 
       <section className="settings-section">
         <h3>Appearance</h3>
-
-        <p className="settings-description">
-          Choose the visual theme of your casting
-          environment.
-        </p>
 
         <div className="theme-grid">
           {THEME_LIST.map(theme => {

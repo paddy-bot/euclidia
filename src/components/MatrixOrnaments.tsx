@@ -10,14 +10,12 @@ const runicPaths = [
 
 export default function MatrixOrnaments() {
   return (
-    <g pointerEvents="none" aria-hidden="true" fill="none" stroke="var(--matrix-accent)"
+    <g pointerEvents="none" aria-hidden="true" fill="none" stroke="var(--inscription-color, var(--matrix-accent))"
       strokeWidth="1.1" className="matrix-ornaments" transform="translate(220 220)">
       <g className="ornament Compass">
-        <circle r="202" />
+        <circle r="207" />
         {Array.from({ length: 72 }, (_, index) =>
-          <path key={index} transform={`rotate(${index * 5})`} d={`M0 -201V${index % 6 === 0 ? -195 : -198}`} />)}
-        {[0, 90, 180, 270].map(angle =>
-          <path key={angle} transform={`rotate(${angle})`} d="M0 -215L-7 -203L0 -195L7 -203Z" fill="var(--matrix-accent)" />)}
+          <path key={index} transform={`rotate(${index * 5})`} d={`M0 -206V${index % 6 === 0 ? -202 : -204}`} />)}
       </g>
       <g className="ornament Arcane">
         <circle r={borderRadius} strokeDasharray="2 5" />

@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useMemo } from "react";
 
 import type { PointerEvent } from "react";
 import { movePolarShape, pastePolarShape } from "../engine/polarMove";
@@ -96,6 +96,8 @@ let copiedShape: CopiedShape | null = null;
 
 /* Drawing component */
 
+const unsetStrokeColors: Record<number, string> = {};
+
 export default function MatrixDrawing({
   diameter,
   strokes,
@@ -104,7 +106,7 @@ export default function MatrixDrawing({
   onStartChange,
   onChange,
   onStart,
-  strokeColors = {},
+  strokeColors = unsetStrokeColors,
   runeGroups = [],
   suggestedStrokes,
   symmetryMidpoint,
@@ -212,8 +214,8 @@ export default function MatrixDrawing({
   const eraseCheckpoint =
     useRef(false);
 
-  const points =
-    generateMatrixPoints(diameter);
+  const points = useMemo(() => generateMatrixPoints(diameter), [diameter]);
+  const snapPoints = useMemo(() => points.map(({ x, y }) => ({ x, y })), [points]);
 
   const spacing =
     getGridSpacing(diameter);
@@ -265,7 +267,7 @@ export default function MatrixDrawing({
     let nearestDistance =
       spacing * 0.48;
 
-    for (const point of points) {
+    for (const point of snapPoints) {
       const svgPoint = toSVG(point);
 
       const distance = Math.hypot(
@@ -276,10 +278,7 @@ export default function MatrixDrawing({
       if (distance < nearestDistance) {
         nearestDistance = distance;
 
-        nearest = {
-          x: point.x,
-          y: point.y,
-        };
+        nearest = point;
       }
     }
 
@@ -611,6 +610,26 @@ export default function MatrixDrawing({
   const midpointInZone = midpoint !== null &&
     Math.hypot(midpoint.x - MATRIX_CENTER, midpoint.y - MATRIX_CENTER) <= symmetryZoneRadius;
 
+  const completedStrokes = useMemo(() => (
+    <g pointerEvents="none">
+      {strokes.map((stroke, index) => {
+        const recognized = strokeColors[index] !== undefined;
+        const color = strokeColors[index] ?? "var(--matrix-gold, #C9B47D)";
+        return <polyline
+          key={index}
+          points={stroke.map(({ x, y }) => `${MATRIX_CENTER + x * spacing},${MATRIX_CENTER - y * spacing}`).join(" ")}
+          fill="none"
+          stroke={selected.includes(index) ? "#fff1b0" : color}
+          strokeWidth="var(--drawing-weight, 2.5)"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          data-recognized={recognized}
+          style={{ color, transition: "stroke 180ms ease" }}
+        />;
+      })}
+    </g>
+  ), [strokes, strokeColors, selected, spacing]);
+
   /* Render geometry */
 
   return (
@@ -618,38 +637,7 @@ export default function MatrixDrawing({
 
       {/* Completed strokes */}
 
-      <g pointerEvents="none">
-        {strokes.map((stroke, index) => {
-          const recognized =
-            strokeColors[index] !== undefined;
-
-          const color =
-            strokeColors[index] ??
-            "var(--matrix-gold, #C9B47D)";
-
-          return (
-            <polyline
-              key={index}
-              points={stroke.map(point => {
-                const position = toSVG(point);
-
-                return `${position.x},${position.y}`;
-              }).join(" ")}
-              fill="none"
-              stroke={selected.includes(index)?"#fff1b0":color}
-              strokeWidth="var(--drawing-weight, 2.5)"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              data-recognized={recognized}
-              style={{
-                color,
-                transition:
-                  "stroke 180ms ease",
-              }}
-            />
-          );
-        })}
-      </g>
+      {completedStrokes}
 
       {selected.length > 0 && anchorPosition && canPlace && (
         <circle cx={anchorPosition.x} cy={anchorPosition.y} r={5} fill="var(--matrix-accent)" pointerEvents="none" />

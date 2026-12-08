@@ -1,6 +1,6 @@
 EUCLIDIA PLAYER WORKSHOP
 
-1. Install Node.js 22.12 or newer from https://nodejs.org/.
+1. Install Node.js 22.13 or newer from https://nodejs.org/.
 2. Extract the whole ZIP into a folder.
 3. On Windows, double-click Start Euclidia.cmd. You can also run
    node start-player.mjs in a terminal opened in the extracted folder.
@@ -11,6 +11,7 @@ To import a library JSON from your GM, go to Lab and use the import icon
 in the Sigils panel. Review the changes and confirm the merge. Active
 registered spells are available under Grimoire > Spells > Spell References.
 
-Euclidia saves your work in this browser profile. Use the same address
+The published rune catalog is stored by the local Euclidia server.
+Euclidia saves your other work in this browser profile. Use the same address
 and browser profile when you return. Export any libraries you want to
 move to another computer or share with your GM.

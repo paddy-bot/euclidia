@@ -92,3 +92,10 @@ button {
     animation: none !important;
   }
 }
+.registry-startup-error {
+  width: min(38rem, calc(100% - 3rem));
+  margin: 12vh auto 0;
+  padding: 1.5rem;
+  border: 1px solid var(--border-color, currentColor);
+  overflow-wrap: anywhere;
+}

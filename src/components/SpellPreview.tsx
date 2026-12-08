@@ -1,26 +1,35 @@
 import MatrixOrnaments from "./MatrixOrnaments";
-import { recognizeRunes } from "../engine/recognition";
+import { hasGreatElement, recognizeRunes } from "../engine/recognition";
 import { loadRunes } from "../engine/runes";
 import { useId, useMemo, type CSSProperties } from "react";
-import { castingCircleLayout } from "../engine/castingCircleLayout";
-import { getGridSpacing, getRingLayout, SPELL_TEMPORAL_RADIUS } from "../engine/geometry";
+import { castingCircleLayout, CONNECTION_CHEVRON_WIDTH } from "../engine/castingCircleLayout";
+import { getGridSpacing, getRingLayout, SPELL_BORDER_RADIUS, SPELL_TEMPORAL_RADIUS } from "../engine/geometry";
 import { connectionStage, orderedConnectionStages, type Inscription } from "../engine/inscription";
+import { isPermanentLibrary } from "../engine/runeRegistryClient";
+import { SPELL_REGISTRY_KEY } from "../engine/spellRecognition";
+import { isArchivedInscriptionMaterial, loadInscriptionMaterials } from "../engine/inscriptionMaterials";
 import Lens from "./Lens";
 
-export default function SpellPreview({ drawing, thumbnail = false, prepared = false, animated = false, burnDirection = 0, burnPace = 0, colors, onAnimationComplete }: {
+export default function SpellPreview({ drawing, thumbnail = false, prepared = false, animated = false, burnDirection = 0, burnPace = 0, colors, great, onAnimationComplete }: {
  drawing: Inscription; thumbnail?: boolean; prepared?: boolean; animated?: boolean;
  colors?: Record<string, Record<number, string>>;
+ great?: readonly string[];
  burnDirection?: number;
  burnPace?: number;
  onAnimationComplete?: () => void;
 }) {
  const marker = useId();
- const strokeColors = useMemo(() => {
-   if (colors) return colors;
+ const materialColor = drawing.materialId ? loadInscriptionMaterials().find(material => material.id === drawing.materialId &&
+   !isArchivedInscriptionMaterial(material) && (isPermanentLibrary(SPELL_REGISTRY_KEY) || material.active && !material.gmOnly))?.color : undefined;
+ const visuals = useMemo(() => {
+   if (colors && great) return { strokeColors: colors, greatIds: new Set(great) };
    const runes = loadRunes();
-   return Object.fromEntries(drawing.parts.map(part => [part.id, recognizeRunes(part.sigil.strokes, runes).strokeColors]));
- }, [colors, drawing.parts]);
- const { positioned, radius, route } = castingCircleLayout(drawing.parts);
+   const recognized = drawing.parts.map(part => [part.id, recognizeRunes(part.sigil.strokes, runes)] as const);
+   return { strokeColors: colors ?? Object.fromEntries(recognized.map(([id, result]) => [id, result.strokeColors])),
+     greatIds: new Set(great ?? recognized.filter(([, result]) => hasGreatElement(result)).map(([id]) => id)) };
+ }, [colors, drawing.parts, great]);
+ const { strokeColors, greatIds } = visuals;
+ const { positioned, radius, route } = castingCircleLayout(drawing.parts, true);
  const ids = new Set(positioned.map(part => part.id));
  const links = drawing.links.filter(({ a, b }) => a.id !== b.id && ids.has(a.id) && ids.has(b.id));
  const stages = orderedConnectionStages(links);
@@ -67,7 +76,7 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
    const rimParticles = 84;
    for (let index = 0; index < rimParticles; index++) {
      const angle = 2 * Math.PI * index / rimParticles;
-     const orbit = index % 3 === 0 ? 174 : 195;
+     const orbit = index % 3 === 0 ? 174 : SPELL_BORDER_RADIUS;
      const x = 220 + Math.cos(angle) * orbit;
      const y = 220 + Math.sin(angle) * orbit;
      const nearest = positioned.reduce<typeof positioned[number] | undefined>((closest, part) =>
@@ -80,8 +89,8 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
  return <svg className={thumbnail ? "registry-inscription-thumbnail" : animated ? "registry-inscription prepared-cast-animation" : "registry-inscription"} viewBox="0 0 440 440"
    onAnimationEnd={event => { if (event.target === event.currentTarget) onAnimationComplete?.(); }}
    aria-hidden={thumbnail || animated || undefined} aria-label={thumbnail ? undefined : "Registered inscription schematic"}
-   fill="none" stroke="var(--matrix-accent)" strokeWidth={thumbnail ? 4 : undefined}
-   style={animated ? { "--burn-delay": `${burnDelay}ms`, "--burn-duration": `${burnDuration}ms`, "--burn-easing": burnEasing } as CSSProperties : undefined}>
+   fill="none" stroke="var(--inscription-color, var(--matrix-accent))" strokeWidth={thumbnail ? 4 : undefined}
+   style={{ "--inscription-color": materialColor, ...(animated ? { "--burn-delay": `${burnDelay}ms`, "--burn-duration": `${burnDuration}ms`, "--burn-easing": burnEasing } : {}) } as CSSProperties}>
    <defs>
      {animated && <>
        <clipPath id={`${marker}-unburnt`} transform={`rotate(${burnDirection} 220 220)`}>
@@ -92,24 +101,25 @@ export default function SpellPreview({ drawing, thumbnail = false, prepared = fa
    </defs>
    <g clipPath={animated ? `url(#${marker}-unburnt)` : undefined}>
    <g id={animated ? `${marker}-inscription` : undefined}>
-   <circle cx="220" cy="220" r="195" /><MatrixOrnaments />
+   <circle cx="220" cy="220" r={SPELL_BORDER_RADIUS} /><MatrixOrnaments />
    {prepared && <>
-     <Lens radius={162} value={drawing.angle} label="Aperture Lens" />
-     <Lens radius={SPELL_TEMPORAL_RADIUS} value={drawing.time * 30} label="Temporal Lens" thick />
+     <Lens radius={162} value={drawing.angle} apertureMode={drawing.apertureConservation ?? "area"} label="Aperture Lens" color="var(--inscription-color, var(--matrix-accent))" />
+     <Lens radius={SPELL_TEMPORAL_RADIUS} value={drawing.time * 30} temporalMode={drawing.temporalMode ?? "persistence"} label="Temporal Lens" color="var(--inscription-color, var(--matrix-accent))" thick />
    </>}
-   {links.flatMap(link => link.kind === "synthesis" ? [link, { ...link, a: link.b, b: link.a }] : [link]).map(({ a, b, stage }, i, directed) => {
+   {links.map(({ a, b, stage, kind }, i, directed) => {
      const reciprocal = directed.some(link => link.a.id === b.id && link.b.id === a.id);
-     const { path, arrowPath, crossbarPath } = route({ id: a.id, target: b.id }, { id: b.id, target: a.id }, stage ?? 1, reciprocal);
+     const { path, arrowPath, crossbarPath } = route({ id: a.id, target: b.id }, { id: b.id, target: a.id }, kind === "synthesis" ? 0 : Math.max(1, stage ?? 1), reciprocal);
      return <g className={animated ? "prepared-cast-link" : undefined} key={i}
        style={animated ? { animationDelay: `${stages.indexOf(connectionStage({ stage })) * stageInterval}ms` } : undefined}
      >
        <path d={path} />
-       <path d={arrowPath || crossbarPath} strokeWidth={thumbnail ? 2.5 : 1.6} />
+       <path d={arrowPath || crossbarPath} strokeWidth={thumbnail ? 2.5 : CONNECTION_CHEVRON_WIDTH} />
      </g>;
    })}
    {positioned.map(part => <g key={part.id} transform={`translate(${part.x} ${part.y})`}>
      <circle r={radius} />
-     <circle r={getRingLayout(part.sigil.diameter).boundary * radius / 178} />
+     <circle className={greatIds.has(part.id) ? "great-element-ring" : undefined}
+       r={getRingLayout(part.sigil.diameter).boundary * radius / 178} />
      {part.sigil.strokes.map((line, index) => {
        const points = line.map(point => `${point.x * scaleStroke(part.sigil.diameter)},${-point.y * scaleStroke(part.sigil.diameter)}`).join(" ");
        const color = strokeColors[part.id]?.[index];

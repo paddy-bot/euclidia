@@ -1,17 +1,35 @@
+import { readSavedLibrary } from "../engine/runeRegistryClient";
+import type { TemporalMode } from "../engine/temporal";
+import type { ApertureConservation } from "../engine/aperture";
 import LibraryTransfer from "./LibraryTransfer";
 import { getGlowColor, inferRuneCategory, loadRunes } from "../engine/runes";
 import CastingCircleHelp from "./CastingCircleHelp";
-import {useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import {useMemo,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {type Stroke} from '../engine/runes';
 import CastingMatrix from './CastingMatrix';
+import { hasGreatElement, recognizeRunes } from "../engine/recognition";
 import {getGridSpacing} from '../engine/geometry';
-export interface RecordedSpell {id:string;name:string;notes:string;diameter:number;strokes:Stroke[];temporalIndex:number;aperture?:number}
+export interface RecordedSpell {dependencyReview?:string;id:string;name:string;notes:string;diameter:number;strokes:Stroke[];temporalIndex:number;temporalMode?:TemporalMode;aperture?:number;apertureConservation?:ApertureConservation}
 export type RecordedSigil = RecordedSpell;
 export interface RecordedRune {id:string;name:string;notes:string;strokes:Stroke[]}
-export function readLocal<T>(key:string,fallback:T):T {try{return JSON.parse(localStorage.getItem(key)??'null')??fallback}catch{return fallback}}
+export function readLocal<T>(key:string,fallback:T):T {try{return JSON.parse(readSavedLibrary(key)??'null')??fallback}catch{return fallback}}
 function Notes(){const ref=useRef<HTMLDivElement>(null);const [initial]=useState(()=>readLocal('euclidia.notes.v1',''));function save(){if(ref.current)localStorage.setItem('euclidia.notes.v1',JSON.stringify(ref.current.innerHTML));}function command(cmd:string,value?:string){ref.current?.focus();document.execCommand(cmd,false,value);save();}return <><div className="notes-toolbar">{[['Bold','bold'],['Italic','italic'],['Underline','underline'],['Strike','strikeThrough'],['Heading','formatBlock','h3'],['Paragraph','formatBlock','p'],['Bullets','insertUnorderedList'],['Numbered','insertOrderedList'],['Undo','undo'],['Redo','redo']].map(([label,cmd,value])=><button key={cmd+label} onMouseDown={e=>e.preventDefault()} onClick={()=>command(cmd,value)}>{label}</button>)}</div><div ref={ref} className="personal-notes" contentEditable suppressContentEditableWarning role="textbox" aria-label="Personal Notes" aria-multiline="true" onInput={save} onPaste={e=>{e.preventDefault();command('insertText',e.clipboardData.getData('text/plain'));}} dangerouslySetInnerHTML={{__html:initial}}/><small>Notes saved automatically on this device.</small></>}
+function RecordedSigilPreview({ sigil }: { sigil: RecordedSpell }) {
+  const runes = loadRunes();
+  const result = useMemo(() => recognizeRunes(sigil.strokes, runes), [sigil.strokes, runes]);
+  const great = hasGreatElement(result);
+  const spacing = getGridSpacing(sigil.diameter);
+  return <div className="book-preview">
+    <CastingMatrix diameter={sigil.diameter} temporalIndex={sigil.temporalIndex} temporalMode={sigil.temporalMode} aperture={sigil.aperture ?? 0}
+      apertureConservation={sigil.apertureConservation} great={great}>
+      {sigil.strokes.map((line, index) => <polyline key={index}
+        points={line.map(point => `${220 + point.x * spacing},${220 - point.y * spacing}`).join(" ")}
+        stroke={great ? result.strokeColors[index] ?? "var(--matrix-gold)" : "var(--matrix-gold)"} strokeWidth="3" fill="none" />)}
+    </CastingMatrix>
+  </div>;
+}
 export default function PlayerBook({page,book,onChange,onOpen,allowGrimoire,allowReference,personalRunes,onRunesChange,preparedSpells}:{preparedSpells?:ReactNode;page:string;book:RecordedSpell[];onChange:(b:RecordedSpell[])=>void;onOpen:(s:RecordedSpell)=>void;allowGrimoire:boolean;allowReference:boolean;personalRunes:RecordedRune[];onRunesChange:(s:RecordedRune[])=>void}){const [section,setSection]=useState("Spells");const [,refreshRunes]=useState(0);const refreshCollections = () => refreshRunes(version => version + 1);const runes=page==="Grimoire"&&section==="Runes"?loadRunes():[];return <>{page==="Grimoire"&&<nav className="rune-toolbar grimoire-spell-nav" aria-label="Grimoire sections">{[...(allowReference ? ["Runes"] : []), "Spells"].map(tab =>
-  <button key={tab} className={section===tab?"selected":""} onClick={()=>setSection(tab)}>{tab}</button>)}<CastingCircleHelp topic="grimoire" /></nav>}{page==="Grimoire"&&section==="Spells"&&allowGrimoire&&preparedSpells}{page==="Grimoire"&&section==="Spells"&&allowGrimoire&&(!preparedSpells || book.length>0)&&<section className="library-group collection-grid"><h2>Grimoire</h2>{!book.length&&<p>Your Grimoire is empty. Record a drawing to prepare a spell.</p>}{book.map(s=><div className="book-row" key={s.id}><button className="book-page" onClick={()=>onOpen(s)}><div className="book-preview"><CastingMatrix diameter={s.diameter} temporalIndex={s.temporalIndex} aperture={s.aperture??0}>{s.strokes.map((line,i)=><polyline key={i} points={line.map(p=>`${220+p.x*getGridSpacing(s.diameter)},${220-p.y*getGridSpacing(s.diameter)}`).join(' ')} stroke="#C9B47D" strokeWidth="3" fill="none"/>)}</CastingMatrix></div><span><strong>{s.name}</strong><small>{s.notes}</small></span></button><button aria-label={`Delete ${s.name}`} onClick={()=>{if(confirm(`Delete ${s.name}?`))onChange(book.filter(b=>b.id!==s.id))}}>×</button></div>)}</section>}{(allowReference && (page==="Runes" || (page==="Grimoire" && section==="Runes"))) &&
+  <button key={tab} className={section===tab?"selected":""} onClick={()=>setSection(tab)}>{tab}</button>)}<CastingCircleHelp topic="grimoire" /></nav>}{page==="Grimoire"&&section==="Spells"&&allowGrimoire&&preparedSpells}{page==="Grimoire"&&section==="Spells"&&allowGrimoire&&(!preparedSpells || book.length>0)&&<section className="library-group collection-grid"><h2>Grimoire</h2>{!book.length&&<p>Your Grimoire is empty. Record a drawing to prepare a spell.</p>}{book.map(s=><div className="book-row" key={s.id}><button className="book-page" onClick={()=>onOpen(s)}><RecordedSigilPreview sigil={s} /><span><strong>{s.name}</strong><small>{s.notes}</small></span></button><button aria-label={`Delete ${s.name}`} onClick={()=>{if(confirm(`Delete ${s.name}?`))onChange(book.filter(b=>b.id!==s.id))}}>×</button></div>)}</section>}{(allowReference && (page==="Runes" || (page==="Grimoire" && section==="Runes"))) &&
   <div className="grimoire-spread grimoire-collections single-collection">
     {allowReference && (page==="Runes" || section==="Runes") && <section className="grimoire-page collection-grid rune-tiles rune-book-spread">
   {page === "Grimoire" ? <LibraryTransfer heading="Runes" kind="runes" scope="player" importOnly onImport={refreshCollections} /> : <h2>Runes</h2>}

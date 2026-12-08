@@ -63,7 +63,7 @@ Priority: Immediate
 
 - [ ] Verify permanent three-column layout.
 - [ ] Remove any remaining full-width library landing view.
-- [ ] Ensure the drawing matrix fits within the available screen height.
+- [ ] Ensure the Casting Circle fits within the available screen height.
 - [ ] Verify independent sidebar scrolling.
 - [ ] Verify drag-and-drop activation and deactivation.
 - [ ] Verify bulk activation and deactivation controls.
@@ -94,7 +94,7 @@ Priority: Immediate
 - [ ] Preserve separate saved sigil libraries and drafts.
 - [ ] Maintain the standard three-column layout.
 - [ ] Keep the Sigil Library on the left.
-- [ ] Keep the drawing matrix in the center.
+- [ ] Keep the Casting Circle in the center.
 - [ ] Keep analysis and manifestation information on the right.
 - [ ] Verify sigil creation and editing.
 - [ ] Verify spell assembly and directional connections.
@@ -142,6 +142,22 @@ Custom magical libraries transfer between browser profiles without losing their 
 
 ---
 
+## Euclidia 2.0 — Laws of Manifestation
+
+Follow the [implementation record](EUCLIDIA_2_PROGRESS.md) for resolver, provisional material and thermal models, visual integration, and verification. Characterize imported registry geometry and playtest provisional parameters before distribution.
+
+### Animated Spell Manifestation and Casting Sequence
+
+After authoritative manifestation resolution, present awakening, modification, elemental formation, and the actual staged synthesis and applications, followed by the existing final preview. Playback consumes resolved snapshots and phase fractions, retains inherited properties, and reveals authoritative hex coverage. Undefined interactions remain open to GM interpretation.
+
+Cinematic, Analytical, and Instant are local presentation preferences. Playback timing is independent of in-game spell duration. Cover player single-sigil, instant, and prepared casts, and provide a non-spending casting preview in the Workshop.
+
+### Temporal Magic, Active Manifestations, and Chronomancy
+
+The campaign clock and Witch's Dossier track casting countdowns, manifestation duration, and retained physical results. Playback is independent of campaign time. Time is registered as a Great Influence identity while its canonical geometry and Energy remain open.
+
+Pending work includes the second temporal ring, scheduling and funding repeated applications, progressive material state updates, interruption and termination rules, and mapping Time intensity to a local Temporal Factor. Future campaign modes can advance the authoritative clock through turn-based or real-time inputs. Define expiration, overlapping temporal fields, and persistence rules before authorizing those interactions.
+
 ## Phase 3 — Mathematical Engine Verification
 
 Priority: High
@@ -154,6 +170,18 @@ The fundamental magical laws should be stable before a large official spell libr
 - [x] Start sigil Energy at zero. Amplify adds 1, Attenuate subtracts 1, and positive-only elements stop at zero. Keep output constants configurable per element.
 - [x] Let valid polar geometry determine how many modifiers fit.
 - [ ] Review registered spells against the new scale and retest their interaction thresholds.
+
+### Great Modifier Rune — Allocate
+
+**Future work.** Develop Allocate after the foundational elemental transformation engine is complete. Allocate is a Great Modifier Rune that lets a witch set the relative shares of transferable Power across a source's outgoing elemental applications. The [Law of Elemental Conservation](ELEMENTAL_LAWS.md#law-of-elemental-conservation) provides equal shares by default.
+
+$$\Pi_j = \frac{\Pi \times w_j}{\sum_i w_i}$$
+
+Π is the total available Power, wⱼ is the relative weight assigned to application j, and Πⱼ is the Power allocated to it. A Force manifestation with 12 Power and three outgoing applications gives each 4 Power by default. With weights of 4:1:1, the shares are 8, 2, and 2.
+
+- [ ] Preserve the total available Power across all interaction stages and use the proposed manifestation state architecture to track allocations and prevent duplicate expenditure.
+- [ ] Determine how an inscription's geometry represents each application's weight.
+- [ ] Settle rune geometry, weighting limits, ink cost, recognition, and potential mishaps before implementation.
 
 ### Standalone Sigil Review
 
@@ -168,14 +196,14 @@ Review one element at a time. Compare Element Scales, Sigil Analysis, and the ca
 - [ ] Force — settle standalone movement, pressure, and damage, then check propulsion thresholds with linked elements.
 - [ ] Psychic — verify standalone mental damage and linked mental effects. Record which effects still need design.
 - [ ] Void — define its standalone output, units, and behavior before calibrating its scale.
-- [ ] Vitality — verify healing and necrotic output, decide how Spread affects each, and reconcile guide and casting readouts.
+- [ ] Life — playtest signed Intensity, aperture, and duration against tabletop adjudication. Disease, limb regeneration, reanimation, and resurrection thresholds remain open.
 - [ ] Playtest the reviewed elements and their constants against representative registered spells and encounters.
 
 ### Spatial Modifiers
 
 - [x] Calculate Spread as Disperse minus Condense and derive the Area of Effect from hex rings. Keep Range tied to Displacement.
-- [x] Use Energy unchanged at neutral Spread, multiply by the Condense magnitude at negative Spread, and use `abs(Energy) ÷ Spread − 1` at positive Spread with a zero floor and the original sign.
-- [x] Sum Energy and Spread for compatible linked sigils of the same element and origin in one stage. Sum their affected hex counts separately.
+- [x] Use signed Energy unchanged at neutral Spread, multiply by the magnitude of negative Spread, and divide by positive Spread.
+- [x] Combine signed intensity for compatible Power synthesis. Sum signed quantities for compatible Creation synthesis.
 - [ ] Playtest the shared Spread and Intensity rules, including pooled and independent effects. Check element-specific exceptions such as volume-preserving Water and aperture-scaled Ward.
 - [x] Verify Displacement contributes 5 feet per rune.
 - [ ] Distinguish origin displacement from directed movement.
@@ -201,7 +229,8 @@ Review one element at a time. Compare Element Scales, Sigil Analysis, and the ca
 - [ ] Verify radial manifestation calculations.
 - [ ] Verify rectilinear manifestation calculations.
 - [x] Add shared area- and radius-conserving hex selection.
-- [ ] Approve the radius-conservation modifier name and drawing geometry. Review zero-aperture and mixed-mode behavior.
+- [x] Use the bidirectional aperture lens for clockwise area conservation and counterclockwise radius conservation, replacing the proposed Constrain modifier.
+- [ ] Review the zero-aperture convention.
 - [ ] Verify beam geometry.
 - [ ] Verify cone and spherical-sector geometry.
 - [ ] Verify cube and prism geometry.
@@ -598,9 +627,25 @@ The Game Master can teach magical concepts interactively, allowing players to de
 
 ---
 
-## Long-Term Possibilities
+## Major Future Milestone — Magical Library and Interactive Textbooks
 
-- Explore a counterclockwise aperture lens with a distinct meaning. Its effects and notation are open design decisions.
+Begin this milestone after the foundational mathematical and elemental interpreter work is complete. Expand the existing Spellbooks system into a Library of magical literature.
+
+- [ ] Support custom titles, authors, cover colors, decorative emblems, chapters, and ordered pages.
+- [ ] Author formatted text, mathematical equations in Greek notation, magical laws, illustrations and diagrams, research notes and historical lore, exercises and assignments, and interactive mathematical demonstrations.
+- [ ] Embed rune geometry and registered spell inscriptions. Support book import and export with all required rune and spell dependencies.
+- [ ] Make Drawing Sigils, Element Scales, Ink Calculations, Casting Circle instructions, and the Spell Interaction Cheat Sheet reusable textbook components. Preserve their existing functionality and keep interactive calculators connected to authoritative engine calculations.
+- [ ] Teach clockwise area conservation and counterclockwise radius conservation in the introductory textbook.
+- [ ] Link question-mark help buttons directly to the relevant textbook chapters. Keep small functional tooltips and keyboard shortcut explanations available in the interface.
+- [ ] Support player-specific book ownership, discoverable chapters, historical manuscripts, research journals, and campaign rewards. Reading a spell grants knowledge. Prepared inscriptions still follow the preparation workflow.
+
+The introductory textbook is *The Elements of Geometric Alchemy, Volume I — Fundamental Laws and the Art of Inscription*.
+
+Printable PDF editions and multiplayer distribution are possible later extensions.
+
+---
+
+## Long-Term Possibilities
 
 The following are potential extensions, not approved implementation tasks:
 
@@ -625,6 +670,22 @@ The following are potential extensions, not approved implementation tasks:
 These features should emerge from the established fundamental laws whenever possible.
 
 Avoid adding arbitrary exceptions that undermine the consistency of the magic system.
+
+### Principle of Geometric Deformation
+
+Research how modifier placement and geometric equilibrium relate to manifestation shape. Begin with Ward and explore how symmetrical inscriptions could produce regular, predictable barriers while asymmetrical placement could let witches shape irregular barriers to fit their surroundings.
+
+- Derive deformation deterministically from actual rune placement. Keep the equilibrium score as the basis for ink efficiency, including the existing disadvantage for asymmetrical inscriptions.
+- Conserve total boundary length and base Defensive Power during deformation. Keep deformed boundaries compatible with Focusing and Channeling under their existing rules.
+- Define the mathematical relationship between modifier placement and local boundary deformation. Once the Ward model is understood, investigate whether the principle extends to Entropy, Water, Air, and Light.
+
+The deformation equation remains undefined. This is a research objective for a future update.
+
+### Magical scholarship
+
+- Continue *On the Nature of Vitality* by Louis Pasteur as approved Life observations and experiments develop.
+- Develop Albert Einstein’s *On the Geometry of Space* from its current GM draft as spatial interactions are approved.
+- Plan Albert Einstein’s *On the Nature of Time* after the Time laws are approved.
 
 ---
 

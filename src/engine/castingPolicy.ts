@@ -1,11 +1,12 @@
-import { connectionStage, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
+import { connectionStage, MAX_CIRCLE_SIGILS, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
 
 export const PLAYER_CASTING_LIMITS = { sigils: 5, stages: 3 } as const;
-export const GM_CASTING_LIMITS = { sigils: 7, stages: MAX_CONNECTION_STAGE } as const;
+export const GM_CASTING_LIMITS = { sigils: MAX_CIRCLE_SIGILS, stages: MAX_CONNECTION_STAGE } as const;
+export const GM_CONSTRUCTION_LIMITS = { sigils: 15, stages: MAX_CONNECTION_STAGE } as const;
 export const DEFAULT_INSTANT_SIGILS = 2;
 
 export type CastingMode = "lab" | "preparation" | "instant";
-type CastingLimits = { sigils: number; stages: number };
+export type CastingLimits = { sigils: number; stages: number };
 type Complexity = Pick<Inscription, "parts" | "links">;
 
 export function normalizeInstantSigils(value: unknown): number {

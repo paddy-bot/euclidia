@@ -1,19 +1,22 @@
-﻿import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { continuationPlan } from "../engine/manifestationState";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import type { Section } from "./Navigation";
 import Practice from "./Practice";
 import PlayerBook, { readLocal, type RecordedSpell, type RecordedRune } from "./PlayerBook";
 import SpellWorkshop from "./SpellWorkshop";
 import SpellPreview from "./SpellPreview";
+import CastingPlayback, { type CastingScene } from "./CastingPlayback";
 import SpellbookLibrary from "./SpellbookLibrary";
 import { TransferIcon } from "./LibraryTransfer";
 import { exportGrimoireSpells, parsePreparedGrant } from "../engine/grimoireTransfer";
 import type { GameSettings } from "../settings/game";
 import { durations } from "../engine/evaluation";
 import CharacterSheet from "./CharacterSheet";
+import { loadCharacter } from "../settings/character";
+import { PlayerResearchJournal } from "./ResearchProposals";
 import { complexityIssue, playerCastingLimits } from "../engine/castingPolicy";
-import { changePreparedQuantity, consumePreparedSpell, groupPreparedSpells, loadPreparedSpells, redeemPreparedGrant, remainingInk, withPreparedSpellLock, type PreparedSpell } from "../engine/preparedSpells";
+import { changePreparedQuantity, consumePreparedSpell, groupPreparedSpells, loadPreparedSpells, redeemPreparedGrant, withPreparedSpellLock, type PreparedSpell } from "../engine/preparedSpells";
 
-const formatInk = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export default function PlayerArea({ settings, affinityElement, section, onSectionChange }: {
   settings: GameSettings; affinityElement: string; section: Section; onSectionChange: (section: Section) => void;
@@ -26,7 +29,7 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
   const [transferMessage, setTransferMessage] = useState("");
   const [transferError, setTransferError] = useState("");
   const [readingFile, setReadingFile] = useState(false);
-  const [casting, setCasting] = useState<(PreparedSpell & { burnDirection: number; burnPace: number; instant?: boolean }) | null>(null);
+  const [casting, setCasting] = useState<(PreparedSpell & { scene: CastingScene; castingSeconds: number; instant?: boolean }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [castError, setCastError] = useState<{ id: string; message: string }>();
@@ -40,16 +43,10 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
   }, []);
 
   const showLab = section === "lab" || !settings.allowGrimoire;
-  useEffect(() => {
-    if (!casting) return;
-    const timeout = window.setTimeout(() => setCasting(null), 8000);
-    return () => window.clearTimeout(timeout);
-  }, [casting]);
   let prepared: PreparedSpell[] = [];
-  let ink = settings.maxInk;
   let readError = "";
   if (settings.allowGrimoire) {
-    try { prepared = loadPreparedSpells(localStorage); ink = remainingInk(localStorage, settings.maxInk); }
+    try { prepared = loadPreparedSpells(localStorage); }
     catch { readError = "The prepared spell library could not be read."; }
   }
   const stacks = groupPreparedSpells(prepared);
@@ -101,14 +98,16 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
     }
   }
 
-  async function cast(id: string) {
+  async function cast(id: string, scene: CastingScene, castingSeconds: number) {
     if (!settings.allowGrimoire || consuming.current || casting) return;
     consuming.current = true;
     setBusy(true);
     setCastError(undefined);
     try {
-      const spell = await withPreparedSpellLock(() => consumePreparedSpell(localStorage, id, settings.maxInk));
-      setCasting({ ...spell, burnDirection: Math.random() * 360, burnPace: Math.floor(Math.random() * 4) });
+      const spell = await withPreparedSpellLock(() => consumePreparedSpell(localStorage, id, settings.maxInk,
+        { castingSeconds, witch: loadCharacter().name, plannedState: scene.resolution.remaining,
+          continuation: continuationPlan(scene.resolution, scene.drawing.temporalMode ?? "persistence"), materialId: scene.materialId }));
+      setCasting({ ...spell, scene, castingSeconds });
       if (stacks.find(stack => stack.id === selection)?.quantity === 1) setSelection(null);
       onSectionChange("book");
     } catch (cause) {
@@ -120,15 +119,18 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
   }
 
   if (section === "character") return <div className="role-dashboard" data-section={section}>
-    <div className="role-section"><CharacterSheet maxInk={settings.maxInk} /></div>
+    <div className="role-section"><CharacterSheet settings={settings} affinityElement={affinityElement} /></div>
   </div>;
 
   if (section === "library") return <div className="role-dashboard" data-section={section}>
     <div className="role-section"><SpellbookLibrary /></div>
   </div>;
+  if (section === "research") return <div className="role-dashboard" data-section={section}>
+    <div className="role-section"><PlayerResearchJournal /></div>
+  </div>;
 
   return <div className="role-dashboard" data-section={section}>
-    {showLab ? <Practice scope="player" onPreparedRegisteredSpell={() => onSectionChange("book")} allowPreparation={settings.allowGrimoire} allowSpellDuplication={settings.allowSpellDuplication} allowReference={settings.allowReference}
+    {showLab ? <Practice scope="player" theorySettings={settings} onPreparedRegisteredSpell={() => onSectionChange("book")} allowPreparation={settings.allowGrimoire} allowSpellDuplication={settings.allowSpellDuplication} allowReference={settings.allowReference}
       diameter={settings.matrixDiameter} feetPerUnit={settings.feetPerUnit} connectionStageLimit={settings.playerConnectionStageLimit}
       affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} elementConstants={settings.elementConstants} />
     : <div className="role-section">
@@ -142,25 +144,29 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
         preparedSpells={<div className="grimoire-spread grimoire-casting-spread">
           {casting ? <section className="grimoire-page grimoire-detail grimoire-prepared-preview" aria-label={casting.name}>
               <div className="section-heading"><h2>{casting.name}</h2></div>
-              <div className="grimoire-prepared-canvas">
-                <SpellPreview drawing={casting.inscription} colors={casting.strokeColors} prepared animated
-                  burnDirection={casting.burnDirection} burnPace={casting.burnPace} onAnimationComplete={() => setCasting(null)} />
-              </div>
-              <div className="prepared-cast-announcement" role="status">{casting.name} cast. {casting.instant ? "Ink spent." : "Prepared copy consumed."}</div>
+              {casting.castingSeconds > 0 ? <>
+                <p role="status">Casting started. The countdown is tracked in Active Magic.</p>
+                <button type="button" onClick={() => { setCasting(null); onSectionChange("character"); }}>Open Active Magic</button>
+                <button type="button" onClick={() => setCasting(null)}>Close cast</button>
+              </> : <CastingPlayback scene={casting.scene} onClose={() => setCasting(null)} finalPanel={<>
+                {casting.scene.finalPanel}
+                {!casting.scene.finalPanel && casting.manifestations?.map((line, index) => <p key={index}>{line}</p>)}
+              </>} />}
+
             </section>
             : <section className="grimoire-page grimoire-detail grimoire-editor" aria-label="Spell editor">
               <SpellWorkshop key={inspected?.id ?? "instant"} scope="player"
                 draftKey="euclidia.playerInstantSpellDraft.v1"
                 instantSigilCapacity={inspected ? undefined : settings.instantSigilCapacity}
-                instantMaxInk={settings.maxInk} onInstantCast={spell => setCasting({
-                  ...spell, instant: true, burnDirection: Math.random() * 360, burnPace: Math.floor(Math.random() * 4),
+                instantMaxInk={settings.maxInk} inkBalance={settings} castingWitch={loadCharacter().name} onInstantCast={(spell, scene, castingSeconds) => setCasting({
+                  ...spell, scene, castingSeconds, instant: true,
                 })} diameter={settings.matrixDiameter}
                 preparedCast={inspected && {
                   spell: inspected,
                   busy,
                   error: castError?.id === inspected.id ? castError.message : undefined,
                   onClose: () => { setSelection(null); setCastError(undefined); },
-                  onCast: () => void cast(inspected.id),
+                  onCast: (scene, castingSeconds) => void cast(inspected.id, scene, castingSeconds),
                 }}
                 connectionStageLimit={settings.playerConnectionStageLimit} feet={settings.feetPerUnit}
                 affinityElement={affinityElement} affinityMultiplier={settings.affinityMultiplier} elementConstants={settings.elementConstants} />
@@ -177,7 +183,6 @@ export default function PlayerArea({ settings, affinityElement, section, onSecti
             {transferMessage && <p role="status">{transferMessage}</p>}
             {transferError && <p role="alert">{transferError}</p>}
             {error && <p role="alert">{error}</p>}
-            {!readError && <p>Ink: {formatInk(ink)} / {formatInk(settings.maxInk)}</p>}
             {readError ? <p role="alert">{readError}</p> : !prepared.length && <p>Save a casting circle to add a prepared spell.</p>}
             <div className="grimoire-prepared-list">
             {stacks.map(({ id, spell, quantity }) => <div className="grimoire-index-row" key={id}>

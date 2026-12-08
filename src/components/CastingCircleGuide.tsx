@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { castingCircleLayout } from "../engine/castingCircleLayout";
-import { SPELL_TEMPORAL_RADIUS } from "../engine/geometry";
+import { SPELL_BORDER_RADIUS, SPELL_TEMPORAL_RADIUS } from "../engine/geometry";
 import { spellRingInk } from "../engine/ink";
 import { getGlowColor, loadRunes } from "../engine/runes";
 import Lens from "./Lens";
@@ -8,15 +8,15 @@ import Lens from "./Lens";
 const accent = "var(--matrix-accent)";
 const borderInk = spellRingInk(0, 0);
 const features = [
-  { name: "Spell border", text: `Encloses the inscription. The border costs ${borderInk} ink.`,
-    anchor: [25, 220], badge: [14, 255] },
-  { name: "Temporal lens", text: `Sets duration. Each 30-degree step costs ${spellRingInk(0, 1) - borderInk} ink. An empty lens is instantaneous. A full turn lasts 24 hours.`,
+  { name: "Spell border", text: `Encloses the inscription. The border contributes ${borderInk} before the Ink Cost Divisor.`,
+    anchor: [220 - SPELL_BORDER_RADIUS, 220], badge: [14, 255] },
+  { name: "Temporal lens", text: `Sets duration. The total duration determines its cost. Both sustained modes pay the same amount once at casting. An empty lens is instantaneous. A full turn lasts 24 hours. Read the taper from thin to thick. It grows clockwise for Persistent and counterclockwise for Continuous. Press Shift + Right or Shift + Left on the lens to choose its direction at the current duration.`,
     anchor: [371, 113], badge: [414, 97] },
-  { name: "Aperture lens", text: `Sets the angle of coverage on the hex grid. Each 30-degree step costs ${spellRingInk(30, 0) - borderInk} ink.`,
+  { name: "Aperture lens", text: `Drag clockwise for Channeling or counterclockwise for Focusing. Channeling retains affected hexes and Focusing retains radius for ordinary effects. Ward Channeling preserves barrier surface area and Ward Focusing concentrates defense on fewer sides. Press Shift + Right or Shift + Left to switch mode at the current angle. Each 30-degree step costs ${spellRingInk(30, 0) - borderInk} before the Ink Cost Divisor in either mode.`,
     anchor: [376, 262], badge: [412, 285] },
   { name: "Sigils", text: "The center holds the elemental rune. The space around it holds modifiers.",
     anchor: [145, 288], badge: [145, 323] },
-  { name: "Connections", text: "A crossbar marks the initial connection, which resolves at stage 1. The arrow points from the acting sigil to its target. The number of arrowheads gives the stage.",
+  { name: "Connections", text: "With Draw, select the source first and then the target. A new connection starts as Synthesis, marked by a perpendicular stroke. Click it once for Stage 1 Application, then click again to advance the stage. Clicking after the highest stage returns the connection to Synthesis. The chevrons follow the original drawing direction, and their count shows the stage.",
     anchor: [199, 103], badge: [184, 146] },
 ];
 
@@ -37,9 +37,9 @@ export default function CastingCircleGuide() {
             <path d="M0 0L4 3L0 6" fill="none" stroke={accent} strokeWidth="1" />
           </marker>
         </defs>
-        <circle cx={220} cy={220} r={195} fill="none" stroke={accent} />
-        <Lens radius={SPELL_TEMPORAL_RADIUS} value={270} label="Temporal lens" thick color={accent} />
-        <Lens radius={162} value={120} label="Aperture lens" color={accent} />
+        <circle cx={220} cy={220} r={SPELL_BORDER_RADIUS} fill="none" stroke={accent} />
+        <Lens radius={SPELL_TEMPORAL_RADIUS} value={270} temporalMode="persistence" label="Temporal lens" thick color={accent} />
+        <Lens radius={162} value={120} apertureMode="area" label="Aperture lens" color={accent} />
         <path d={route(left, right).path} fill="none" stroke={accent} strokeWidth="1.8" markerMid={`url(#${marker})`} />
         {positioned.map(({ id, x, y }) => {
           const rune = runes.find(item => item.active && item.name.trim().toLowerCase() === id);

@@ -1,11 +1,19 @@
+import { basename } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite'
+import { runeRegistryPlugin } from './server/vite-rune-registry.mjs'
 
-// https://vite.dev/config/
-export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
-  plugins: [react()],
+export default defineConfig(({ mode }) => {
+  const root = process.cwd()
+  return {
+    devtools: { apply: 'serve' },
+    plugins: [react(), runeRegistryPlugin(mode, loadEnv(mode, root, ''))],
+    server: {
+      watch: { ignored: ['**/data/**', '**/dist-player/**', '**/*.sqlite*'] },
+      fs: {
+        allow: [searchForWorkspaceRoot(root)],
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/server/**', '**/data/**', '**/*.sqlite*', ...(process.env.EUCLIDIA_RUNE_DB ? [`**/${basename(process.env.EUCLIDIA_RUNE_DB)}*`] : [])],
+      },
+    },
+  }
 })

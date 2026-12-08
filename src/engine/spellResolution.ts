@@ -1,11 +1,12 @@
-import { iceRatio, thresholdName, thresholds, waterNature } from "./elementalLaws";
-import { connectionStage, orderedConnectionStages } from "./inscription";
+import { thresholdName, thresholds } from "./elementalLaws";
+import { connectionStage } from "./inscription";
 import type { PatternContext } from "./spellPatterns";
+import { resolveManifestationStates, type ManifestationResolution } from "./manifestationState";
 
 type WaterInteraction = { stage: number; source: string; target: string } & (
-  | { kind: "thermal"; state: string; heat: number; delta: number; gallons: number }
+  | { kind: "thermal"; state: string; heat: number; delta: number; gallons: number; frozen: boolean }
   | { kind: "refract"; state: string; frozen: boolean }
-  | { kind: "propel"; name: string; power: number; state: string }
+  | { kind: "propel"; name: string; power: number; state: string; frozen: boolean }
 );
 
 export function waterPropulsion(intensity: number) {
@@ -43,41 +44,31 @@ export function resolvePrismaticWard(context: PatternContext, water = resolveWat
   })?.b.id;
 }
 
-export function resolveWaterInteractions({ effects, ids, links }: Pick<PatternContext, "effects" | "ids" | "links">) {
+export function resolveWaterInteractions(
+  context: Pick<PatternContext, "effects" | "ids" | "links" | "apertureConservation"> & Partial<Pick<PatternContext, "angle">>,
+  resolution: ManifestationResolution = resolveManifestationStates({ family: "radial", projection: 0, angle: 0, ...context }),
+) {
   const interactions: WaterInteraction[] = [];
-  const effectsById = new Map(ids.map((id, index) => [id, effects[index]]));
-  const stages = orderedConnectionStages(links);
-  for (const [target, water] of effectsById) {
-    if (water?.element !== "water" || water.warnings.length) continue;
-    const incoming = links.filter(link => link.b.id === target);
-    if (!incoming.length) continue;
-    let heat = 0;
-    for (const stage of stages) {
-      const active = incoming.filter(link => connectionStage(link) === stage)
-        .map(link => ({ link, source: effectsById.get(link.a.id) }))
-        .filter(({ source }) => source && source.energy !== 0 && !source.warnings.length);
-      const thermal = active.filter(({ link, source }) => link.kind === "application" && source?.element === "heat");
-      if (water.energy > 0 && thermal.length) {
-        const delta = thermal.reduce((sum, { source }) => sum + (source?.energy ?? 0), 0);
-        heat += delta;
-        interactions.push({
-          kind: "thermal", stage, source: thermal[0].link.a.id, target,
-          state: waterNature(heat / water.energy), heat, delta, gallons: water.energy,
-        });
+  const thermalEvents = new Map<string, WaterInteraction & { kind: "thermal" }>();
+  for (const { before, after, allocation, kind } of resolution.applications) {
+    if (before.effect.element !== "water") continue;
+    const { source, target, stage } = allocation;
+    const water = after.thermal?.water;
+    const state = water?.label ?? "Ambient-temperature water";
+    if (kind === "thermal") {
+      const key = JSON.stringify([stage, before.ids]);
+      const existing = thermalEvents.get(key);
+      if (existing) existing.delta += allocation.intensity;
+      else {
+        const event = { kind: "thermal" as const, stage, source, target, state,
+          heat: after.thermal?.cumulative ?? 0, delta: allocation.intensity, gallons: after.quantity ?? 0, frozen: water?.ice === 1 };
+        thermalEvents.set(key, event);
+        interactions.push(event);
       }
-      // Read the shared thermal result for the stage. This also preserves legacy same-stage Color Spray.
-      for (const { link, source } of active) {
-        if (link.kind === "application" && source?.element === "light" && source.energy > 0 && water.energy > 0) {
-          const ratio = heat / water.energy;
-          interactions.push({ kind: "refract", stage, source: link.a.id, target, state: waterNature(ratio), frozen: ratio <= iceRatio });
-        }
-        if (source?.element === "force" && water.energy > 0) {
-          interactions.push({
-            kind: "propel", stage, source: link.a.id, target,
-            ...waterPropulsion(source.intensity), state: waterNature(heat / water.energy),
-          });
-        }
-      }
+    } else if (kind === "refraction") {
+      interactions.push({ kind: "refract", stage, source, target, state, frozen: after.optical?.frozen ?? false });
+    } else if (kind === "kinetic") {
+      interactions.push({ kind: "propel", stage, source, target, ...waterPropulsion(allocation.power), state, frozen: water?.ice === 1 });
     }
   }
   return interactions.sort((a, b) => a.stage - b.stage);

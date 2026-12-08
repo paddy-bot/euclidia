@@ -1,10 +1,10 @@
-﻿# Euclidia
+# Euclidia
 
-Euclidia is a local tabletop magic workshop. Runes, sigils, spells, and drafts are saved in the browser on each device. Share selected libraries with JSON exports.
+Euclidia is a local tabletop magic workshop. The GM server stores registered runes, registered spells, and saved workshop sigils in SQLite. Drafts, notes, character state, and player-imported references remain browser-local. Share selected libraries with JSON exports.
 
 ## Run the GM workshop
 
-Install Node.js 22.12 or newer. From this folder run:
+Install Node.js 22.13 or newer. From this folder run:
 
 ```sh
 npm ci
@@ -50,10 +50,83 @@ For a separate player copy, export the published book from **Spellbooks** and se
 
 ## Element scaling
 
-A bare sigil starts at zero Energy. Amplify adds 1 and Attenuate subtracts 1. Positive-only elements stop at zero. At positive Spread, Intensity divides the magnitude of Energy by Spread, subtracts 1 (to a minimum of zero), and restores the sign. At negative Spread, Intensity multiplies Energy by net Condense. Most sigils show Power as rounded Intensity magnitude. Air and Water report volume, and Matter reports mass. All three use squared Energy magnitude times the configured output constant and use the sign to distinguish creation from removal. Modifiers can fill the available polar grid wherever their geometry is valid.
+Signed Energy adds intrinsic Energy and Amplify, then subtracts Attenuate. Fundamentals have zero intrinsic Energy. Spread is Disperse minus Condense. For Power effects, negative Spread multiplies Energy by its absolute value, zero Spread leaves Energy unchanged, and positive Spread divides Energy by Spread. Element-specific damage thresholds and Power calculations apply after interpretation.
 
-Adjust each element?s base output constant in **Game Settings ? Elemental Output**. Open **Element Scales** from Sigil Creation help to explore energy, area, and rounded output. Compatible linked sigils add their Energy and Spread before calculating Intensity.
+Water and Air report volume, and Matter reports mass. For modified Creation runes, signed quantity scales linearly with signed Energy and the element's configured output coefficient. A completely unmodified Fundamental Creation rune produces one unit. Spread changes distribution. Matter also uses Spread to choose material identity and a provisional natural footprint.
+
+Adjust balancing coefficients in **Game Settings → Elemental Balance**. See [MAGICAL_LAWS.md](MAGICAL_LAWS.md) for the established equations and [MATTER_CALCULATION_AUDIT.md](MATTER_CALCULATION_AUDIT.md) for the current experimental Matter calculations.
 
 ## Playtest priorities
 
 The next priorities are consistent staged interactions, more examples and interactive guides, and testing Power and ink against actual encounters. Planned encounter tools include a GM battlemap, active effects, and a response window that lets each player act once after the enemy acts. Timed drawing reactions are a proposed addition. See [DESIGN.md](DESIGN.md) and [ROADMAP.md](ROADMAP.md) for design and development plans.
+
+## Experiment with manifestations
+
+Open **Lab → Theory** to inspect the equation, substitution, and result for the current sigil or spell. The **Mathematical Reference** control contains notation, laws, and tables. Open *Fundamental Laws of Magic* in the Library for interactive demonstrations. In **Lab → Spell Creation**, draw from source to target to begin with Synthesis. Click the connection to advance through directional Application stages.
+
+## Ink Balance
+
+Game Settings → Ink Balance controls the Duration multiplier (default 20)
+and Ink Cost Divisor (default 10). The Temporal Lens cost is
+`κ_T × log10(1 + N)²` for duration N in six-second rounds. The divisor applies
+once to the sum of the non-temporal inscription and lens costs. Both sustained
+modes pay at casting. Subsequent balancing changes affect future casting
+prices and leave reserves on their established scale.
+
+On first launch, the browser backs up affected legacy records and migrates
+ink-denominated reserves, spending, and history to the new default scale.
+The original hundredths encoding for Common Ink spent is retained. Native
+material inventory units keep their quantities, with their conversion rates
+updated accordingly. The startup migration is versioned and leaves original
+records available in `euclidia.inkUnits.backup.v1`.
+
+## Permanent GM libraries
+
+Run the GM workshop with `npm run dev`, or run `npm run build` followed by
+`npm run preview` for the production bundle. Both use the same server-side
+SQLite database at `data/rune-registry.sqlite`. Set `EUCLIDIA_RUNE_DB` to an
+absolute path to keep the database elsewhere. Use Node.js 22.13 or newer.
+
+The version-controlled seed is [server/canonical-runes.json](server/canonical-runes.json).
+The GM database initializes once, retains deleted IDs, and remains authoritative
+after initialization. A fresh database uses the canonical seed. An existing
+database receives changes through the Rune Registry UI and JSON import.
+Rune commits use a registry revision so stale tabs cannot replace newer records.
+
+On first GM launch in each existing browser profile and origin, the server
+archives the exact legacy Rune Registry JSON in the database's `browser_backups`
+table and merges it by ID. Matching pristine canonical records retain browser
+edits and active status alongside the requested canonical identity corrections.
+Already edited server records and deleted IDs take precedence. The archived
+snapshot preserves conflicting or unreadable legacy records for recovery. The
+browser copy is removed only after the server acknowledges a complete migration.
+Registered spells and GM workshop sigils migrate separately after runes. Their
+raw browser JSON is backed up in the same table. Their original geometry and
+IDs are retained. When geometry identifies the runes unambiguously, the server
+also stores each rune ID and its placement and re-renders the inscription from
+the current definitions when needed. Incomplete bindings remain in the GM
+registry for review. The player endpoint omits private, inactive, unresolved,
+and undiscovered inscriptions. Drafts, spellbooks, and settings retain their
+existing browser storage.
+
+Run `npm run backup:runes` to create a consistent online SQLite backup under
+`data/backups`. Supply a new path with `npm run backup:runes -- path/to/backup.sqlite`
+to save a copy elsewhere. For restoration, stop Euclidia, move the current database
+and its WAL/SHM companions aside, and place the backup at the configured database
+path before restarting. Registry JSON export remains available for interchange.
+Keep full registry exports and database backups private to the GM.
+
+A startup failure stops the workshop before it can show misleading empty
+libraries. The error screen offers a retry and development errors include the
+failed registry operation. Existing SQLite databases are upgraded in place.
+
+The ordinary GM server is a trusted localhost workshop. Use `npm run access`
+for a mixed GM/player installation. That mode uses a server-issued GM session
+for registry access and uses the configured access codes. Player endpoints
+serve only active records. A standalone player release includes an active-only
+snapshot of the GM registry at build time, or the active canonical seed if the
+GM database has yet to initialize. The launcher stores this published catalog in
+`%LOCALAPPDATA%/Euclidia/player-runes.sqlite` on Windows or
+`~/Euclidia/player-runes.sqlite` otherwise. Install a newly published player
+release to refresh that catalog. Player JSON imports can supplement local
+references with active runes and cannot modify the GM registry.

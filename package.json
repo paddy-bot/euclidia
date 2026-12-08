@@ -9,12 +9,14 @@
     "access": "vite --mode access --port 5173 --strictPort",
     "setup:codes": "node scripts/configure-codes.mjs",
     "build": "tsc -b && vite build",
-    "build:player": "tsc -b && vite build --mode player --outDir dist-player && node -e \"require('node:fs').copyFileSync('scripts/start-player.mjs', 'dist-player/start-player.mjs')\"",
+    "build:player": "tsc -b && vite build --mode player --outDir dist-player && node scripts/prepare-player-registry.mjs",
     "release:player": "node scripts/package-player.mjs",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "backup:runes": "node scripts/backup-runes.mjs"
   },
   "dependencies": {
+    "katex": "^0.19.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

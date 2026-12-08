@@ -1,6 +1,7 @@
 ﻿import { generateMatrixPoints } from "./geometry";
 import type { RunePoint, Stroke } from "./runes";
 import type { Inscription } from "./inscription";
+import { secondsIn, SECONDS_PER_ROUND, temporalLensStops } from "./temporal";
 import { castingCircleLayout } from "./castingCircleLayout";
 
 const vertices = generateMatrixPoints(5);
@@ -36,15 +37,26 @@ function connectionInk(a: RunePoint, b: RunePoint): number {
   return 1;
 }
 
-export function spellRingInk(aperture: number, temporalIndex: number): number {
-  const enclosingCircle = 54;
-  const apertureInk = 3.5 * (aperture / 30);
-  const temporalInk = 3 * 4.25 * temporalIndex;
-  return enclosingCircle + apertureInk + temporalInk;
+export type InkBalance = { durationMultiplier: number; inkCostDivisor: number };
+export const DEFAULT_INK_BALANCE: InkBalance = { durationMultiplier: 20, inkCostDivisor: 10 };
+
+export const fmtInk = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+export function temporalInkCost(temporalIndex: number, multiplier = DEFAULT_INK_BALANCE.durationMultiplier) {
+  const duration = temporalLensStops[temporalIndex]?.[1];
+  const rounds = duration ? secondsIn(duration) / SECONDS_PER_ROUND : 0;
+  return { rounds, cost: multiplier * Math.log10(1 + rounds) ** 2 };
 }
 
-export function spellInk({ parts, links, angle, time }: Inscription, sigilCosts: number[]) {
-  if (!parts.length) return 0;
+export function spellRingInk(aperture: number, temporalIndex: number, multiplier?: number) {
+  return 54 + 3.5 * (aperture / 30) + temporalInkCost(temporalIndex, multiplier).cost;
+}
+
+export function spellInkBreakdown(
+  { parts, links, angle, time }: Inscription, sigilCosts: number[], balance: InkBalance = DEFAULT_INK_BALANCE,
+) {
+  const temporal = temporalInkCost(parts.length ? time : 0, balance.durationMultiplier);
+  if (!parts.length) return { inscription: 0, temporal, total: 0 };
   const { route } = castingCircleLayout(parts);
   const ids = new Set(parts.map(part => part.id));
   const connectedPairs = new Set<string>();
@@ -57,7 +69,12 @@ export function spellInk({ parts, links, angle, time }: Inscription, sigilCosts:
     connectedPairs.add(pair);
     connectionInk += (route({ id: a.id, target: b.id }, { id: b.id, target: a.id }).length + 8) / 100;
   }
-  return spellRingInk(angle, time) + connectionInk + sigilCosts.reduce((total, cost) => total + cost, 0);
+  const inscription = spellRingInk(angle, 0) + connectionInk + sigilCosts.reduce((total, cost) => total + cost, 0);
+  return { inscription, temporal, total: (inscription + temporal.cost) / balance.inkCostDivisor };
+}
+
+export function spellInk(drawing: Inscription, sigilCosts: number[], balance?: InkBalance) {
+  return spellInkBreakdown(drawing, sigilCosts, balance).total;
 }
 
 export function sigilInk(strokes: Stroke[], equilibrium = 1) {

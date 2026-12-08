@@ -1,6 +1,8 @@
 import type { ApertureConservation } from "./spellGeometry";
 import { resolveWaterInteractions } from "./spellResolution";
 import type { ElementEffect } from "./interpretation";
+import type { InscriptionMaterial } from "./inscriptionMaterials";
+import type { TemporalMode } from "./temporal";
 export type SpellEdge = {
   a: { id: string };
   b: { id: string };
@@ -16,6 +18,8 @@ export type PatternContext = {
   family: string;
   projection: number;
   duration?: number;
+  temporalMode?: TemporalMode;
+  materialAffinities?: InscriptionMaterial["affinities"];
 };
 export function prismatic(context: PatternContext, water = resolveWaterInteractions(context)) {
   return water.some(interaction => interaction.kind === "refract" && interaction.frozen);

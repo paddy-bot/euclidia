@@ -1,7 +1,7 @@
 
 export type Page = "player" | "dm";
 
-export type Section = "character" | "lab" | "runes" | "registry" | "settings" | "book" | "library";
+export type Section = "character" | "lab" | "runes" | "registry" | "settings" | "book" | "library" | "research";
 
 interface NavigationProps {
   page: Page;
@@ -15,8 +15,8 @@ export default function Navigation({
   section, allowGrimoire, onChange,
 }: NavigationProps) {
   const tabs: {id:Section;label:string}[] = page !== "player" ? [
-    {id:"lab",label:"Lab"},{id:"runes",label:"Rune Registry"},{id:"registry",label:"Spell Registry"},{id:"library",label:"Spellbooks"},{id:"settings",label:"Game Settings"}
-  ] : [{id:"character",label:"Character"},{id:"lab",label:"Lab"},{id:"library",label:"Library"}, ...(allowGrimoire ? [{id:"book" as const,label:"Grimoire"}] : [])];
+    {id:"lab",label:"Lab"},{id:"runes",label:"Rune Registry"},{id:"registry",label:"Spell Registry"},{id:"research",label:"Research Proposals"},{id:"library",label:"Library"},{id:"settings",label:"Game Settings"}
+  ] : [{id:"character",label:"Character"},{id:"lab",label:"Lab"},{id:"research",label:"Research"},{id:"library",label:"Library"}, ...(allowGrimoire ? [{id:"book" as const,label:"Grimoire"}] : [])];
 
   return (
     <nav

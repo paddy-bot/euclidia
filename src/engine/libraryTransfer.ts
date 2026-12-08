@@ -1,19 +1,22 @@
 import { previousLibraryFormat } from "../settings/storageMigration";
-import { inscriptionKey, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
-import { inferRuneCategory, RUNE_CATEGORIES, RUNE_TIERS, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
+import { connectionStage, inscriptionKey, MAX_CIRCLE_SIGILS, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
+import { inferRuneCategory, GREAT_RUNE_CLASSES, migrateRuneIdentity, RUNE_CATEGORIES, RUNE_TIERS, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
 import { SPELL_REGISTRY_KEY, type RegisteredSpell, type Rule } from "./spellRecognition";
-import { recognizeRunes } from "./recognition";
+import { findRuneGeometryConflict, recognizeRunes } from "./recognition";
+import { ELEMENT_IDS, MAGICAL_FAMILIES } from "./elementalLaws";
+import { temporalModes, type TemporalMode } from "./temporal";
+import { apertureModes, type ApertureConservation } from "./aperture";
+import { bookBlockTypes, bookIllustrations, bookEmblems, bookReferences, illustratedMagicBook, introductoryBook, legacyIntroductoryBook, spatialTextbook, temporalTextbook, vitalityTextbook, type BookBlock, type BookChapter, type Spellbook } from "./spellbookContent";
+import { fundamentalChapters } from "./fundamentalTextbook";
+import { bindSpell } from "./runeDependencies";
+export type { Spellbook } from "./spellbookContent";
 
 export type LibraryKind = "runes" | "sigils" | "spells" | "books" | "all";
 export type SigilScope = "dm" | "player" | "practice";
-export type Spellbook = {
-  id: string; name: string; lore: string; published: boolean; revision: number;
-  entries: { spellId: string; lore: string }[];
-};
 export const SPELLBOOK_STORAGE_KEY = "euclidia.spellbooks.v1";
 type SavedSigil = {
   id: string; name: string; notes: string; diameter: number; strokes: Stroke[];
-  temporalIndex: number; aperture?: number;
+  temporalIndex: number; aperture?: number; apertureConservation?: ApertureConservation; temporalMode?: TemporalMode;
 };
 type LibraryFile = {
   format: "euclidia-magical-library"; schemaVersion: 1; coordinateSystem: "polar";
@@ -81,7 +84,7 @@ function rune(value: unknown, path: string): Rune {
   if (glowColor !== undefined && !/^#[0-9a-f]{6}$/i.test(glowColor)) invalid(`${path}.glowColor`);
   const geometry = drawing(r, path);
   const storedCategory = choice(r.category, [...RUNE_CATEGORIES, "Structural", "Advanced"] as const, `${path}.category`);
-  return {
+  const rune = {
     ...identity(r, path), ...geometry,
     description: string(r.description ?? "", `${path}.description`),
     category: inferRuneCategory(geometry.strokes) ?? (storedCategory === "Modifier" ? "Modifier" : "Element"),
@@ -89,18 +92,24 @@ function rune(value: unknown, path: string): Rune {
     temporalIndex: indexed(r.temporalIndex ?? 0, `${path}.temporalIndex`),
     active: active(r.active ?? false, `${path}.active`),
     ...(r.tier === undefined ? {} : { tier: choice(r.tier, RUNE_TIERS, `${path}.tier`) }),
+    ...(r.elementId === undefined ? {} : { elementId: choice(r.elementId, ELEMENT_IDS, `${path}.elementId`) }),
+    ...(r.magicalFamily === undefined ? {} : { magicalFamily: choice(r.magicalFamily, MAGICAL_FAMILIES, `${path}.magicalFamily`) }),
+    ...(r.greatClass === undefined ? {} : { greatClass: choice(r.greatClass, GREAT_RUNE_CLASSES, `${path}.greatClass`) }),
+    ...(r.compatibleMaterialIds === undefined ? {} : { compatibleMaterialIds: array(r.compatibleMaterialIds, `${path}.compatibleMaterialIds`, (id, at) => string(id, at, true)) }),
     ...(r.intrinsicEnergy === undefined ? {} : { intrinsicEnergy: number(r.intrinsicEnergy, `${path}.intrinsicEnergy`) }),
-    ...(r.canGoNegative === undefined ? {} : { canGoNegative: active(r.canGoNegative, `${path}.canGoNegative`) }),
     ...(glowColor === undefined ? {} : { glowColor }),
   };
+  return migrateRuneIdentity(rune);
 }
-function sigil(value: unknown, path: string): SavedSigil {
+export function validateSavedSigil(value: unknown, path: string): SavedSigil {
   const s = object(value, path);
   return {
     ...identity(s, path), ...drawing(s, path),
     notes: string(s.notes ?? "", `${path}.notes`),
     temporalIndex: indexed(s.temporalIndex ?? 0, `${path}.temporalIndex`),
     ...(s.aperture === undefined ? {} : { aperture: indexed(s.aperture, `${path}.aperture`, 30) }),
+    ...(s.apertureConservation === undefined ? {} : { apertureConservation: choice(s.apertureConservation, apertureModes, `${path}.apertureConservation`) }),
+    ...(s.temporalMode === undefined ? {} : { temporalMode: choice(s.temporalMode, temporalModes, `${path}.temporalMode`) }),
   };
 }
 export function validateInscription(value: unknown, path: string): Inscription {
@@ -116,7 +125,7 @@ export function validateInscription(value: unknown, path: string): Inscription {
     };
   });
   const ids = new Set(parts.map(p => p.id));
-  if (!parts.length || parts.length > 7 || ids.size !== parts.length) invalid(`${path}.parts`);
+  if (!parts.length || parts.length > MAX_CIRCLE_SIGILS || ids.size !== parts.length) invalid(`${path}.parts`);
   const links = array(i.links, `${path}.links`, (item, at) => {
     const edge = object(item, at);
     function endpoint(value: unknown, where: string) {
@@ -133,12 +142,18 @@ export function validateInscription(value: unknown, path: string): Inscription {
     if (stage !== undefined && (typeof stage !== "number" || !Number.isInteger(stage) || stage < 0 || stage > MAX_CONNECTION_STAGE)) invalid(`${at}.stage`);
     return { a, b, kind: choice(edge.kind, ["application", "synthesis"], `${at}.kind`), ...(stage === undefined ? {} : { stage }) };
   });
-  if (new Set(links.map(l => JSON.stringify([l.a.id, l.b.id, l.kind]))).size !== links.length) invalid(`${path}.links`);
+  if (new Set(links.map(link => JSON.stringify([link.kind, connectionStage(link),
+    ...(link.kind === "synthesis" ? [link.a.id, link.b.id].sort() : [link.a.id, link.b.id])]))).size !== links.length) invalid(`${path}.links`);
   return {
     parts, links, family: choice(i.family, ["radial", "rectilinear"], `${path}.family`),
     time: indexed(i.time, `${path}.time`), angle: indexed(i.angle, `${path}.angle`, 30),
+    ...(i.materialId === undefined ? {} : { materialId: string(i.materialId, `${path}.materialId`, true) }),
+    ...(i.temporalMode === undefined ? {} : { temporalMode: choice(i.temporalMode, temporalModes, `${path}.temporalMode`) }),
+    ...(i.apertureConservation === undefined ? {} : { apertureConservation: choice(i.apertureConservation, apertureModes, `${path}.apertureConservation`) }),
   };
 }
+const sigil = validateSavedSigil;
+
 function rule(value: unknown, path: string): Rule {
   const r = object(value, path);
   return {
@@ -146,16 +161,46 @@ function rule(value: unknown, path: string): Rule {
     value: string(r.value, `${path}.value`), op: choice(r.op, ["=", ">=", "<=", ">"], `${path}.op`),
   };
 }
-function spell(value: unknown, path: string): RegisteredSpell {
+export function validateRegisteredSpell(value: unknown, path: string): RegisteredSpell {
   const s = object(value, path);
+  const discovery = s.discovery === undefined ? undefined : object(s.discovery, `${path}.discovery`);
   return {
     ...identity(s, path), description: string(s.description, `${path}.description`),
     active: active(s.active, `${path}.active`), rules: array(s.rules ?? [], `${path}.rules`, rule),
     ...(s.facts === undefined ? {} : { facts: array(s.facts, `${path}.facts`, rule) }),
     ...(s.source === undefined ? {} : { source: choice(s.source, ["dm", "player"] as const, `${path}.source`) }),
+    ...(s.private === undefined ? {} : { private: active(s.private, `${path}.private`) }),
     ...(s.submissionId === undefined ? {} : { submissionId: string(s.submissionId, `${path}.submissionId`, true) }),
+    ...(discovery && { discovery: {
+      proposalId: string(discovery.proposalId, `${path}.discovery.proposalId`, true),
+      discoverers: array(discovery.discoverers, `${path}.discovery.discoverers`, (name, field) => string(name, field, true)),
+      date: string(discovery.date, `${path}.discovery.date`, true),
+      interpretation: string(discovery.interpretation, `${path}.discovery.interpretation`, true),
+    } }),
     ...(s.inscription === undefined ? {} : { inscription: validateInscription(s.inscription, `${path}.inscription`) }),
   };
+}
+
+const spell = validateRegisteredSpell;
+
+function bookBlock(value: unknown, path: string): BookBlock {
+  const record = object(value, path);
+  const id = string(record.id, `${path}.id`, true);
+  const type = choice(record.type, bookBlockTypes, `${path}.type`);
+  if (type === "divider") return { id, type };
+  const text = string(record.text ?? "", `${path}.text`);
+  if (type === "illustration") return { id, type, text, illustration: choice(record.illustration, bookIllustrations, `${path}.illustration`) };
+  if (type === "rune" || type === "spell") {
+    return { id, type, text, referenceId: string(record.referenceId, `${path}.referenceId`, true) };
+  }
+  return { id, type, text };
+}
+
+function bookChapter(value: unknown, path: string): BookChapter {
+  const record = object(value, path);
+  const blocks = array(record.blocks, `${path}.blocks`, bookBlock);
+  if (blocks.length !== new Set(blocks.map(block => block.id)).size) invalid(`${path}.blocks`);
+  return { id: string(record.id, `${path}.id`, true), title: string(record.title, `${path}.title`, true), blocks };
 }
 
 function book(value: unknown, path: string): Spellbook {
@@ -167,9 +212,22 @@ function book(value: unknown, path: string): Spellbook {
     return { spellId: string(entry.spellId, `${path}.spellId`, true), lore: string(entry.lore, `${path}.lore`) };
   });
   if (entries.length !== new Set(entries.map(entry => entry.spellId)).size) invalid(`${path}.entries`);
+  const chapters = record.chapters === undefined ? undefined : array(record.chapters, `${path}.chapters`, bookChapter);
+  if (chapters && chapters.length !== new Set(chapters.map(chapter => chapter.id)).size) invalid(`${path}.chapters`);
+  const volume = record.volume === undefined ? undefined : number(record.volume, `${path}.volume`);
+  if (volume !== undefined && (!Number.isSafeInteger(volume) || volume < 1)) invalid(`${path}.volume`);
+  const cover = record.cover === undefined ? undefined : object(record.cover, `${path}.cover`);
+  const color = cover ? string(cover.color, `${path}.cover.color`) : undefined;
+  if (color !== undefined && !/^#[\da-f]{6}$/i.test(color)) invalid(`${path}.cover.color`);
   return {
     id: string(record.id, `${path}.id`, true), name: string(record.name, `${path}.name`, true),
     lore: string(record.lore, `${path}.lore`), published: active(record.published, `${path}.published`), revision, entries,
+    ...(record.subtitle === undefined ? {} : { subtitle: string(record.subtitle, `${path}.subtitle`) }),
+    ...((record.edition === "fundamental-laws" || record.edition === "euclid-treatise" || record.edition === "physical-manifestations" || record.edition === "matter-and-ink" || record.edition === "elemental-interpreter" || record.edition === "fundamental-scholarship" || record.edition === "ward-surface") ? { edition: record.edition } : {}),
+    ...(record.author === undefined ? {} : { author: string(record.author, `${path}.author`) }),
+    ...(volume === undefined ? {} : { volume }),
+    ...(cover && color ? { cover: { color, emblem: choice(cover.emblem, bookEmblems, `${path}.cover.emblem`) } } : {}),
+    ...(chapters === undefined ? {} : { chapters }),
   };
 }
 
@@ -177,11 +235,23 @@ function bookSpellIds(books: readonly Spellbook[], spells: readonly RegisteredSp
   const available = new Set(spells.filter(spell => spell.active && spell.inscription).map(spell => spell.id));
   const ids = new Set<string>();
   for (const book of books) {
-    if (!book.published || !book.entries.length) throw new Error(`“${book.name}” must be published with at least one spell.`);
-    for (const entry of book.entries) {
-      if (!available.has(entry.spellId)) throw new Error(`“${book.name}” references a missing or inactive registered spell.`);
-      ids.add(entry.spellId);
+    if (!book.published || (!book.entries.length && !book.chapters?.length)) {
+      throw new Error(`“${book.name}” must be published with at least one chapter or spell.`);
     }
+    for (const id of bookReferences(book, "spell")) {
+      if (!available.has(id)) throw new Error(`“${book.name}” references a missing or inactive registered spell.`);
+      ids.add(id);
+    }
+  }
+  return ids;
+}
+
+function bookRuneIds(books: readonly Spellbook[], runes: readonly Rune[]) {
+  const available = new Set(runes.map(rune => rune.id));
+  const ids = new Set<string>();
+  for (const book of books) for (const id of bookReferences(book, "rune")) {
+    if (!available.has(id)) throw new Error(`“${book.name}” references a missing registered rune.`);
+    ids.add(id);
   }
   return ids;
 }
@@ -221,6 +291,7 @@ export function parseLibrary(json: string): LibraryFile {
   if (kind === "books" || (kind === "all" && data.books !== undefined)) {
     sections.books = array(data.books, "books", book);
     const ids = bookSpellIds(sections.books, sections.spells ?? []);
+    bookRuneIds(sections.books, runes);
     if (kind === "books" && sections.spells?.some(spell => !ids.has(spell.id))) invalid("books spell dependencies");
   } else if (data.books !== undefined) invalid("books");
   return file(kind, runes, sections);
@@ -228,6 +299,10 @@ export function parseLibrary(json: string): LibraryFile {
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type RecordWithId = { id: string; name: string };
+function comparableLibraryRecord(record: object) {
+  return JSON.stringify(record, (key, value) => key === "apertureConservation" && value === "area" || key === "temporalMode" && value === "persistence" ? undefined : value);
+}
+
 function stored(raw: string | null, label: string): unknown[] {
   if (raw === null) return [];
   try {
@@ -256,14 +331,128 @@ export function loadSpellbooks(storage: Pick<Store, "getItem"> = localStorage) {
   return array(stored(storage.getItem(SPELLBOOK_STORAGE_KEY), "Spellbook"), "books", book);
 }
 
+export function seedIntroductoryBook(storage: Store = localStorage) {
+  const seed = introductoryBook();
+  const previousSeed = legacyIntroductoryBook();
+  const demonstrationSeed = illustratedMagicBook();
+  const raw = stored(storage.getItem(SPELLBOOK_STORAGE_KEY), "Spellbook");
+  const books = array(raw, "books", book);
+  const existing = books.find(entry => entry.id === seed.id);
+  if (existing?.edition === seed.edition) return;
+  const demonstration = books.find(entry => entry.id === demonstrationSeed.id);
+  function authoredChapters(saved: Spellbook | undefined, original: Spellbook) {
+    return saved?.chapters?.filter(chapter => {
+      const previous = original.chapters?.find(entry => entry.id === chapter.id);
+      return !previous || JSON.stringify(chapter) !== JSON.stringify(bookChapter(previous, "stock chapter"));
+    }) ?? [];
+  }
+  const chapters = [...(seed.chapters ?? [])];
+  const append = (chapter: BookChapter) => {
+    let id = chapter.id;
+    while (chapters.some(entry => entry.id === id)) id += "-authored";
+    chapters.push({ ...chapter, id });
+  };
+  const previousEdition = existing?.edition === "fundamental-laws" || existing?.edition === "euclid-treatise" ||
+    existing?.edition === "physical-manifestations" || existing?.edition === "matter-and-ink" ||
+    existing?.edition === "elemental-interpreter" || existing?.edition === "fundamental-scholarship";
+  if (previousEdition) {
+    const scholarshipEdition = existing.edition === "fundamental-scholarship";
+    const interpreterEdition = existing.edition === "elemental-interpreter" || scholarshipEdition;
+    const matterEdition = existing.edition === "matter-and-ink" || interpreterEdition;
+    const originalChapters = fundamentalChapters(existing.edition !== "fundamental-laws",
+      existing.edition === "physical-manifestations" || matterEdition, matterEdition, interpreterEdition, scholarshipEdition, false);
+    const revisedChapters = new Map(chapters.map(chapter => [chapter.id, chapter]));
+    // Preserve authored changes, chapter order, and removals from the previous edition.
+    chapters.splice(0, chapters.length, ...((existing.chapters ?? []).map(chapter => {
+      const original = originalChapters.find(entry => entry.id === chapter.id);
+      const revision = revisedChapters.get(chapter.id);
+      if (!original || !revision) return chapter;
+      if (JSON.stringify(chapter) === JSON.stringify(bookChapter(original, "stock chapter"))) return revision;
+      const used = new Set([...chapter.blocks, ...original.blocks].map(block => block.id));
+      const priorBlocks = new Map(bookChapter(original, "stock chapter").blocks.map(block => [block.id, block]));
+      const revisedBlocks = new Map(bookChapter(revision, "revised chapter").blocks.map(block => [block.id, block]));
+      const upgradedBlocks = matterEdition ? chapter.blocks.flatMap(block => {
+        if (JSON.stringify(block) !== JSON.stringify(priorBlocks.get(block.id))) return [block];
+        const replacement = revisedBlocks.get(block.id);
+        return replacement ? [replacement] : [];
+      }) : chapter.blocks;
+      return { ...chapter, title: matterEdition && chapter.title === original.title ? revision.title : chapter.title,
+        blocks: [...upgradedBlocks, ...revision.blocks.filter(block =>
+        !used.has(block.id) && !block.id.startsWith("section-"))] };
+    })));
+  } else {
+    authoredChapters(existing, previousSeed).forEach(append);
+    authoredChapters(demonstration, demonstrationSeed).forEach(append);
+  }
+  if (!previousEdition && (demonstration?.lore || demonstration?.entries.length)) {
+    append({ id: "demonstration-notes", title: "Notes from Illustrations of Magic", blocks: [
+      ...(demonstration.lore ? [{ id: "notes", type: "paragraph" as const, text: demonstration.lore }] : []),
+      ...demonstration.entries.map(entry => ({ id: `spell-${entry.spellId}`, type: "spell" as const,
+        referenceId: entry.spellId, text: entry.lore })),
+    ] });
+  }
+  const merged = book({
+    ...seed, ...existing, name: seed.name, edition: seed.edition, chapters,
+    subtitle: existing?.subtitle === previousSeed.subtitle ? seed.subtitle : existing?.subtitle ?? seed.subtitle,
+    author: existing?.author === previousSeed.author ? seed.author : existing?.author ?? seed.author,
+    revision: (existing?.revision ?? 0) + 1,
+  }, "book");
+  const updated = existing ? raw.map((entry, index) => books[index].id === existing.id ? merged : entry) : [...raw, merged];
+  storage.setItem(SPELLBOOK_STORAGE_KEY, JSON.stringify(updated));
+}
+
+export function seedVitalityTextbook(storage: Store = localStorage) {
+  seedScholarlyDraft(vitalityTextbook(), storage);
+}
+
+export function seedSpaceTextbook(storage: Store = localStorage) {
+  const draft = spatialTextbook();
+  seedScholarlyDraft(draft, storage);
+  const original = spatialTextbook(true);
+  const raw = stored(storage.getItem(SPELLBOOK_STORAGE_KEY), "Spellbook");
+  const existing = array(raw, "books", book).find(entry => entry.id === draft.id);
+  if (!existing) return;
+  let changed = false;
+  const chapters = existing.chapters?.map(chapter => ({
+    ...chapter, blocks: chapter.blocks.map(block => {
+      const before = original.chapters?.find(entry => entry.id === chapter.id)?.blocks.find(entry => entry.id === block.id);
+      const after = draft.chapters?.find(entry => entry.id === chapter.id)?.blocks.find(entry => entry.id === block.id);
+      if (!before || !after || JSON.stringify(before) === JSON.stringify(after)
+        || JSON.stringify(bookBlock(before, "stock passage")) !== JSON.stringify(block)) return block;
+      changed = true;
+      return after;
+    }),
+  }));
+  if (changed) storage.setItem(SPELLBOOK_STORAGE_KEY, JSON.stringify(raw.map(entry =>
+    object(entry, "book").id === existing.id ? { ...existing, chapters, revision: existing.revision + 1 } : entry)));
+}
+
+export function seedTimeTextbook(storage: Store = localStorage) {
+  seedScholarlyDraft(temporalTextbook(), storage);
+}
+function seedScholarlyDraft(draft: Spellbook, storage: Store) {
+  const raw = stored(storage.getItem(SPELLBOOK_STORAGE_KEY), "Spellbook");
+  const books = array(raw, "books", book);
+  if (books.some(entry => entry.id === draft.id || entry.name.toLowerCase() === draft.name.toLowerCase())) return;
+  storage.setItem(SPELLBOOK_STORAGE_KEY, JSON.stringify([...raw, book({ ...draft, revision: 1 }, draft.name)]));
+}
+
+export function isOrdinaryLibraryBook(entry: Spellbook) {
+  return entry.id !== "euclidia-illustrations-of-magic";
+}
+
 export function saveSpellbook(storage: Store, draft: Spellbook) {
   const books = loadSpellbooks(storage);
   const previous = books.find(book => book.id === draft.id);
   if ((previous?.revision ?? 0) !== draft.revision) throw new Error("This book changed. Reopen it before saving.");
   const next = book({ ...draft, name: draft.name.trim(), revision: draft.revision + 1 }, "book");
   if (next.published) {
-    const spells = array(stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell"), "spells", spell);
-    bookSpellIds([next], spells);
+    const spells = bookReferences(next, "spell").length
+      ? array(stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell"), "spells", spell) : [];
+    bookSpellIds([next], spells.filter(spell => !spell.private));
+    if (bookReferences(next, "rune").length) {
+      bookRuneIds([next], array(stored(storage.getItem(RUNE_STORAGE_KEY), "Rune"), "runes", rune));
+    }
   }
   storage.setItem(SPELLBOOK_STORAGE_KEY, JSON.stringify(previous
     ? books.map(book => book.id === next.id ? next : book) : [...books, next]));
@@ -279,20 +468,39 @@ export function exportLibrary(storage: Store, kind: LibraryKind, scope: SigilSco
       sections.sigils[group] = array(stored(storage.getItem(sigilLibraryKey(group)), "Sigil"), `sigils.${group}`, sigil);
     }
   }
+  const privateIds = new Set<string>();
+  const reviewIds = new Set<string>();
   if (kind === "spells" || kind === "all" || kind === "books") {
-    sections.spells = array(stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell"), "spells", spell);
-    sections.spells = sections.spells.map(withStoredAuthorship(storage));
+    const records = stored(storage.getItem(SPELL_REGISTRY_KEY), "Spell");
+    sections.spells = array(records, "spells", (value, path) => {
+      const entry = spell(value, path);
+      if (object(value, path).dependencyReview) reviewIds.add(entry.id);
+      return entry;
+    });
+    for (const spell of sections.spells) if (spell.private) privateIds.add(spell.id);
+    sections.spells = sections.spells.filter(spell => !spell.private).map(withStoredAuthorship(storage));
   }
   if (kind === "books" || kind === "all") {
-    const books = loadSpellbooks(storage).filter(book => book.published && (!bookId || book.id === bookId));
+    const books = loadSpellbooks(storage).filter(book => book.published && isOrdinaryLibraryBook(book) && (!bookId || book.id === bookId) && !bookReferences(book, "spell").some(id => privateIds.has(id)));
     if (kind === "books" && !books.length) throw new Error("Publish a spellbook before exporting it.");
     if (books.length) {
       const ids = bookSpellIds(books, sections.spells ?? []);
+      const runeIds = bookRuneIds(books, runes);
       sections.books = books;
       if (kind === "books") {
         sections.spells = sections.spells?.filter(spell => ids.has(spell.id));
-        const runeIds = new Set<string>();
         const activeRunes = runes.filter(rune => rune.active);
+        const activeIds = new Set(activeRunes.map(rune => rune.id));
+        if ([...runeIds].some(id => !activeIds.has(id))) {
+          throw new Error("A selected spellbook references an inactive rune. Remove that reference before sharing it.");
+        }
+        if (sections.spells?.some(spell => {
+          if (reviewIds.has(spell.id)) return true;
+          return Object.values(bindSpell(spell, runes).parts).some(part =>
+            part.placements.some(placement => !activeIds.has(placement.runeId)));
+        })) {
+          throw new Error("A selected spellbook references a spell whose runes are unavailable to players.");
+        }
         for (const spell of sections.spells ?? []) {
           for (const part of spell.inscription?.parts ?? []) {
             const recognized = recognizeRunes(part.sigil.strokes, activeRunes);
@@ -317,6 +525,7 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
     key: string, label: string, entries: T[], read: (value: unknown, path: string) => T,
     conflictKeys: (item: T) => string[] = () => [],
     isNewer?: (entry: T, previous: T) => boolean,
+    findConflict?: (entry: T, existing: readonly T[]) => T | undefined,
   ) {
     const before = storage.getItem(key);
     snapshots.set(key, before);
@@ -337,7 +546,7 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
       seen.add(entry.id);
       const match = byId.get(entry.id);
       if (match) {
-        if (JSON.stringify(read(match, label)) !== JSON.stringify(read(entry, label))) {
+        if (comparableLibraryRecord(read(match, label)) !== comparableLibraryRecord(read(entry, label))) {
           if (isNewer?.(entry, match)) {
             updated.set(entry.id, entry);
             continue;
@@ -351,6 +560,10 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
       if (keys.some(item => byConflict.has(item))) {
         throw new Error(`${label} already contains the name or inscription of “${entry.name}” under another ID.`);
       }
+      if (findConflict) {
+        const conflict = findConflict(entry, [...existing, ...added]);
+        if (conflict) throw new Error(`${label} geometry for “${entry.name}” already recognizes as “${conflict.name}”.`);
+      }
       for (const item of keys) byConflict.add(item);
       added.push(entry);
     }
@@ -360,14 +573,14 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
     summary.push({ label, added: added.length, identical, ...(updated.size ? { updated: updated.size } : {}) });
   }
 
-  if (incoming.runes.length) append(RUNE_STORAGE_KEY, "Runes", incoming.runes, rune);
+  if (incoming.runes.length) append(RUNE_STORAGE_KEY, "Runes", incoming.runes, rune, undefined, undefined, findRuneGeometryConflict);
   if (incoming.sigils) {
     if (target === "player" && incoming.kind === "all") {
       const shared = new Map<string, SavedSigil>();
       for (const scope of scopes) {
         for (const entry of incoming.sigils[scope] ?? []) {
           const match = shared.get(entry.id);
-          if (match && JSON.stringify(match) !== JSON.stringify(entry)) {
+          if (match && comparableLibraryRecord(match) !== comparableLibraryRecord(entry)) {
             throw new Error(`Player sigil ID conflict for ${entry.name} (${entry.id}).`);
           }
           shared.set(entry.id, entry);
@@ -393,6 +606,7 @@ export function planLibraryImport(storage: Store, incoming: LibraryFile, target:
   }
   if (incoming.books?.length) {
     bookSpellIds(incoming.books, incoming.spells ?? []);
+    bookRuneIds(incoming.books, incoming.runes);
     append(SPELLBOOK_STORAGE_KEY, "Spellbooks", incoming.books, book, undefined, (next, previous) => next.revision > previous.revision);
   }
   return { changes, snapshots, summary };
@@ -413,7 +627,7 @@ export function planSpellDescriptionUpdate(storage: Store, incoming: LibraryFile
     seen.add(entry.id);
     const previous = preserveAuthorship(match);
     const next = preserveAuthorship(entry);
-    if (JSON.stringify(previous) !== JSON.stringify({ ...next, description: previous.description })) return undefined;
+    if (comparableLibraryRecord(previous) !== comparableLibraryRecord({ ...next, description: previous.description })) return undefined;
     if (previous.description !== next.description) {
       updates.set(entry.id, { name: match.name, description: next.description });
     }

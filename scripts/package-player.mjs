@@ -20,6 +20,6 @@ copyFileSync('scripts/Player Quick Start.txt', 'dist-player/Player Quick Start.t
 
 // List the release inputs explicitly so local config and exports stay out of the archive.
 run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-  "Compress-Archive -LiteralPath 'dist-player/index.html','dist-player/assets','dist-player/start-player.mjs','dist-player/Start Euclidia.cmd','dist-player/Player Quick Start.txt' -DestinationPath 'dist-player/euclidia-player.zip' -ErrorAction Stop"])
+  "Compress-Archive -LiteralPath 'dist-player/index.html','dist-player/assets','dist-player/start-player.mjs','dist-player/rune-registry.mjs','dist-player/player-runes.json','dist-player/Start Euclidia.cmd','dist-player/Player Quick Start.txt' -DestinationPath 'dist-player/euclidia-player.zip' -ErrorAction Stop"])
 
 console.log('Ready to share: dist-player/euclidia-player.zip')

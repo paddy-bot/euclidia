@@ -1,4 +1,6 @@
-import { DISPLACEMENT_FEET } from "./elementalLaws";
+import { currentRuneJSON, replaceRuneRegistry, RUNE_STORAGE_KEY } from "./runeRegistryClient";
+export { RUNE_STORAGE_KEY } from "./runeRegistryClient";
+import { canonicalElement, DISPLACEMENT_FEET, runeMagicalFamily, type ElementId, type MagicalFamily } from "./elementalLaws";
 import { generateMatrixPoints } from "./geometry";
 
 export interface RunePoint {
@@ -31,20 +33,42 @@ export const ORIENTATION_LABELS: Record<OrientationMode, string> = {
 
 export const RUNE_TIERS = ["Fundamental", "Great"] as const;
 
+export const GREAT_RUNE_CLASSES = ["Enhanced", "Primordial"] as const;
+export type GreatRuneClass = typeof GREAT_RUNE_CLASSES[number];
+
+export function isPrimordialIdentity(identity: string) {
+  return identity === "vitality" || identity === "space" || identity === "time";
+}
+
 export interface Rune {
   id: string;
   name: string;
   description: string;
   category: RuneCategory;
+  elementId?: ElementId;
+  magicalFamily?: MagicalFamily;
   tier?: typeof RUNE_TIERS[number];
   intrinsicEnergy?: number;
+  greatClass?: GreatRuneClass;
+  compatibleMaterialIds?: string[];
   orientation: OrientationMode;
   diameter: number;
   strokes: Stroke[];
   temporalIndex: number;
   active: boolean;
   glowColor?: string;
-  canGoNegative?: boolean;
+}
+
+export function migrateRuneIdentity(rune: Rune): Rune {
+  if (rune.category !== "Element") return rune;
+  const identity = canonicalElement(rune);
+  if (!isPrimordialIdentity(identity)) return rune;
+  return { ...rune, tier: "Great", greatClass: "Primordial",
+    ...(identity === "time" ? { magicalFamily: "Influence" } : {}),
+    ...(identity === "vitality" ? {
+      name: rune.name.trim().toLowerCase() === "vitality" ? "Life" : rune.name,
+      elementId: "life",
+    } : {}) };
 }
 
 const runeVertices = generateMatrixPoints(5);
@@ -74,14 +98,13 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 const MODIFIER_COLORS: Record<string,string> = {amplify:'#FF9F43',attenuate:'#64C8F0',condense:'#D98CE8',disperse:'#75D6A0',projection:'#E8D49A',displacement:'#E8D49A'};
 export function getGlowColor(rune: Partial<Rune>): string {
+  if (typeof rune.glowColor === "string" && /^#[0-9a-f]{6}$/i.test(rune.glowColor)) return rune.glowColor;
   const modifier=rune.category==='Modifier'?MODIFIER_COLORS[rune.name?.trim().toLowerCase()??'']:undefined;
   if(modifier)return modifier;
-  if (typeof rune.glowColor === "string" && /^#[0-9a-f]{6}$/i.test(rune.glowColor)) return rune.glowColor;
-  return (rune.category === "Element" ? ELEMENT_GLOW_COLORS[rune.name?.trim().toLowerCase() ?? ""] : undefined)
+  return (rune.category === "Element" ? ELEMENT_GLOW_COLORS[rune.elementId ?? rune.name?.trim().toLowerCase() ?? ""] : undefined)
     ?? CATEGORY_COLORS[rune.category ?? "Element"] ?? "#87c9a1";
 }
 
-export const RUNE_STORAGE_KEY = "euclidia.sigils.v1";
 
 export function isDisplacementRune(rune: Pick<Rune, "category" | "name">): boolean {
   return rune.category === "Modifier" && rune.name.trim().toLowerCase() === "displacement";
@@ -93,35 +116,41 @@ export const DISPLACEMENT_DESCRIPTION =
 export function loadRunes(storage?: Pick<Storage, "getItem">): Rune[] {
   try {
     const saved = JSON.parse(
-      (storage ?? localStorage).getItem(RUNE_STORAGE_KEY) ?? "[]"
-    ) as Partial<Rune>[];
+      (!storage || (typeof localStorage !== "undefined" && storage === localStorage)
+        ? currentRuneJSON() : storage.getItem(RUNE_STORAGE_KEY)) ?? "[]"
+    ) as (Partial<Rune> & { canGoNegative?: unknown })[];
 
-    return saved.map(rune => {
+    return saved.map(record => {
+      const rune = { ...record };
+      delete rune.canGoNegative;
       const category = inferRuneCategory(rune.strokes ?? []) ?? (rune.category === "Modifier" ? "Modifier" : "Element");
       const name = rune.name?.trim().toLowerCase();
+      const magicalFamily = category === "Element" && rune.name ? runeMagicalFamily({ ...rune, name: rune.name }) : undefined;
       return {
         description: "",
         temporalIndex: 0,
         active: false,
         ...rune,
-        ...(category === "Modifier" && name === "projection" ? {name:"Displacement", description: DISPLACEMENT_DESCRIPTION} : {}),
-        ...(category === "Modifier" && name === "displacement" ? { description: DISPLACEMENT_DESCRIPTION } : {}),
+        ...(category === "Modifier" && name === "projection" ? {name:"Displacement", description: rune.description || DISPLACEMENT_DESCRIPTION} : {}),
+        ...(category === "Modifier" && name === "displacement" && !rune.description ? { description: DISPLACEMENT_DESCRIPTION } : {}),
         ...(category === "Element" && ["earth", "materia"].includes(rune.name?.trim().toLowerCase() ?? "") ? {name:"Matter", description: rune.description && !["Manifests solid earthen matter, including soil and stone.", "Governs the creation and density of solid physical substances."].includes(rune.description) ? rune.description : "Governs the creation and manipulation of solid physical matter. Amplification increases its density, while attenuation produces lighter, less dense materials. Interactions with other elements allow for the transformation of matter into more complex substances, structures, and organic material."} : {}),
-        ...(category === "Element" && rune.name?.trim().toLowerCase() === "fire" ? {name:"Heat", description:"Governs thermal energy, allowing heating and cooling through temperature manipulation."} : {}),
+        ...(category === "Element" && ["fire", "heat"].includes(name ?? "") ? {name:"Entropy", elementId: "heat" as const, description: rune.description || "Governs thermal energy, allowing heating and cooling through temperature manipulation."} : {}),
         ...(category === "Element" && rune.name?.trim().toLowerCase() === "force" &&
           (!rune.description || rune.description === "Governs movement and resistance to movement. It can impart motion, exert pressure, or create protective wards. Direction is chosen when casting.") ? {description:"Governs directed movement, pressure, and propulsion. Direction is chosen when casting."} : {}),
         ...(category === "Element" && rune.name?.trim().toLowerCase() === "psychic" && !rune.description ? {description:"Governs thought, perception, emotion, consciousness and mental influence."} : {}),
         orientation: rune.orientation === "Independent" ? "Independent" : "Sensitive",
         category,
+        ...(magicalFamily ? { magicalFamily } : {}),
+        ...(category === "Element" && rune.name && canonicalElement({ ...rune, name: rune.name }) === "time" ? { tier: "Great" as const } : {}),
       };
-    }) as Rune[];
+    }).map(rune => migrateRuneIdentity(rune as Rune));
   } catch {
     return [];
   }
 }
 
-export function saveRune(rune: Rune) {
-  const runes = loadRunes();
+export async function saveRune(rune: Rune) {
+  const runes: Rune[] = JSON.parse(currentRuneJSON());
 
   const index = runes.findIndex(
     item => item.id === rune.id
@@ -133,23 +162,15 @@ export function saveRune(rune: Rune) {
     runes[index] = rune;
   }
 
-  localStorage.setItem(
-    RUNE_STORAGE_KEY,
-    JSON.stringify(runes)
-  );
+  await replaceRuneRegistry(runes);
 }
 
-export function deleteRune(id: string) {
-  localStorage.setItem(
-    RUNE_STORAGE_KEY,
-    JSON.stringify(
-      loadRunes().filter(rune => rune.id !== id)
-    )
-  );
+export async function deleteRune(id: string) {
+  const runes: Rune[] = JSON.parse(currentRuneJSON());
+  await replaceRuneRegistry(runes.filter(rune => rune.id !== id));
 }
 
-export function setAllRunesActive(active: boolean) {
-  localStorage.setItem(RUNE_STORAGE_KEY, JSON.stringify(
-    loadRunes().map(rune => ({ ...rune, active }))
-  ));
+export async function setAllRunesActive(active: boolean) {
+  const runes: Rune[] = JSON.parse(currentRuneJSON());
+  await replaceRuneRegistry(runes.map(rune => ({ ...rune, active })));
 }

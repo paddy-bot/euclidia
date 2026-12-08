@@ -26,6 +26,7 @@ export interface RecognizedRune {
   center: Point;
   scale: number;
   rotation: number;
+  radialShift?: number;
   exact: boolean;
   color: string;
 }
@@ -34,6 +35,7 @@ export interface RecognitionResult {
   matches: RecognizedRune[];
   strokeColors: Record<number, string>;
   unrecognizedStrokeIndices: number[];
+  ambiguousRunes?: string[][];
 }
 
 /* Recognition settings */
@@ -415,8 +417,12 @@ function resolveMatches(
 }
 
 // Normalize elemental diameters and overlapping radial strokes into atomic edges.
+const recognitionGrid = generateMatrixPoints(5);
+const legacyRecognitionGrid = generateLegacyRuneTemplatePoints(5);
+const innerVertices = recognitionGrid.filter(v => v.id === "0,0" || v.id.startsWith("e"));
+
 function polarSegments(strokes: Stroke[]): Segment[] {
-  const vertices = generateMatrixPoints(5).filter(v=>v.id === "0,0" || v.id.startsWith("e"));
+  const vertices = innerVertices;
   const result: Segment[] = [];
   for (const line of createSegments(strokes)) {
     const inner = (p:Point)=>vertices.some(v=>samePoint(v,p));
@@ -431,66 +437,103 @@ function polarSegments(strokes: Stroke[]): Segment[] {
   return result;
 }
 
-// Match discrete ring/angle coordinates, not distorted Euclidean lengths.
-function recognizePolar(rune: Rune, components: Segment[][]): RecognizedRune[] {
-  const points = generateMatrixPoints(5);
+type PolarVertex = [ring: number, angle: number];
+
+function encodeVertex(point: Point, grid: typeof recognitionGrid, element: boolean): PolarVertex | null {
+  const vertex = grid.find(candidate => distance(point, candidate) < EPSILON);
+  if (!vertex) return null;
+  if (vertex.id === "0,0") return element ? [0, 0] : null;
+  const [ring, index] = vertex.id.split(":");
+  if (!ring.startsWith(element ? "e" : "m")) return null;
+  const radius = Number(ring.slice(1));
+  return [radius, element ? Number(index) : 2 * Number(index) + (radius - 1) % 2];
+}
+
+function polarEdgeKey(a: PolarVertex, b: PolarVertex, dr: number, da: number, period: number) {
+  const vertexKey = ([ring, angle]: PolarVertex) =>
+    `${ring + dr}:${period === 6 && ring === 0 ? 0 : (angle + da + period) % period}`;
+  const first = vertexKey(a), second = vertexKey(b);
+  return first < second ? `${first}-${second}` : `${second}-${first}`;
+}
+
+type PolarTemplate = { separate: boolean; transforms: { keys: Set<string>; dr: number; rotation: number }[] };
+const templateCache = new Map<string, PolarTemplate>();
+
+function compilePolarTemplate(rune: Rune): PolarTemplate {
+  // Geometry and category are the only template inputs. Match metadata still comes from the current rune.
+  const cacheKey = JSON.stringify([rune.category, rune.strokes]);
+  const cached = templateCache.get(cacheKey);
+  if (cached) return cached;
+
   const element = rune.category === "Element";
   const template = polarSegments(rune.strokes);
-  const templatePoints = element ? points : generateLegacyRuneTemplatePoints(5);
-  function encode(p: Point, grid: typeof points): [number, number] | null {
-    const v = grid.find(q => distance(p,q) < EPSILON);
-    if (!v) return null;
-    if (v.id === "0,0") return element ? [0,0] : null;
-    const [ring, index] = v.id.split(":");
-    if (element ? !ring.startsWith("e") : !ring.startsWith("m")) return null;
-    const r = Number(ring.slice(1));
-    return [r, element ? Number(index) : 2*Number(index)+(r-1)%2];
+  const grid = element ? recognitionGrid : legacyRecognitionGrid;
+  const edges = template.map(({ a, b }) => [encodeVertex(a, grid, element), encodeVertex(b, grid, element)] as const);
+  const result: PolarTemplate = { separate: connectedComponents(template).length > 1, transforms: [] };
+  if (edges.every(([a, b]) => a && b)) {
+    const period = element ? 6 : 36;
+    // Legacy templates can shift inward, but every matched edge must exist on the current grid.
+    const ringShifts = element ? [0] : Array.from(
+      { length: MODIFIER_RING_COUNT + LEGACY_MODIFIER_RING_COUNT - 1 },
+      (_, i) => i + 1 - LEGACY_MODIFIER_RING_COUNT,
+    );
+    for (const dr of ringShifts) {
+      for (let da = 0; da < period; da++) {
+        const keys = new Set(edges.map(([a, b]) => polarEdgeKey(a!, b!, dr, da, period)));
+        if (keys.size === template.length) result.transforms.push({ keys, dr, rotation: da * 2 * Math.PI / period });
+      }
+    }
   }
-  const period = element ? 6 : 36;
-  function edgeKey(line: Segment, dr: number, da: number, grid = points): string | null {
-    const a = encode(line.a, grid);
-    const b = encode(line.b, grid);
-    if (!a || !b) return null;
-    return [a, b].map(([ring, angle]) =>
-      `${ring + dr}:${element && ring === 0 ? 0 : (angle + da + period) % period}`
-    ).sort().join("-");
+  if (templateCache.size >= 128) {
+    const oldest = templateCache.keys().next();
+    if (!oldest.done) templateCache.delete(oldest.value);
   }
+  templateCache.set(cacheKey, result);
+  return result;
+}
 
+function indexPolarComponents(components: Segment[][], element: boolean) {
   const componentByEdge = new Map<string, Segment[]>();
+  const edgeBySegment = new Map<Segment, string>();
   for (const component of components) {
     for (const segment of component) {
-      const key = edgeKey(segment, 0, 0);
-      if (key !== null) componentByEdge.set(key, component);
+      const a = encodeVertex(segment.a, recognitionGrid, element);
+      const b = encodeVertex(segment.b, recognitionGrid, element);
+      if (!a || !b) continue;
+      const key = polarEdgeKey(a, b, 0, 0, element ? 6 : 36);
+      componentByEdge.set(key, component);
+      edgeBySegment.set(segment, key);
     }
   }
+  return { componentByEdge, edgeBySegment };
+}
 
+function recognizePolar(rune: Rune, { componentByEdge, edgeBySegment }: ReturnType<typeof indexPolarComponents>): RecognizedRune[] {
+  if (!componentByEdge.size) return [];
+  const { separate, transforms } = compilePolarTemplate(rune);
   const matches: RecognizedRune[] = [];
-  const hasSeparatePieces = connectedComponents(template).length > 1;
-  // Legacy templates can shift inward, but every matched edge must exist on the current grid.
-  const ringShifts = element ? [0] : Array.from(
-    { length: MODIFIER_RING_COUNT + LEGACY_MODIFIER_RING_COUNT - 1 },
-    (_, i) => i + 1 - LEGACY_MODIFIER_RING_COUNT,
-  );
-  for (const dr of ringShifts) {
-    for (let da = 0; da < period; da++) {
-      const keys = new Set(template.map(segment => edgeKey(segment, dr, da, templatePoints)));
-      if (keys.has(null) || keys.size !== template.length) continue;
-
-      // All pieces use the same transform, and every touched component must match in full.
-      const matched = new Set<Segment[]>();
-      for (const key of keys) {
-        const component = key === null ? undefined : componentByEdge.get(key);
-        if (component) matched.add(component);
-      }
-      if (!hasSeparatePieces && matched.size !== 1) continue;
-      const segments = [...matched].flat();
-      if (segments.length !== keys.size ||
-        !segments.every(segment => keys.has(edgeKey(segment, 0, 0)))) continue;
-
-      matches.push(createRecognition(rune, segments, 1, 1, da * 2 * Math.PI / period));
+  for (const { keys, dr, rotation } of transforms) {
+    const matched = new Set<Segment[]>();
+    for (const key of keys) {
+      const component = componentByEdge.get(key);
+      if (component) matched.add(component);
     }
+    if (!separate && matched.size !== 1) continue;
+    const segments = [...matched].flat();
+    if (segments.length !== keys.size ||
+      !segments.every(segment => keys.has(edgeBySegment.get(segment)!))) continue;
+    matches.push({ ...createRecognition(rune, segments, 1, 1, rotation), radialShift: dr });
   }
   return matches;
+}
+
+export function findRuneGeometryConflict(rune: Rune, registry: readonly Rune[]) {
+  function recognizesWholeGeometry(template: Rune, drawing: Rune) {
+    const result = recognizeRunes(drawing.strokes, [{ ...template, active: true, temporalIndex: 0 }]);
+    return result.unrecognizedStrokeIndices.length === 0 && result.matches.length === 1 && result.matches[0].exact;
+  }
+  return registry.find(other => other.id !== rune.id && other.category === rune.category &&
+    (recognizesWholeGeometry(other, rune) || recognizesWholeGeometry(rune, other)));
 }
 
 /* Main recognition function */
@@ -514,14 +557,22 @@ export function recognizeRunes(
   const components = connectedComponents(candidates);
   const inRegion = (category: "Element" | "Modifier") =>
     components.filter(group => group.every(s => runeVertexCategory(s.a) === category && runeVertexCategory(s.b) === category));
-  const elements = inRegion("Element");
-  const modifiers = inRegion("Modifier");
+  const elements = indexPolarComponents(inRegion("Element"), true);
+  const modifiers = indexPolarComponents(inRegion("Modifier"), false);
   const possibleMatches = activeRunes.flatMap(rune => {
     if (rune.category === "Element") return recognizePolar(rune, elements);
     if (rune.category === "Modifier") return recognizePolar(rune, modifiers);
     return [];
   });
-  const matches = resolveMatches(removeDuplicates(possibleMatches));
+  const candidatesByRune = removeDuplicates(possibleMatches);
+  const matches = resolveMatches(candidatesByRune);
+  const ambiguousRunes = matches.flatMap(match => {
+    const alternatives = candidatesByRune.filter(other => other.rune.id !== match.rune.id &&
+      Math.abs(other.fidelity - match.fidelity) < EPSILON &&
+      other.strokeIndices.length === match.strokeIndices.length &&
+      other.strokeIndices.every(index => match.strokeIndices.includes(index)));
+    return alternatives.length ? [[...new Set([match.rune.name, ...alternatives.map(other => other.rune.name)])]] : [];
+  });
 
   const strokeColors: Record<number, string> = {};
 
@@ -541,9 +592,13 @@ export function recognizeRunes(
     matches,
     strokeColors,
     unrecognizedStrokeIndices,
+    ...(ambiguousRunes.length ? { ambiguousRunes } : {}),
   };
 }
 
 export function countRuneSegments(strokes: Stroke[]): number {
   return mergeCollinear(createSegments(strokes)).length;
+}
+export function hasGreatElement(recognition: RecognitionResult) {
+  return recognition.matches.some(({ rune }) => rune.category === "Element" && rune.tier === "Great");
 }

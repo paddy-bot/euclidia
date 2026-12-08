@@ -1,10 +1,11 @@
-import { runeCanGoNegative } from "../engine/elementalLaws";
+import { spellDependents } from "../engine/runeRegistryClient";
+import { canonicalElement, defaultIntrinsicEnergy, elementalFamily, MAGICAL_FAMILIES, runeMagicalFamily, type ElementId, type MagicalFamily } from "../engine/elementalLaws";
 import { saveOnEnter } from "./saveOnEnter";
 import LibraryTransfer from "./LibraryTransfer";
 import InlineColorPicker from "./InlineColorPicker";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
-import { countRuneSegments } from "../engine/recognition";
+import { countRuneSegments, findRuneGeometryConflict } from "../engine/recognition";
 import ConfirmDialog from "./ConfirmDialog";
 
 import CastingMatrix from "./CastingMatrix";
@@ -15,11 +16,12 @@ import type { DrawingMode } from "./MatrixDrawing";
 import {
   loadRunes,
   getGlowColor,
-  ELEMENT_GLOW_COLORS,
   saveRune,
   setAllRunesActive,
   deleteRune,
   inferRuneCategory,
+  RUNE_TIERS,
+  isPrimordialIdentity,
 } from "../engine/runes";
 
 import type {
@@ -82,7 +84,7 @@ function redoHistory(history: History): History {
   };
 }
 
-function RunePreview({ rune }: { rune: Rune }) {
+const RunePreview = memo(function RunePreview({ rune }: { rune: Rune }) {
   const points = rune.strokes.flat();
 
   if (!points.length) {
@@ -138,7 +140,7 @@ function RunePreview({ rune }: { rune: Rune }) {
       ))}
     </svg>
   );
-}
+});
 
 export default function RuneCreator({
   diameter,
@@ -156,9 +158,13 @@ export default function RuneCreator({
 
   const [name, setName] = useState("");
   const [glowColor, setGlowColor] = useState<string | undefined>(undefined);
-  const [negativeOverride, setNegativeOverride] = useState<boolean>();
+  const [magicalFamily, setMagicalFamily] = useState<MagicalFamily>();
+  const [selectedTier, setTier] = useState<NonNullable<Rune["tier"]>>("Fundamental");
+  const [runeQuery, setRuneQuery] = useState("");
+  const [runeFamily, setRuneFamily] = useState("");
+  const [runeSort, setRuneSort] = useState("existing");
   const [intrinsicEnergy, setIntrinsicEnergy] = useState<number>();
-  const canGoNegative = runeCanGoNegative({ name, canGoNegative: negativeOverride });
+  const [tierFilter, setTierFilter] = useState("");
   const [description, setDescription] = useState("");
 
 
@@ -183,19 +189,27 @@ export default function RuneCreator({
   const [message, setMessage] = useState("");
 
   const { strokes, temporalIndex } = history.present;
-  const category = inferRuneCategory(strokes);
+  const existingRune = runes.find(rune => rune.id === editingId);
+  const unchangedGeometry = existingRune && JSON.stringify(strokes) === JSON.stringify(existingRune.strokes);
+  const category = inferRuneCategory(strokes) ?? (unchangedGeometry ? existingRune.category : undefined);
+  const savedIdentity = existingRune?.category === "Element" ? canonicalElement(existingRune) : undefined;
+  const elementId = existingRune?.elementId ?? (savedIdentity && elementalFamily(savedIdentity) ? savedIdentity as ElementId : undefined);
+  const identity = canonicalElement({ name, elementId });
+  const identityFamily = elementalFamily(identity);
+  const primordial = category === "Element" && isPrimordialIdentity(identity);
+  const tier = primordial ? "Great" : selectedTier;
+  const classification = primordial ? "Primordial" : "Enhanced";
+  const selectedFamily = identityFamily ?? magicalFamily;
 
-  const existingRune = runes.find(
-    rune => rune.id === editingId
-  );
-
-  const activeRunes = runes.filter(
-    rune => rune.active
-  );
-
-  const inactiveRunes = runes.filter(
-    rune => !rune.active
-  );
+  const visibleRunes = runes.filter(rune => {
+    const family = rune.category === "Element" ? runeMagicalFamily(rune) : "Modifier";
+    return (!runeFamily || family === runeFamily) &&
+      (!tierFilter || (rune.tier ?? "Fundamental") === tierFilter) &&
+      [rune.name, rune.description, family, rune.tier ?? "Fundamental"].some(value => value?.toLowerCase().includes(runeQuery.trim().toLowerCase()));
+  });
+  if (runeSort === "name") visibleRunes.sort((a, b) => a.name.localeCompare(b.name));
+  const activeRunes = visibleRunes.filter(rune => rune.active);
+  const inactiveRunes = visibleRunes.filter(rune => !rune.active);
 
   const [confirmation, setConfirmation] = useState<{title:string; action:()=>void; rune?:Rune} | null>(null);
   const canSave =
@@ -209,8 +223,9 @@ export default function RuneCreator({
         glowColor !== existingRune.glowColor ||
         description !== existingRune.description ||
         category !== existingRune.category ||
-        (category === "Element" && canGoNegative !== runeCanGoNegative(existingRune)) ||
-        (existingRune.tier === "Great" && intrinsicEnergy !== existingRune.intrinsicEnergy) ||
+        (category === "Element" && selectedFamily !== runeMagicalFamily(existingRune)) ||
+        tier !== (existingRune.tier ?? "Fundamental") ||
+        intrinsicEnergy !== existingRune.intrinsicEnergy ||
         temporalIndex !== existingRune.temporalIndex ||
         JSON.stringify(strokes) !==
           JSON.stringify(existingRune.strokes)
@@ -218,7 +233,8 @@ export default function RuneCreator({
     : (
         name !== "" ||
         glowColor !== undefined ||
-        description !== "" ||
+        description !== "" || tier !== "Fundamental" ||
+        magicalFamily !== undefined ||
         strokes.length > 0 ||
         temporalIndex !== 0
       );
@@ -276,8 +292,9 @@ export default function RuneCreator({
     setName("");
     setGlowColor(undefined);
     setDescription("");
-    setNegativeOverride(undefined);
+    setMagicalFamily(undefined);
     setIntrinsicEnergy(undefined);
+    setTier("Fundamental");
 
     setHistory(emptyHistory());
     setStart(null);
@@ -299,13 +316,14 @@ export default function RuneCreator({
     
 
     setEditingId(rune.id);
-    setEditorDiameter(5);
+    setEditorDiameter(rune.diameter);
 
     setName(rune.name);
     setGlowColor(rune.glowColor);
     setDescription(rune.description);
-    setNegativeOverride(rune.canGoNegative);
+    setMagicalFamily(rune.category === "Element" ? rune.magicalFamily : undefined);
     setIntrinsicEnergy(rune.intrinsicEnergy);
+    setTier(rune.tier ?? "Fundamental");
 
     setHistory({
       past: [],
@@ -322,7 +340,7 @@ export default function RuneCreator({
     setExpandedId(null);
   }
 
-  function save() {
+  async function save() {
 
     if (!name.trim()) {
       setMessage("Enter a name for the rune.");
@@ -340,23 +358,34 @@ export default function RuneCreator({
     }
 
     const rune: Rune = {
+      ...existingRune,
       id: editingId ?? crypto.randomUUID(),
       name: name.trim(),
       description: description.trim(),
       category,
       glowColor,
-      ...(category === "Element" ? { canGoNegative } : {}),
-      ...(existingRune?.tier === undefined ? {} : { tier: existingRune.tier }),
-      ...(existingRune?.tier === "Great" && intrinsicEnergy !== undefined ? { intrinsicEnergy } : {}),
-      orientation: "Independent",
+      tier,
+      magicalFamily: category === "Element" ? selectedFamily : undefined,
+      elementId: category === "Element" ? elementId ?? (identityFamily ? identity as ElementId : undefined) : undefined,
+      greatClass: tier === "Great" ? classification : undefined,
+      intrinsicEnergy,
+      orientation: existingRune?.orientation ?? "Independent",
       diameter: editorDiameter,
       strokes,
-      temporalIndex: 0,
+      temporalIndex,
       active: existingRune?.active ?? false,
     };
 
+    if (!unchangedGeometry) {
+      const duplicate = findRuneGeometryConflict(rune, loadRunes());
+      if (duplicate) {
+        setMessage(`This geometry already recognizes as “${duplicate.name}”.`);
+        return;
+      }
+    }
+
     try {
-      saveRune(rune);
+      await saveRune(rune);
       setRunes(loadRunes());
 
       setMessage(
@@ -368,18 +397,20 @@ export default function RuneCreator({
       
       resetEditor();
       setExpandedId(null);
-    } catch {
-      setMessage("Unable to save rune.");
+    } catch (cause) {
+      setMessage(cause instanceof Error ? cause.message : "Unable to save rune.");
     }
   }
 
   function remove(rune: Rune) {
-    setConfirmation({title:`Delete "${rune.name}"?`,rune,action:()=>deleteConfirmed(rune)});
+    const spells = spellDependents(rune.id);
+    const warning = spells.length ? ` Dependent spells will need review (${spells.join(", ")}).` : "";
+    setConfirmation({title:`Delete "${rune.name}"?${warning}`,rune,action:()=>deleteConfirmed(rune)});
   }
-  function deleteConfirmed(rune: Rune) {
+  async function deleteConfirmed(rune: Rune) {
 
     try {
-      deleteRune(rune.id);
+      await deleteRune(rune.id);
       setRunes(loadRunes());
 
       if (editingId === rune.id) {
@@ -393,7 +424,7 @@ export default function RuneCreator({
     }
   }
 
-  function changeActivation(
+  async function changeActivation(
     id: string,
     active: boolean
   ) {
@@ -404,7 +435,7 @@ export default function RuneCreator({
     if (!rune || rune.active === active) return;
 
     try {
-      saveRune({
+      await saveRune({
         ...rune,
         active,
       });
@@ -422,9 +453,9 @@ export default function RuneCreator({
     }
   }
 
-  function changeAllActivation(active: boolean) {
+  async function changeAllActivation(active: boolean) {
     try {
-      setAllRunesActive(active);
+      await setAllRunesActive(active);
       setRunes(loadRunes());
       setExpandedId(null);
       setMessage(active ? "Activated all runes." : "Deactivated all runes.");
@@ -581,6 +612,7 @@ export default function RuneCreator({
 
           <button
             className="library-select"
+            data-rune-tier={rune.tier ?? "Fundamental"}
             aria-expanded={expandedId === rune.id}
             title={rune.description || rune.name}
             onClick={() =>
@@ -597,6 +629,7 @@ export default function RuneCreator({
 
             <div className="library-entry-details">
               <strong>{rune.name}</strong>
+              <small>{rune.tier ?? "Fundamental"} · {rune.category === "Element" ? runeMagicalFamily(rune) ?? "Unclassified" : "Modifier"}</small>
               <span>{rune.category}</span>
             </div>
           </button>
@@ -865,8 +898,9 @@ export default function RuneCreator({
           </div>
 
           <div className="rune-details">
+            <fieldset className="rune-editor-fields"><legend>Identity</legend>
             <label htmlFor="rune-name">
-              Rune Name
+              Rune name
             </label>
 
             <input
@@ -877,36 +911,6 @@ export default function RuneCreator({
                 setName(event.target.value)
               }
             />
-
-            {category === "Element" && <label className="rune-negative-option">
-              <input type="checkbox" checked={canGoNegative} disabled={name.trim().toLowerCase() === "water"}
-                onChange={event => setNegativeOverride(event.target.checked)} />
-              Can go negative
-            </label>}
-
-            {category === "Element" && existingRune?.tier === "Great" && <label>
-              Intrinsic Energy
-              <input type="number" step="any" value={intrinsicEnergy ?? ""} onChange={event => {
-                const value = event.target.valueAsNumber;
-                setIntrinsicEnergy(Number.isFinite(value) ? value : undefined);
-              }} />
-            </label>}
-
-            {!category && strokes.length > 0 && <p className="rune-message" role="status">Use only the inner or outer grid for this rune.</p>}
-
-              <label htmlFor="rune-glow-color">Glow Color</label>
-            <InlineColorPicker value={getGlowColor({ name, category, glowColor })} onChange={setGlowColor} onAuto={()=>setGlowColor(undefined)} />
-            <div className="rune-glow-swatches">
-              {Object.entries(ELEMENT_GLOW_COLORS).map(([element, color]) => (
-                <button type="button" key={element} title={element === "matter" ? "Matter" : element} aria-label={`${element} glow color`}
-                  aria-pressed={getGlowColor({ name, category, glowColor }).toLowerCase() === color.toLowerCase()}
-                  style={{ background: color }} onClick={() => setGlowColor(color)} />
-              ))}
-            </div>
-            {strokes.length > 0 && <div className="rune-glow-preview">
-              <RunePreview rune={{ id: "preview", name, description, category: category ?? "Element", orientation: "Independent",
-                glowColor, diameter: editorDiameter, strokes, temporalIndex, active: false }} />
-            </div>}
 
             <label htmlFor="rune-description">
               Description
@@ -921,6 +925,39 @@ export default function RuneCreator({
                 setDescription(event.target.value)
               }
             />
+            </fieldset>
+            <fieldset className="rune-editor-fields"><legend>Classification</legend>
+            {category && <p className="inferred-rune-type">{category === "Element" ? "Elemental rune" : "Modifier rune"}</p>}
+            {category === "Element" && <fieldset className="rune-family-choices">
+              <legend>Family</legend>
+              <div>{MAGICAL_FAMILIES.map(family => <label key={family}>
+                <input type="radio" name="manifestation-family" value={family} checked={selectedFamily === family}
+                  disabled={identityFamily !== undefined && family !== identityFamily}
+                  onChange={() => setMagicalFamily(family)} />
+                {family}
+              </label>)}</div>
+            </fieldset>}
+            <label className="rune-great-choice">
+              <input type="checkbox" checked={tier === "Great"} disabled={primordial}
+                onChange={event => setTier(event.target.checked ? "Great" : "Fundamental")} />
+              Great Rune {primordial && <small>Primordial</small>}
+            </label>
+            </fieldset>
+            {category === "Element" && <fieldset className="rune-editor-fields"><legend>Intrinsic Energy</legend><label>
+              Signed Energy
+              <input type="number" step="any" placeholder={String(defaultIntrinsicEnergy(identity, tier))}
+                value={intrinsicEnergy ?? ""} onChange={event => {
+                const value = event.target.valueAsNumber;
+                setIntrinsicEnergy(Number.isFinite(value) ? value : undefined);
+              }} />
+            </label></fieldset>}
+
+            {!category && strokes.length > 0 && <p className="rune-message" role="status">Use only the inner or outer grid for this rune.</p>}
+
+            <fieldset className="rune-editor-fields"><legend>Appearance</legend>
+            <label htmlFor="rune-glow-color">Glow color</label>
+            <InlineColorPicker value={getGlowColor({ name, category, glowColor, elementId })} onChange={setGlowColor} onAuto={()=>setGlowColor(undefined)} />
+            </fieldset>
           </div>
 
 
@@ -940,6 +977,19 @@ export default function RuneCreator({
         <LibraryTransfer heading="Rune Library" kind="runes" onImport={() => setRunes(loadRunes())} />
 
 
+        <div className="library-filter-controls">
+          <input type="search" aria-label="Search runes" placeholder="Search runes" value={runeQuery} onChange={event => setRuneQuery(event.target.value)} />
+          <select aria-label="Filter runes by family" value={runeFamily} onChange={event => setRuneFamily(event.target.value)}>
+            <option value="">All families</option>{[...MAGICAL_FAMILIES, "Modifier"].map(family => <option key={family}>{family}</option>)}
+          </select>
+          <select aria-label="Filter runes by tier" value={tierFilter} onChange={event => setTierFilter(event.target.value)}>
+            <option value="">All tiers</option>
+            {RUNE_TIERS.map(value => <option key={value} value={value}>{value} Rune</option>)}
+          </select>
+          <select aria-label="Sort runes" value={runeSort} onChange={event => setRuneSort(event.target.value)}>
+            <option value="existing">Registry order</option><option value="name">Name</option>
+          </select>
+        </div>
         <div className="rune-library-groups">
           {renderLibraryGroup(true)}
           {renderLibraryGroup(false)}

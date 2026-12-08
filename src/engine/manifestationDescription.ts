@@ -1,50 +1,40 @@
+import { describeManifestationGroup, describeWardForm, groupManifestationRows, manifestationRows } from "./manifestationPresentation";
 import { connectionStage } from "./inscription";
 import { resolvePrismaticWard, resolveRefractingCloak, resolveWaterInteractions } from "./spellResolution";
-import { connectedGroups, interpret } from "./interpretation";
-import { airVolumeLabel, fmt, matterMassLabel, matterProperties } from "./elementalLaws";
+import { interpret } from "./interpretation";
+import { airVolumeLabel, elementalConstant, fmt, manifestationInterpretation, matterMassLabel, spatialInfluence } from "./elementalLaws";
 import { combatProfile } from "./combat";
 import type { PatternContext } from "./spellPatterns";
-import { creationConcentration, pooledManifestation, thermalManifestation } from "./spellGeometry";
+import { apertureManifestation, effectCoverage } from "./spellGeometry";
+import { resolveManifestationStates } from "./manifestationState";
+import type { ElementEffect } from "./interpretation";
+import { wardBoundary } from "./wardBoundary";
+import { describeSpatialInfluence } from "./spatialInfluence";
 
-const wardWords = {
-  physical: { subject: "A magical barrier", incoming: "attacks" },
-  mental: { subject: "A mental ward", incoming: "mental effects" },
-};
-
-export function describeMatterProjectiles({ ids, effects, links }: PatternContext): string | undefined {
-  const groups = connectedGroups(ids, links);
-  const masses = groups.flatMap(group => {
-    if (group.length !== 2) return [];
-    const members = group.map(id => ({ id, effect: effects[ids.indexOf(id)] }));
-    const force = members.find(member => member.effect.element === "force");
-    const matter = members.find(member => member.effect.element === "matter");
-    if (!force || !matter || force.effect.warnings.length || matter.effect.warnings.length || matter.effect.energy <= 0 ||
-        !links.some(link => link.a.id === force.id && link.b.id === matter.id)) return [];
-    return [matterProperties(matter.effect).mass];
-  });
-  if (!masses.length || masses.length !== groups.length) return;
-  if (masses.length === 1) return `You propel a ${fmt(masses[0])}-lb mass of solid matter.`;
-  const count = ["zero", "one", "two", "three", "four", "five", "six", "seven"][masses.length] ?? String(masses.length);
-  if (masses.every(mass => mass === masses[0])) {
-    return `You propel ${count} independent ${fmt(masses[0])}-lb masses of solid matter.`;
+function describePropelledMatter(context: PatternContext, resolution = resolveManifestationStates(context),
+  combat = combatProfile(context, undefined, undefined, resolution)) {
+  const rows = manifestationRows(resolution, combat, resolution.remaining, context.duration ?? 0);
+  if (!rows.length || !rows.every(row => row.state.effect.element === "matter" && row.movement && (row.state.quantity ?? 0) > 0)) {
+    return undefined;
   }
-  const weights = new Intl.ListFormat("en-US").format([...masses].sort((a, b) => a - b).map(mass => `${fmt(mass)} lb`));
-  return `You propel ${count} independent masses of solid matter weighing ${weights}.`;
+  return groupManifestationRows(rows).map(describeManifestationGroup).join(" ");
 }
 
 export function describeWard(context: PatternContext, combat: ReturnType<typeof combatProfile>): string | undefined {
   const [effect] = context.effects;
   if (context.effects.length !== 1 || effect.element !== "ward" || effect.warnings.length) return undefined;
-  const { subject, incoming } = combat.mental ? wardWords.mental : wardWords.physical;
-  return `${subject} reduces the Power of ${incoming} it intercepts by the ward's Power, to a minimum of zero.`;
+  if (combat.defense <= 0) return "This inscription provides no protection.";
+  const spread = effect.spread ?? 0;
+  const mode = context.apertureConservation ?? "area";
+  return describeWardForm(spread, !!wardBoundary(spread, context.angle, mode)?.enclosedHexes, mode === "radius");
 }
 
 const interactionDescriptions: Readonly<Record<string, string>> = {
-  "Thermal Darkness": "You suppress light while shifting the temperature of the darkened area.",
-  "Radiant Flame": "You produce fire that radiates light.",
+  "Thermal Darkness": "Suppresses light and alters the temperature of the affected region.",
+  "Radiant Flame": "Produces fire that radiates light.",
   "Radiant Heat": "Light spreads alongside a warming effect.",
-  "Frigid Light": "You illuminate the area while drawing enough heat away to freeze it.",
-  "Cool Light": "You illuminate the area while drawing heat away.",
+  "Frigid Light": "Light accompanies a freezing thermal effect.",
+  "Cool Light": "Produces light and draws heat away.",
   "Damp Earth": "Water dampens the solid material.",
   "Damp Material": "Water dampens the solid material.",
   "Saturated Earth": "Water saturates the solid material.",
@@ -61,8 +51,8 @@ const interactionDescriptions: Readonly<Record<string, string>> = {
   "Airborne Dust": "Air lifts particles of solid material.",
   "Dust Cloud": "Air carries solid particles in a cloud of dust.",
   "Dense Dust Cloud": "Air holds a dense cloud of solid particles.",
-  "Sandstorm": "Strong wind whips solid particles through the area, obscuring sight and scouring exposed targets.",
-  "Violent Sandstorm": "Violent wind whips solid particles through the area, obscuring sight and scouring exposed targets.",
+  "Sandstorm": "Strong wind whips solid particles through the area, forming a moving cloud of particles.",
+  "Violent Sandstorm": "Violent wind whips solid particles through the area, forming a moving cloud of particles.",
   "Refracted Light": "Light refracts as it passes through water.",
   "Illuminated Water": "Light illuminates the water.",
   "Darkened Water": "Light is suppressed in the water.",
@@ -70,16 +60,16 @@ const interactionDescriptions: Readonly<Record<string, string>> = {
   "Luminous Matter": "Solid material glows with light.",
   "Illuminated Matter": "Light falls on the solid material.",
   "Darkened Matter": "Light is suppressed around the solid material.",
-  "Atmospheric Darkness": "You suppress light throughout the affected air.",
-  "Dimmed Air": "You dim the light in the affected air.",
+  "Atmospheric Darkness": "Suppresses light throughout the affected air.",
+  "Dimmed Air": "Dims light in the affected air.",
   "Radiant Air": "The affected air shines intensely.",
   "Luminous Air": "The affected air gives off light.",
   "Atmospheric Glow": "A faint glow spreads through the affected air.",
   "Magma": "Heat melts the solid material.",
   "Frozen Earth": "Cold freezes the solid material.",
   "Frigid Earth": "Cold leaves the solid material frigid.",
-  "Freezing Wind": "You drive a freezing current of air.",
-  "Frigid Wind": "You drive a frigid current of air.",
+  "Freezing Wind": "Produces a freezing air current.",
+  "Frigid Wind": "Produces a frigid air current.",
   "Firestorm": "Intense heat travels with the wind.",
   "Visual Illusion": "Light and Psychic magic create a visible illusion.",
   "Auditory Illusion": "Air and Psychic magic create the impression of sound.",
@@ -99,39 +89,97 @@ const interactionDescriptions: Readonly<Record<string, string>> = {
   "Pressurized Steam": "Force drives superheated steam through the affected area."
 };
 
-function describePair(context: PatternContext, combat: ReturnType<typeof combatProfile>): string | undefined {
-  const [first, second] = context.effects;
+const thermalWording: Record<string, { effect: string; payload: string }> = {
+  Comfortable: { effect: "the temperature stays unchanged", payload: "" },
+  Warm: { effect: "a gentle warmth settles", payload: "gentle warmth" },
+  Hot: { effect: "strong heat builds", payload: "strong heat" },
+  Fire: { effect: "magical fire flares", payload: "fire" },
+  "Intense Fire": { effect: "intense flames surge", payload: "intense flames" },
+  Cool: { effect: "a gentle chill draws heat away", payload: "a gentle chill" },
+  Chilled: { effect: "sharp cold draws heat away", payload: "sharp cold" },
+  Freezing: { effect: "freezing cold draws heat away", payload: "freezing cold" },
+  Frigid: { effect: "frigid cold draws heat away", payload: "frigid cold" },
+};
+
+function thermalScope(effect: ElementEffect, context: PatternContext, combat: ReturnType<typeof combatProfile>, touch = false) {
+  const count = effectCoverage(effect, context.angle, context.apertureConservation).cells.length;
+  const distance = context.projection + combat.movement;
+  if (count > 0) {
+    const area = count === 1 ? "one hex" : `${count} hexes`;
+    if (context.angle > 0 && context.angle < 360) {
+      return `across ${area} extending outward from ${distance > 0 ? `a point ${fmt(distance)} ft away` : "you"}`;
+    }
+    return distance > 0 ? `across ${area} centered ${fmt(distance)} ft from you`
+      : `across ${area} centered on your position`;
+  }
+  if (distance > 0) return `at a point ${fmt(distance)} ft from you`;
+  return touch ? "at the point you touch" : "at your position";
+}
+
+function describeThermal(effect: ElementEffect, context: PatternContext, combat: ReturnType<typeof combatProfile>, propelled = false) {
+  const wording = thermalWording[effect.nature];
+  if (!wording) return undefined;
+  const duration = (context.duration ?? 0) > 0 ? "For the duration" : "For an instant";
+  const action = propelled && wording.payload ? `Force directs ${wording.payload}` : wording.effect;
+  return `${duration}, ${action} ${thermalScope(effect, context, combat)} (intensity ${fmt(effect.intensity)}).`;
+}
+
+const waterTransformationWording: Record<string, string> = {
+  "Superheated Steam": "water becomes superheated steam",
+  "Boiling Water": "water comes to a boil",
+  "Warm Water": "water warms",
+  "Cool Water": "water cools",
+  "Chilled Water": "water becomes chilled",
+  Ice: "water freezes into ice",
+  "Deep Freeze": "water enters a deep freeze",
+  "Water reaches freezing point": "water reaches its freezing point",
+  "Partially frozen water": "some of the water freezes",
+  "Completely frozen water": "water freezes into ice",
+  "Extremely cold ice": "water freezes into extremely cold ice",
+  "Water reaches boiling point": "water reaches its boiling point",
+  "Partially vaporized water": "some of the water turns to steam",
+  "Completely vaporized water": "water turns to steam",
+  "Superheated steam": "water becomes superheated steam",
+};
+
+function describePair(context: PatternContext, combat: ReturnType<typeof combatProfile>, water: ReturnType<typeof resolveWaterInteractions> = []) {
+  const effects = context.effects.map(effect => apertureManifestation(effect, context.angle, context.apertureConservation));
+  const [first, second] = effects;
   const elements = new Set([first.element, second.element]);
-  const { results } = interpret(context.effects, context.ids, context.links);
+  if (elements.has("heat") && elements.has("water")) {
+    const transformed = water.find(event => event.kind === "thermal");
+    const action = transformed && waterTransformationWording[transformed.state];
+    const target = effects.find(effect => effect.element === "water");
+    if (action && target) {
+      const duration = (context.duration ?? 0) > 0 ? "For the duration" : "For an instant";
+      return `${duration}, ${action} ${thermalScope(target, context, combat, true)}.`;
+    }
+  }
+  const { results } = interpret(effects, context.ids, context.links, water);
   if (results.length !== 1) return undefined;
   const [{ name }] = results;
 
-  if (name === "Mental Ward" && combat.mental) {
-    return "A mental ward reduces the Power of mental effects it intercepts by the ward's Power, to a minimum of zero.";
-  }
   if (elements.has("force")) {
     const target = first.element === "force" ? second : first;
     switch (target.element) {
       case "heat":
-        if (target.intensity >= 5) return "You use magical force to propel fire.";
-        if (target.intensity < 0) return "You direct a cooling effect with magical force.";
-        return target.intensity > 0 ? "You direct heat with magical force." : undefined;
+        return describeThermal(target, context, combat, true);
       case "water":
-        return target.energy > 0 ? `You drive water forward as a ${name.toLowerCase()}.` : undefined;
+        return target.energy > 0 ? `Force projects water as a ${name.toLowerCase()}.` : undefined;
       case "matter":
-        return describeMatterProjectiles(context);
+        return describePropelledMatter(context);
       case "air":
-        return target.intensity > 0 ? `You drive air forward as a ${name.toLowerCase()}.` : undefined;
+        return target.energy > 0 ? "Force directs the created airflow." : undefined;
       case "light":
-        return target.energy > 0 ? "You direct light with magical force." : undefined;
+        return target.energy > 0 ? "Force directs the light." : undefined;
     }
   }
   if (elements.has("heat") && elements.has("water")) {
-    if (name === "Superheated Steam") return "You heat water until it becomes superheated steam.";
-    if (name === "Boiling Water") return "You bring water to a boil.";
-    if (name === "Ice" || name === "Deep Freeze") return "You draw heat from water until it freezes.";
-    if (name === "Cool Water" || name === "Chilled Water") return "You draw heat from water to cool it.";
-    if (name === "Warm Water") return "You warm the water.";
+    if (name === "Superheated Steam") return "Water reaches the superheated steam state.";
+    if (name === "Boiling Water") return "Water reaches its boiling point.";
+    if (name === "Ice" || name === "Deep Freeze") return "Water freezes.";
+    if (name === "Cool Water" || name === "Chilled Water") return "Water cools.";
+    if (name === "Warm Water") return "Water temperature rises.";
   }
   return interactionDescriptions[name];
 }
@@ -142,7 +190,7 @@ function coldWaterLight(context: PatternContext, water: ReturnType<typeof resolv
   const light = water.find(event => event.kind === "refract");
   if (!cold || !light || cold.target !== light.target || cold.kind !== "thermal" || light.kind !== "refract") return undefined;
   if (!context.effects.some((effect, index) => context.ids[index] === cold.source && effect.energy < 0)) return undefined;
-  return { state: cold.state, frozen: cold.state === "Ice" || cold.state === "Deep Freeze",
+  return { state: cold.state, frozen: cold.frozen,
     coldStage: cold.stage, lightStage: light.stage };
 }
 
@@ -163,7 +211,7 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
   if (cloak) return [
     { stage: cloak.coldStage, connection: "Cold \u2192 Water", result: `The result is ${cloak.state.toLowerCase()}.` },
     { stage: cloak.lightStage, connection: "Light \u2192 Water", result: "Light refracts through the cooled medium." },
-    { stage: cloak.cloakStage, connection: "Water \u2192 Ward", result: "The Ward shapes the refracting medium into a cloak that moves with the creature you touch." },
+    { stage: cloak.cloakStage, connection: "Water \u2192 Ward", result: "The Ward maintains the refracting medium within its resolved coverage." },
   ];
   const sequence = coldWaterLight(context, water);
   if (sequence) {
@@ -187,8 +235,8 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
           result: event.frozen ? "Light refracts through the ice." : "Light refracts through the water." }];
       }
       if (event.kind === "propel") {
-        const carried = event.state === "Ice" || event.state === "Deep Freeze" ? "ice"
-          : event.state === "Superheated Steam" ? "superheated steam" : undefined;
+        const carried = event.frozen ? "ice"
+          : event.state === "Superheated steam" ? "superheated steam" : undefined;
         return [{ stage: event.stage, connection: "Force \u2192 Water",
           result: carried ? `Force drives ${carried} forward.` : `Force drives the water forward as a ${event.name.toLowerCase()}.` }];
       }
@@ -214,7 +262,7 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
   const target = context.effects[context.ids.indexOf(link.b.id)];
   const [interaction] = water;
   if (interaction?.kind === "thermal") {
-    return [{ stage: interaction.stage, connection: (source?.energy ?? 0) < 0 ? "Cold \u2192 Water" : "Heat \u2192 Water",
+    return [{ stage: interaction.stage, connection: (source?.energy ?? 0) < 0 ? "Entropy (cooling) \u2192 Water" : "Entropy (warming) \u2192 Water",
       result: `The result is ${interaction.state.toLowerCase()}.` }];
   }
   if (interaction?.kind === "propel" && (target?.energy ?? 0) > 0) {
@@ -224,7 +272,7 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
   }
   if (source?.element === "force" && target?.element === "heat") {
     const result = describePair(context, combat);
-    if (result) return [{ stage: connectionStage(link), connection: target.intensity < 0 ? "Force \u2192 Cold" : "Force \u2192 Heat", result }];
+    if (result) return [{ stage: connectionStage(link), connection: target.intensity < 0 ? "Force \u2192 cooling Entropy" : "Force \u2192 warming Entropy", result }];
   }
   const result = describePair(context, combat);
   return result && source && target ? [{ stage: connectionStage(link),
@@ -232,12 +280,13 @@ export function describeManifestationStages(context: PatternContext, combat: Ret
 }
 
 export function describeManifestation(context: PatternContext, combat: ReturnType<typeof combatProfile>, water = resolveWaterInteractions(context)): string | undefined {
-  const [effect] = context.effects;
+  const effects = context.effects.map(effect => apertureManifestation(effect, context.angle, context.apertureConservation));
+  const [effect] = effects;
   if (context.effects.some(item => item.warnings.length)) return undefined;
   if (resolveRefractingCloak(context, water)) {
     return (context.duration ?? 0) > 0
-      ? "For the duration, a creature you touch becomes invisible as a refracting cloak bends light around it. The cloak moves with the creature."
-      : "A refracting cloak briefly bends light around a creature you touch, concealing it from sight for an instant.";
+      ? "A refracting cloak bends light within the Ward’s resolved coverage for the duration."
+      : "A refracting cloak bends light within the Ward’s resolved coverage for an instant.";
   }
   if (resolvePrismaticWard(context, water)) {
     return "A shimmering barrier of prismatic light reduces the Power of attacks it intercepts by the ward's Power, to a minimum of zero.";
@@ -245,12 +294,12 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
   if (context.effects.length === 2 && context.links.length) {
     const jet = water.find(event => event.kind === "propel");
     if (jet?.kind === "propel" && context.effects.some(item => item.element === "water" && item.energy > 0)) {
-      return `You drive water forward as a ${jet.name.toLowerCase()}.`;
+      return `Force projects water as a ${jet.name.toLowerCase()}.`;
     }
-    return describePair(context, combat);
+    return describePair(context, combat, water);
   }
   if (context.effects.length !== 1) {
-    const projectiles = describeMatterProjectiles(context);
+    const projectiles = describePropelledMatter(context);
     if (projectiles) return projectiles;
     const sequence = describeColdWaterLight(context, water);
     if (sequence) return sequence;
@@ -260,52 +309,47 @@ export function describeManifestation(context: PatternContext, combat: ReturnTyp
       const stages = describeManifestationStages(context, combat, water);
       return stages.map(entry => entry.result).join(" ");
     }
-    const { results } = interpret(context.effects, context.ids, context.links);
+    const { results } = interpret(effects, context.ids, context.links, water);
     const descriptions = results.flatMap(({ name }) => interactionDescriptions[name] ?? []);
     if (descriptions.length) return [...new Set(descriptions)].join(" ");
     const stages = describeManifestationStages(context, combat, water);
     return [...new Set(stages.map(entry => entry.result))].join(" ") || undefined;
   }
   if (context.links.length) return undefined;
+  if (manifestationInterpretation(effect.element, effect.sigilEnergy ?? effect.energy) === "undefined") {
+    return "This signed result has no established elemental interpretation.";
+  }
 
   switch (effect.element) {
     case "heat":
-      if (effect.intensity >= 5) return "You produce fire.";
-      if (effect.intensity > 0) return "You warm the affected area.";
-      if (effect.intensity < 0) return "You draw heat away, cooling the affected area.";
-      return "No heat is added or removed.";
+      return describeThermal(effect, context, combat);
     case "water":
-      return effect.energy < 0 ? "You draw moisture out of the affected target or area."
-        : effect.energy > 0 ? "You conjure water." : "This inscription produces no water.";
+      return effect.energy < 0 ? `Removes up to ${fmt(-effect.energy)} ${effect.energy === -1 ? "gallon" : "gallons"} of water.`
+        : effect.energy > 0 ? "Creates water." : "This inscription produces no water.";
     case "matter":
-      return effect.energy > 0 ? "You conjure solid matter." : effect.energy < 0
+      return effect.energy > 0 ? effect.material ? `Creates ${fmt(effect.energy)} lb of ${effect.material.toLowerCase()}.` : "Creates solid matter." : effect.energy < 0
         ? `${matterMassLabel(effect.energy)} of solid matter is destroyed.` : "This inscription produces no solid matter.";
     case "air":
-      return effect.energy < 0 ? `You remove air from the affected space. ${airVolumeLabel(effect.energy)}.`
-        : effect.energy > 0 ? "You conjure air in the affected space." : "The air remains unchanged.";
+      return effect.energy < 0 ? `${airVolumeLabel(effect.energy)}.`
+        : effect.energy > 0 ? "Creates air." : "The air remains unchanged.";
     case "light":
-      if (effect.energy > 0) return context.projection + combat.movement === 0
-        ? "You cause a target you touch to emit light." : "You create light.";
-      if (effect.energy < 0) {
-        const touch = context.projection + combat.movement === 0;
-        const spreads = context.angle > 0;
-        const lasting = (context.duration ?? 0) > 0;
-        const origin = touch ? "an object or point you touch" : "a point within range";
-        const effectText = spreads ? `magical darkness spreads from ${origin} and fills the area`
-          : `magical darkness settles on ${origin}`;
-        if (!lasting) return `For an instant, ${effectText}.`;
-        const anchor = touch ? " If you touch an object, the darkness stays anchored to it and moves with it." : "";
-        return `For the duration, ${effectText}.${anchor} Light of greater strength can dispel this darkness.`;
-      }
+      if (effect.energy > 0) return "Produces light.";
+      if (effect.energy < 0) return context.angle > 0
+        ? "Suppresses ambient light across the affected area." : "Suppresses light at the resolved point.";
       return "This inscription leaves the ambient light unchanged.";
     case "force":
-      return effect.energy > 0 ? "You exert magical force to impart motion or apply pressure." : "This inscription exerts no force.";
+      return effect.energy > 0 ? "Exerts directed Force." : "This inscription exerts no force.";
     case "psychic":
-      if (combat.type === "psychic") return "You exert a damaging influence on the mind.";
-      return effect.intensity !== 0 ? "You exert magical influence on the mind." : "This inscription produces no mental influence.";
+      return effect.intensity !== 0 ? "Produces Psychic influence." : "This inscription produces no mental influence.";
     case "vitality":
-      if (effect.energy < 0) return "You sap vitality from a living target, causing plants to wilt or flesh to decay. The spell deals necrotic damage.";
-      return combat.healing > 0 ? "You stimulate the target’s natural healing." : "This inscription provides no restorative Power.";
+      return `${apertureManifestation(effect, context.angle, context.apertureConservation).nature}.`;
+    case "space": {
+      const adjusted = apertureManifestation(effect, context.angle, context.apertureConservation);
+      const spatial = spatialInfluence(adjusted.intensity, adjusted.outputConstant ?? elementalConstant("space", adjusted.balance), adjusted.balance?.["space.growth"]);
+      return describeSpatialInfluence(spatial.alteration, context.duration, context.temporalMode);
+    }
+    case "time":
+      return `${apertureManifestation(effect, context.angle, context.apertureConservation).nature}.`;
     case "ward":
       return combat.defense > 0 ? describeWard(context, combat) : "This inscription provides no protection.";
     default:
@@ -324,18 +368,12 @@ export function finalManifestationTargets(context: PatternContext) {
   return [...new Set(links.filter(link => connectionStage(link) === finalStage).map(link => link.b.id))];
 }
 
-export function resolveManifestation(context: PatternContext) {
-  const water = resolveWaterInteractions(context);
-  const combat = combatProfile(context, undefined, water);
-  const pooled = pooledManifestation(context.effects, context.ids, context.links);
-  const describeEffect = (effect: PatternContext["effects"][number]) => {
-    if (effect.element === "heat") {
-      const { intensity, nature } = thermalManifestation(effect, context.angle, context.apertureConservation);
-      return { ...effect, intensity, nature };
-    }
-    return creationConcentration(effect, context.angle, context.apertureConservation);
-  };
-  const projected = { ...context, effects: context.effects.map(describeEffect) };
+export function resolveManifestation<T extends ElementEffect>(context: Omit<PatternContext, "effects"> & { effects: T[] }) {
+  const resolution = resolveManifestationStates(context);
+  const safeContext = { ...context, links: resolution.edges };
+  const water = resolveWaterInteractions(safeContext, resolution);
+  const combat = combatProfile(safeContext, undefined, water, resolution);
+  const pooled = resolution.final.length === 1 && resolution.final[0].ids.length > 1 ? resolution.final[0].input : undefined;
   const refractingSigils = new Set(water.flatMap(event =>
     event.kind === "refract" && event.frozen ? [event.source] : []));
   const waterStates = new Map<string, string>();
@@ -345,16 +383,19 @@ export function resolveManifestation(context: PatternContext) {
     }
   }
   return {
-    combat,
-    finalTargets: finalManifestationTargets(context),
-    prismaticWard: resolvePrismaticWard(context, water),
+    combat, pooled, resolution, water,
+    interpretation: interpret(resolution.initial.map(state => state.effect), context.ids, resolution.edges, water),
+    finalTargets: finalManifestationTargets(safeContext),
+    prismaticWard: resolvePrismaticWard(safeContext, water),
     thermalTitle: [...new Set(waterStates.values())].join(" · "),
-    invisibility: Boolean(resolveRefractingCloak(context, water)),
+    invisibility: Boolean(resolveRefractingCloak(safeContext, water)),
     refractingSigils,
     propelledWater: new Set(water.flatMap(event => event.kind === "propel" ? [event.target] : [])),
-    description: pooled
-      ? describeManifestation({ ...context, effects: [describeEffect(pooled)], ids: [context.ids[0]], links: [] }, combat, [])
-      : describeManifestation(projected, combat, water),
-    stages: describeManifestationStages(projected, combat, water),
+    description: resolution.remaining.some(state => state.spatial) ? resolution.remaining.map(state => state.spatial
+      ? describeSpatialInfluence(state.spatial.alteration, context.duration, context.temporalMode)
+      : `${state.effect.nature}.`).join(" ") : describePropelledMatter(safeContext, resolution, combat) ?? (pooled
+      ? describeManifestation({ ...context, effects: [pooled], ids: [context.ids[0]], links: [] }, combat, [])
+      : describeManifestation(safeContext, combat, water)),
+    stages: describeManifestationStages(safeContext, combat, water),
   };
 }

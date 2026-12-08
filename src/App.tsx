@@ -1,3 +1,7 @@
+import { loadRuneRegistry } from "./engine/runeRegistryClient";
+import { FigureBalance, FigureInkBalance } from "./components/FigureBalance";
+import { NotationNavigation } from "./components/NotationNavigation";
+import { MaterialDescriptions } from "./settings/materialDescriptions";
 import {THEME_AFFINITY} from "./settings/themes";
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from "react";
 
@@ -41,8 +45,20 @@ export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSi
     useState<Page>(() => {try{return localStorage.getItem("euclidia.interfaceView.v1")==="player"?"player":"dm"}catch{return "dm"}});
   const page = accessPage ?? localPage;
   const [section,setSection]=useState<Section>(() => page === "player" ? "character" : "lab");
-  function switchView(next: Page) {
+  const [notationRequested, setNotationRequested] = useState(false);
+  function openNotation() {
+    setNotationRequested(true);
+    setSection("lab");
+  }
+  function navigate(next: Section) {
+    setNotationRequested(false);
+    setSection(next);
+  }
+  async function switchView(next: Page) {
     if (next === page || accessPage) return;
+    try { await loadRuneRegistry(next) }
+    catch (error) { window.alert(error instanceof Error ? error.message : "Could not switch views."); return; }
+    setNotationRequested(false);
     setPage(next);
     try { localStorage.setItem("euclidia.interfaceView.v1", next); } catch { /* View is still available for this session. */ }
     setSection(next === "player" ? "character" : "lab");
@@ -184,7 +200,7 @@ export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSi
             page={page}
             section={section}
             allowGrimoire={gameSettings.allowGrimoire}
-            onChange={setSection}
+            onChange={navigate}
           />
 
 
@@ -193,7 +209,10 @@ export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSi
           </p>
         </header>
 
-        {page === "player" && <PlayerArea section={section} onSectionChange={setSection} settings={gameSettings} affinityElement={THEME_AFFINITY[appearance.theme]}/>}
+        <NotationNavigation.Provider value={page === "dm" || gameSettings.allowReference ? { open: openNotation, requested: notationRequested } : null}>
+        <FigureBalance.Provider value={gameSettings.elementConstants}><FigureInkBalance.Provider value={gameSettings}>
+        <MaterialDescriptions.Provider value={gameSettings.materialDescriptions}>
+        {page === "player" && <PlayerArea section={section} onSectionChange={navigate} settings={gameSettings} affinityElement={THEME_AFFINITY[appearance.theme]}/>}
         {/* Game Master dashboard */}
 
         {DungeonMaster && page === "dm" && (
@@ -207,6 +226,9 @@ export default function App({ accessPage, onSignOut }: { accessPage?: Page; onSi
           </Suspense>
         )}
 
+        </MaterialDescriptions.Provider>
+        </FigureInkBalance.Provider></FigureBalance.Provider>
+        </NotationNavigation.Provider>
       </main>
 
       {/* Personal settings panel */}

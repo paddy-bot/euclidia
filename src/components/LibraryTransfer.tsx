@@ -1,3 +1,4 @@
+import { approvePlayerRuneImports, browserLibraryStorage, isPermanentLibrary, writeSavedLibraries, RUNE_STORAGE_KEY } from "../engine/runeRegistryClient";
 ﻿import { useRef, useState, type ReactNode, type ChangeEvent } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import {
@@ -17,7 +18,7 @@ type Props = {
   onImport: () => void;
 };
 
-const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells", books: "Spellbooks" };
+const labels = { runes: "Runes", sigils: "Sigils", spells: "Spells", books: "Books" };
 
 export default function LibraryTransfer({ heading, headingAction, kind, scope, combined = false, importOnly = false, bookId, canExport = true, onImport }: Props) {
   const input = useRef<HTMLInputElement>(null);
@@ -36,7 +37,7 @@ export default function LibraryTransfer({ heading, headingAction, kind, scope, c
     setMessage("");
     setError("");
     try {
-      const library = exportLibrary(localStorage, selection, scope, bookId);
+      const library = exportLibrary(browserLibraryStorage, selection, scope, bookId);
       const blob = new Blob([JSON.stringify(library, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -64,9 +65,9 @@ export default function LibraryTransfer({ heading, headingAction, kind, scope, c
       }
       let plan;
       try {
-        plan = planLibraryImport(localStorage, library, scope);
+        plan = planLibraryImport(browserLibraryStorage, scope === "player" && library.runes.length ? { ...library, runes: await approvePlayerRuneImports(library.runes) } : library, scope);
       } catch (cause) {
-        const update = kind === "spells" && scope !== "player" ? planSpellDescriptionUpdate(localStorage, library) : undefined;
+        const update = kind === "spells" && scope !== "player" ? planSpellDescriptionUpdate(browserLibraryStorage, library) : undefined;
         if (!update) throw cause;
         setDescriptionUpdate(update);
         return;
@@ -80,21 +81,40 @@ export default function LibraryTransfer({ heading, headingAction, kind, scope, c
     finally { setReading(false); }
   }
 
-  function merge() {
+  async function merge() {
     if (!pending) return;
     setPending(null);
     try {
-      applyLibraryImport(localStorage, pending);
+      const runeChange = pending.changes.find(change => change.key === RUNE_STORAGE_KEY);
+      const permanentChanges = pending.changes.filter(change => isPermanentLibrary(change.key));
+      const localChanges = pending.changes.filter(change => change.key !== RUNE_STORAGE_KEY && !isPermanentLibrary(change.key));
+      if ([...pending.snapshots].some(([key, value]) => browserLibraryStorage.getItem(key) !== value)) {
+        throw new Error("A library changed after the preview. Select the file again to review the merge.");
+      }
+      applyLibraryImport(browserLibraryStorage, { ...pending, changes: localChanges });
+      try {
+        await writeSavedLibraries(permanentChanges, runeChange ? JSON.parse(runeChange.after) : undefined);
+      } catch (cause) {
+        for (const change of localChanges.reverse()) {
+          if (browserLibraryStorage.getItem(change.key) !== change.after) continue;
+          if (change.before === null) browserLibraryStorage.removeItem(change.key);
+          else browserLibraryStorage.setItem(change.key, change.before);
+        }
+        throw cause;
+      }
       onImport();
       setMessage(pending.summary.map(row => `${row.label}: ${row.added} added, ${row.identical} already present.${row.updated ? ` ${row.updated} updated.` : ""}`).join(" "));
     } catch (cause) { reportError(cause); }
   }
 
-  function updateDescriptions() {
+  async function updateDescriptions() {
     if (!descriptionUpdate) return;
     setDescriptionUpdate(undefined);
     try {
-      applyLibraryImport(localStorage, descriptionUpdate);
+      if ([...descriptionUpdate.snapshots].some(([key, value]) => browserLibraryStorage.getItem(key) !== value)) {
+        throw new Error("The spell library changed. Select the file again to review the update.");
+      }
+      await writeSavedLibraries(descriptionUpdate.changes);
       onImport();
       setMessage(`${descriptionUpdate.descriptions.length} spell descriptions updated.`);
     } catch (cause) { reportError(cause); }

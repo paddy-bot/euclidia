@@ -1,0 +1,1476 @@
+{
+  "format": "euclidia-magical-library",
+  "schemaVersion": 1,
+  "coordinateSystem": "polar",
+  "kind": "runes",
+  "runes": [
+    {
+      "id": "3942c0ee-d384-4bcf-9797-01b16b3fe5bc",
+      "name": "Entropy",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ]
+      ],
+      "description": "Governs entropy and the transfer of thermal energy, allowing the temperature and physical state of substances to be altered. Its manifestations include heating, cooling, combustion, and changes in material state.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "heat",
+      "magicalFamily": "Power",
+      "glowColor": "#DE7035",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "d1987913-20bc-4905-a0c9-e91459663d00",
+      "name": "Water",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
+      ],
+      "description": "Governs the creation and manipulation of water, allowing control over its quantity, concentration, and distribution.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "water",
+      "magicalFamily": "Creation",
+      "glowColor": "#428FD3",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "ae8fd01f-7074-436b-af28-3cee94ad99c7",
+      "name": "Matter",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ]
+      ],
+      "description": "Creates or removes solid matter. Signed Energy determines the quantity of matter. Spread determines the material identity and its distribution while preserving the total quantity.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "matter",
+      "magicalFamily": "Creation",
+      "glowColor": "#C4AE5D",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "8c9af44d-7a91-49ab-9bcd-52f9daf35f55",
+      "name": "Air",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ]
+      ],
+      "description": "Governs the movement of air, allowing the generation and manipulation of airflow, wind, and atmospheric currents.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "air",
+      "magicalFamily": "Creation",
+      "glowColor": "#78B99A",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "9148bb80-0247-43ba-b890-5955fb21e2f7",
+      "name": "Ward",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
+      ],
+      "description": "Governs magical protection. Its manifestations may provide mental defenses, personal protection, or extended protective barriers according to Spread.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "ward",
+      "magicalFamily": "Protection",
+      "glowColor": "#B0B8C9",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "8786e4ba-3da1-4e8b-b3fd-f600a5122b8f",
+      "name": "Psychic",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
+      ],
+      "description": "Governs magical influence upon the mind, allowing manifestations of psychic energy to affect mental faculties and perception.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "psychic",
+      "magicalFamily": "Power",
+      "glowColor": "#AC7FD1",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "553e0d58-8f0d-4b88-8837-f5ad77a38c91",
+      "name": "Amplify",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 1.0078387458
+          },
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          }
+        ],
+        [
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": 0.3447011523,
+            "y": 0.9470586324
+          }
+        ],
+        [
+          {
+            "x": 0.3447011523,
+            "y": 0.9470586324
+          },
+          {
+            "x": 0,
+            "y": 1.0078387458
+          }
+        ]
+      ],
+      "description": "Increases the fundamental strength or quantity of an elemental manifestation.",
+      "category": "Modifier",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "e8333739-5dae-418d-8dc3-cb989e9034d5",
+      "name": "Attenuate",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": 0,
+            "y": 1.0078387458
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1.0078387458
+          },
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          }
+        ],
+        [
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": -0.2527913001,
+            "y": 1.4336507043
+          }
+        ]
+      ],
+      "description": "Decreases the fundamental strength or quantity of an elemental manifestation. Certain elements may exhibit inverse properties when sufficiently attenuated.",
+      "category": "Modifier",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "5a9c79a5-ab99-413d-ab21-6c211e60d62f",
+      "name": "Condense",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": 0,
+            "y": 1.0078387458
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1.0078387458
+          },
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          }
+        ]
+      ],
+      "description": "Reduces the spatial extent of a manifestation, concentrating its magical energy within a smaller region and increasing its intensity.",
+      "category": "Modifier",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "2e5c8434-cdf7-4fbf-958a-78b71a60a63d",
+      "name": "Disperse",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 1.0078387458
+          },
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          }
+        ],
+        [
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": 0.3447011523,
+            "y": 0.9470586324
+          }
+        ]
+      ],
+      "description": "Increases the spatial extent of a manifestation, distributing its magical energy across a larger region and reducing its intensity.",
+      "category": "Modifier",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "c7164b30-664c-4b2d-9d92-bbf7d28bdc18",
+      "name": "Light",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ]
+      ],
+      "description": "Governs illumination and darkness, allowing the presence, intensity, and distribution of light to be altered.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "light",
+      "magicalFamily": "Influence",
+      "glowColor": "#DFC061",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "d632fb76-7acd-4c16-ad77-63a99cadf53b",
+      "name": "Force",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ]
+      ],
+      "description": "Imparts directed motion and pressure. Force can move a target or propel a linked manifestation, such as carrying a flame forward or driving water into a jet.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "elementId": "force",
+      "magicalFamily": "Power",
+      "glowColor": "#AAB8CF",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "ec26a31e-5c85-4d69-8d38-a10247d04edb",
+      "name": "Space",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ]
+      ],
+      "description": "The Primordial Rune of Space governs the geometry of existence, influencing the distance, position, and spatial relationships between manifestations. Through its application, the boundaries of physical space may be altered, connected, expanded, or contracted.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "elementId": "space",
+      "magicalFamily": "Influence",
+      "greatClass": "Primordial",
+      "intrinsicEnergy": -3,
+      "glowColor": "#6929C4"
+    },
+    {
+      "id": "a38a45e5-d873-4f7b-83c8-4199fad0b9f8",
+      "name": "Displacement",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": 0,
+            "y": 1.0078387458
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 1.0078387458
+          },
+          {
+            "x": 0.3447011523,
+            "y": 0.9470586324
+          }
+        ]
+      ],
+      "description": "Each rune adds 5 ft to the manifestation's origin offset or directed travel.",
+      "category": "Modifier",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "603c97a2-6f66-4bc5-b367-381e9ed3c2b4",
+      "name": "Displacement",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": -0.2527913001,
+            "y": 1.4336507043
+          }
+        ],
+        [
+          {
+            "x": -0.2527913001,
+            "y": 1.4336507043
+          },
+          {
+            "x": 0,
+            "y": 1.0078387458
+          }
+        ]
+      ],
+      "description": "Each rune adds 5 ft to the manifestation's origin offset or directed travel.",
+      "category": "Modifier",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Fundamental",
+      "intrinsicEnergy": 0
+    },
+    {
+      "id": "0fc9092c-9098-44f4-8c5f-95437a76daa9",
+      "name": "Life",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ]
+      ],
+      "description": "The Primordial Rune of Life governs the vitality of living beings and the processes that sustain them. Its influence may restore, strengthen, diminish, or disrupt the vital essence of a living creature.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "elementId": "life",
+      "magicalFamily": "Influence",
+      "greatClass": "Primordial",
+      "intrinsicEnergy": 3,
+      "glowColor": "#0E6521"
+    },
+    {
+      "id": "3d26502e-0ed6-4ba3-977a-0885072ad7ac",
+      "name": "Time",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ]
+      ],
+      "description": "The Primordial Rune of Time governs the passage of time and the progression of magical and natural processes. Through its application, the rate at which events unfold may be accelerated, diminished, or otherwise altered.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "elementId": "time",
+      "magicalFamily": "Influence",
+      "greatClass": "Primordial",
+      "intrinsicEnergy": 3,
+      "glowColor": "#FFC83D"
+    },
+    {
+      "id": "f24dff6f-d3e7-4193-b664-a700e94cd494",
+      "name": "Great Matter",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Matter, possessing greater intrinsic Energy. Governs the creation and removal of physical substances, whose material structure is determined by Spread.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Creation",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#D5BD65",
+      "elementId": "matter"
+    },
+    {
+      "id": "d1718a57-fcbd-42c0-8518-cd4fecd8f9c0",
+      "name": "Great Water",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Water, possessing greater intrinsic Energy. Governs the creation and removal of water, allowing greater quantities to be manifested with fewer modifiers.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Creation",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#489DE8",
+      "elementId": "water"
+    },
+    {
+      "id": "22a6496c-bc6e-4bf8-a7d3-6955a661e825",
+      "name": "Great Entropy",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Entropy, possessing greater intrinsic Energy. Allows more substantial entropic manipulation, including extreme heating, cooling, and transformations of material state.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Power",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#FA8848",
+      "elementId": "heat"
+    },
+    {
+      "id": "81fdd3e7-b52a-453f-a8c9-e594e10d58a9",
+      "name": "Great Air",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Air, possessing greater intrinsic Energy. Allows greater atmospheric quantities and more substantial changes in pressure.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Creation",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#94D9B7",
+      "elementId": "air"
+    },
+    {
+      "id": "27635a29-64dd-435e-ab4a-3a418b29c83f",
+      "name": "Great Force",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Force, possessing greater intrinsic Energy. Allows stronger applications of directed Force upon physical and magical manifestations.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Power",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#CBD9EF",
+      "elementId": "force"
+    },
+    {
+      "id": "cd71381f-2d8e-4d93-8d9d-a300c1809f5a",
+      "name": "Great Light",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Light, possessing greater intrinsic Energy. Allows more substantial manipulation of illumination and darkness.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Influence",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#FFE07D",
+      "elementId": "light"
+    },
+    {
+      "id": "b8f18432-60cd-48da-b947-543489039680",
+      "name": "Great Psychic",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": -0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0.4479283315
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Psychic, possessing greater intrinsic Energy. Allows more powerful manifestations of psychic energy and mental influence.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Power",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#CD9BF2",
+      "elementId": "psychic"
+    },
+    {
+      "id": "d76714f0-3fc2-4441-99c6-4e7ae30e93ad",
+      "name": "Great Ward",
+      "diameter": 5,
+      "strokes": [
+        [
+          {
+            "x": 0,
+            "y": 0.4479283315
+          },
+          {
+            "x": 0,
+            "y": 0
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          },
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": -0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0.3879173141,
+            "y": -0.2239641657
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": 0.3879173141,
+            "y": 0.2239641657
+          }
+        ],
+        [
+          {
+            "x": 0,
+            "y": -0.4479283315
+          },
+          {
+            "x": -0.3879173141,
+            "y": 0.2239641657
+          }
+        ]
+      ],
+      "description": "An enhanced form of the Fundamental Rune of Ward, possessing greater intrinsic Energy. Allows stronger mental defenses, personal protection, and extended protective manifestations.",
+      "category": "Element",
+      "orientation": "Independent",
+      "temporalIndex": 0,
+      "active": true,
+      "tier": "Great",
+      "magicalFamily": "Protection",
+      "greatClass": "Enhanced",
+      "intrinsicEnergy": 2,
+      "glowColor": "#D0D8E9",
+      "elementId": "ward"
+    }
+  ]
+}

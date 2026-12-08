@@ -1,7 +1,4 @@
-import type { ElementConstants } from "../engine/elementalLaws";
-import type { Rune } from "../engine/runes";
 import { useRef, useState } from "react";
-import { ElementScaleGuide } from "./CalculationTables";
 import CastingCircleGuide from "./CastingCircleGuide";
 import SpellInteractionGuide from "./SpellInteractionGuide";
 
@@ -29,19 +26,19 @@ const guides = {
     title: "Track your character",
     steps: [
       "Enter your starting Health and use Take Damage or Heal when your GM resolves an effect.",
-      "A cast spends ink and consumes one prepared spell. Practice and preparation are free. Refill ink when your GM calls for it.",
-      "Lasting spells you cast appear under Active Spells. Add effects from other casters there and end each effect when it expires.",
+      "A cast uses the selected inscription material. A prepared cast consumes one copy, and a GM-issued copy is exempt from material costs. Practice and preparation are free.",
+      "Casting and lasting manifestations appear in Active Magic. Use the local testing clock to advance countdowns and Manual Spell Notes to record other effects.",
       "Use Inventory and Character Notes to keep your own records. Recent Casts shows your last spells and their ink costs.",
     ],
   },
 } as const;
 
-export default function CastingCircleHelp({ topic = "circle", runes = [], elementConstants }: { topic?: keyof typeof guides; runes?: readonly Rune[]; elementConstants?: ElementConstants }) {
+export default function CastingCircleHelp({ topic = "circle" }: { topic?: keyof typeof guides }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const [page, setPage] = useState<"circle" | "interactions" | "scales" | "symmetry">("circle");
+  const [page, setPage] = useState<"circle" | "interactions">("circle");
   const guide = guides[topic];
-  const hasPages = topic === "spell" || topic === "sigil";
+  const hasPages = topic === "spell";
 
   return <>
     <button type="button" className="casting-help-button" aria-label={topic === "circle" ? "Casting circle guide" : guide.title} aria-haspopup="dialog"
@@ -59,34 +56,10 @@ export default function CastingCircleHelp({ topic = "circle", runes = [], elemen
         </details>}
       </section> : hasPages ? <>
         <nav className="spell-help-pages" aria-label="Help pages">
-          <button type="button" aria-pressed={page === "circle"} onClick={() => setPage("circle")}>{topic === "sigil" ? "Drawing Sigils" : "Casting Circle"}</button>
+          <button type="button" aria-pressed={page === "circle"} onClick={() => setPage("circle")}>Casting Circle</button>
           {topic === "spell" && <button type="button" aria-pressed={page === "interactions"} onClick={() => setPage("interactions")}>Interactions</button>}
-          {topic === "sigil" && <button type="button" aria-pressed={page === "scales"} onClick={() => setPage("scales")}>Element Scales</button>}
-          {topic === "sigil" && <button type="button" aria-pressed={page === "symmetry"} onClick={() => setPage("symmetry")}>Ink Calculations</button>}
         </nav>
-        {page === "circle" ? (topic === "sigil" ? <section className="short-help-content">
-          <h2>{guides.sigil.title}</h2>
-          <ol>{guides.sigil.steps.map(step => <li key={step}>{step}</li>)}</ol>
-        </section> : <CastingCircleGuide />) : page === "interactions" ? <SpellInteractionGuide />
-          : page === "symmetry" ? <section className="short-help-content">
-            <h2>Ink Calculations</h2>
-            <p>For each recognized modifier stroke segment <var>i</var>, <var>w</var><sub>i</sub> is its ink cost and <var>r</var><sub>i</sub> is its midpoint measured from the sigil’s center. The product <var>w</var><sub>i</sub><var>r</var><sub>i</sub> is the segment’s weighted contribution to the sigil’s balance.</p>
-            <p><strong>Balance</strong> = 1 − ‖Σ <var>w</var><sub>i</sub><var>r</var><sub>i</sub>‖ / Σ <var>w</var><sub>i</sub>‖<var>r</var><sub>i</sub>‖</p>
-            <p><strong>Overlap</strong> = max(matching ink after rotation or reflection) / total modifier ink</p>
-            <p><strong>Symmetry Score</strong> = 0.75 × Balance + 0.25 × Overlap</p>
-            <p>The score ranges from 0 to 1. With no recognized modifier ink, the score is 0.</p>
-            <p><strong>Total Ink</strong> = (1 − ink discount) × (9 + 18 + Brush Strokes)</p>
-            <details>
-              <summary>Ink discounts by score</summary>
-              <table className="calculation-table">
-                <thead><tr><th scope="col">Score</th><th scope="col">Discount</th></tr></thead>
-                <tbody>{[0, 0, 0, 0, 2, 5, 8, 11, 14, 17, 20].map((discount, index) =>
-                  <tr key={index}><td>{(index / 10).toFixed(2)}</td><td>{discount}%</td></tr>
-                )}</tbody>
-              </table>
-              <p>The full 20% discount requires both Balance and Overlap to reach 95%.</p>
-            </details>
-          </section> : <ElementScaleGuide runes={runes} elementConstants={elementConstants} />}
+        {page === "circle" ? <CastingCircleGuide /> : <SpellInteractionGuide />}
       </> : <CastingCircleGuide />)}
     </dialog>
   </>;
