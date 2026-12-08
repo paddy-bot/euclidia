@@ -51,7 +51,7 @@ A spell may contain multiple independent manifestations or a single interconnect
 
 ## 3. Fundamental Elements
 
-There are eight fundamental elements.
+The ten fundamental elements and their mathematical families are listed in [Magical Laws §2](MAGICAL_LAWS.md#2-rune-families-and-knowledge-tiers).
 
 ### Heat
 
@@ -77,17 +77,13 @@ Heat is a signed quantity. Positive and negative thermal effects may oppose one 
 
 Fire and cold are manifestations of Heat rather than independent elements.
 
-Fire begins at intensity 5 and Intense Fire begins at 32. Cold mirrors those thresholds, with Freezing at ?5 and Frigid at ?32. Five Amplify reach Fire at neutral spread. Six Amplify and six Condense give 6 Energy multiplied by six, reaching 36 Intensity. Combining matching Heat sigils adds both Energy and Spread before applying the threshold.
+Fire begins at Intensity 5. See [Magical Laws §8](MAGICAL_LAWS.md#8-eighth-law--descriptors-and-power) for the signed thermal thresholds and Power scaling.
 
 ### Water
 
 Governs the creation and manipulation of water.
 
-Water uses the shared signed Energy rule. Water volume in gallons equals Energy magnitude squared times Water's output constant (k) in Game Settings. The sign of Energy determines whether those gallons are created or removed. The default k is 1. Water alone deals no damage. When Force drives a water jet, Force intensity determines its bludgeoning Power.
-
-At the default k, one net Attenuate removes up to 1 gallon of available moisture, a bare sigil creates no water, and six net Amplify creates 36 gallons. Spread preserves volume. At Spread 0, Water covers the origin hex. Each positive Spread adds one ring. Negative Spread reduces coverage to a single target, reached by touch at zero displacement. For a hex footprint, Water Intensity is signed gallons divided by the affected hex count. A targeted Water effect uses signed gallons as its reference Intensity and Condense multiplies that Intensity by the Condense magnitude. Six net Disperse distributes 36 gallons over 127 hexes for about 0.283 gallons per hex. Drying has no standalone damage rule. Water-producing interactions such as fog and jets require positive Water.
-
-The Lab shows Water volume and hex coverage. Positive volume is labeled Create Water, negative volume is labeled Destroy Water, and zero volume is labeled No Water Effect. Concentration remains available internally for interactions independently of temperature and phase.
+Water volume is measured in gallons. See [Magical Laws §§5–6](MAGICAL_LAWS.md#5-fourth-and-fifth-laws--creation-and-concentration) for the confirmed Creation output and footprint rules and the actual-cell concentration and pending point and subhex conventions. The Lab shows signed volume as creation or removal and displays hex coverage. Water on its own has no damage Power. Force can supply bludgeoning Power to a water jet. Fog and jets require positive Water.
 
 Water may interact with other elements to produce ice, steam, mist, fog, mud, and other manifestations. The thermal ratio is cumulative net Heat divided by gallons of water. Cooling reaches Chilled Water at -0.5, Ice at -1, and Deep Freeze at -8. Heating reaches Boiling Water at +5 and Superheated Steam at +8.
 
@@ -97,11 +93,7 @@ Governs the creation and density of solid physical substances.
 
 Matter replaces the former Earth element.
 
-Matter supplies corporeal substance. Mass equals the square of the magnitude of Energy multiplied by the output constant, measured in pounds. Positive Energy creates Matter, negative Energy destroys up to that mass of available solid matter, and zero Energy has no effect.
-
-Air, Water, and Matter are material elements. They use the same signed quadratic output and hex footprint rules. Air and Water report volume, and Matter reports mass. These elements have no standalone damage Power. Force supplies impact Power when it propels the material. Heat and Psychic can deal damage directly under their own rules. Ward uses Defensive Power.
-
-Mass and volume determine material density. Matter uses the Water footprint: Spread 0 covers the origin hex, each positive Spread adds one ring, and negative Spread targets by touch at zero displacement. Pooled Matter at the same origin combines mass and uses the largest overlapping footprint.
+Matter supplies corporeal substance measured in pounds. Air, Water, and Matter share the Creation rules in [Magical Laws §§5–6](MAGICAL_LAWS.md#5-fourth-and-fifth-laws--creation-and-concentration). Creation has no standalone damage Power. Force can supply impact Power when it propels material. Matter pooling and the currently implemented impact-density model are pending review.
 
 Possible manifestations range from lightweight substances to extremely dense metallic materials.
 
@@ -113,7 +105,7 @@ The relationship between mass, density, and volume is:
 
 Mass = Density × Volume
 
-The material body has a 1-cubic-foot reference volume. Net Condense divides that volume by one plus the net Condense count. With neutral spread or net Disperse, multiply the reference volume by the cube of the relative extent. Divide mass by material volume to get density. This body volume also applies to Point projectiles, whose casting footprint has no modeled volume.
+The current legacy impact model gives the material body a 1-cubic-foot reference volume. Net Condense divides that volume by one plus the net Condense count. With neutral spread or net Disperse, multiply the reference volume by the cube of the relative extent. Divide mass by material volume to get density. This body volume also applies to Point projectiles, whose casting footprint has no modeled volume.
 
 For Force acting on Matter at Force intensity 4 or higher, multiply Force intensity by 2 times density divided by (density plus 1 lb/ft³). Neutral density gives a multiplier of 1. Round the multiplier up to the next 0.05, with a maximum of 2, before calculating Power. This does not modify Displacement, the spread of the casting footprint, or other elemental interaction ratios.
 
@@ -123,7 +115,7 @@ Matter may eventually combine with Water and Light to produce plant-related mani
 
 Governs airflow and wind.
 
-Air output is measured in cubic feet. Positive Energy creates air and negative Energy removes up to that volume of existing air, potentially leaving a vacuum. A vacuum has no standalone damage rule. Spread changes coverage while preserving volume.
+Air output is measured in cubic feet at a reference condition. See [Magical Laws §5](MAGICAL_LAWS.md#5-fourth-and-fifth-laws--creation-and-concentration) for Creation and concentration. Air removal may leave a vacuum. A vacuum has no standalone damage rule.
 
 Possible manifestations include:
 
@@ -162,7 +154,7 @@ Governs barriers and interception. Ward Power equals positive Energy. Spread 0 c
 
 ### Psychic
 
-Standalone Psychic uses the same signed Intensity formula and damage threshold as Heat. At a magnitude of 5 or more, either sign deals psychic damage equal to the Intensity magnitude, rounded for displayed Power.
+Standalone Psychic uses shared signed Intensity and its current direct damage threshold. At a magnitude of 5 or more, either sign deals psychic damage equal to the Intensity magnitude, rounded for displayed Power.
 
 Governs mental and perceptual manifestations.
 
@@ -244,46 +236,17 @@ Force applied to another sigil may convert displacement into directed movement.
 
 ## 5. Mathematical Laws
 
-### Energy, Area of Effect, and Intensity
-
-Energy, Area of Effect, and Intensity are the three fundamental quantities for most elements. Heat is the reference element for this model.
-
-- **Energy**: The elemental rune identifies the element and starts at 0 Energy. Each Amplify adds 1 and each Attenuate subtracts 1. One of each cancels to 0. Signed elements preserve the sign to distinguish effects such as heating and cooling. Positive-only elements stop at zero. Affinity multiplies Energy where applicable.
-- **Spread**: The signed modifier count, Disperse minus Condense. It controls the spatial footprint independently of Energy.
-- **Area of Effect**: The number of hexes covered. At zero or negative Spread, the readout shows 0 hexes and the default origin is the caster. For positive Spread, let `r = Spread − 1`. Coverage is `1 + 3r(r + 1)` hexes, starting at 1, 7, and 19 for one, two, and three net Disperse. A footprint can exist at zero Energy and has zero Intensity. Ward, Air, Water, and Matter start the same hex sequence at Spread 0.
-- **Range**: The distance from the caster to the effect's origin, set by Displacement.
-- **Intensity**: The amount of Energy distributed over the affected area. At the same Energy, a one-Disperse effect is more intense than a two-Disperse effect. The modifier count determines the change in Intensity independently of how many hexes the footprint occupies.
-- **Combined sigils**: When sigils combine into one coherent manifestation, add their signed Energy and Spread before calculating the combined Intensity. Independent manifestations retain their own Energy, area, and Intensity. Pooling applies to connected sigils of the same element and origin in one stage. Mixed elements continue to use their interaction rules.
-
-### Intensity formula
-
-Let `S = Disperse minus Condense`. At neutral Spread, Intensity equals Energy. At negative Spread, multiply Energy by `|S|`. At positive Spread, divide the magnitude of Energy by `S`, subtract 1, floor the result at zero, and restore the original sign. This keeps zero Energy at zero Intensity and preserves the direction of signed effects.
-
-For example, 6 Energy at Spread -6 gives Intensity 36, and at Spread +6 gives Intensity 0. Three Energy at Spread +2 gives Intensity 0.5 across seven hexes and rounds to 1 Power. Two compatible sigils with 3 Energy and +1 Spread each combine into 6 Energy and +2 Spread, for Intensity 2. Their hex footprints contribute one hex each.
-
-The element constant in Game Settings converts Energy to elemental output for elements with a configurable output conversion. Air, Water, and Matter square Energy magnitude before applying their output constant. Compatible connected material sigils add signed Energy before converting to volume or mass and use the largest overlapping footprint. Affinity applies to Energy before calculating Intensity and output where affinity is supported. Aperture constrains the arrangement of affected hexes in a casting preview.
-
-### Power
-
-Power is the primary gameplay-facing measurement of magical effectiveness.
-
-Power is derived from the relevant elemental manifestation and its intensity or capacity.
-
-For elements that use the shared sigil Power rule, round the magnitude of signed Intensity to the nearest whole number. For example, Heat with −6 Energy and −6 Spread has −36 Intensity and 36 Cold Power. A resolved spell's offensive or defensive Power follows its combat rules.
-
-Power should be displayed using practical gameplay values, while the engine retains mathematical precision.
-
-Use tabletop spell examples as inspiration and derive Power from Euclidia?s magical laws.
+See [Magical Laws](MAGICAL_LAWS.md) for signed Energy and Spread, piecewise Intensity, Creation, hex coverage, aperture conservation, and Power. Range is the distance from the caster to the effect origin and is set by Displacement. The specification records pending decisions on affinity, pooling, and gameplay rounding. The historical [Phase 0 inventory](MATH_PHASE_0.md) records the pre-consolidation runtime differences. Recognition preserves drawing geometry. Structural diagnostics report per-type and total excess above six without blocking an otherwise valid cast.
 
 ### Standalone sigil review
 
 Review each element in Element Scales, Sigil Analysis, and the casting preview before calibrating its linked interactions. Use the same comparison cases for each element: a bare rune, one Amplify, one Attenuate, net Condense, net Disperse, and a changed `k`. Include a combined casting when the element supplies different output or combat values after linking.
 
-| Element | Implemented standalone rule |
+| Element | Standalone review reference |
 |---|---|
-| Heat | Signed Intensity determines the descriptor. Sigil Power is rounded Intensity magnitude. Fire and Cold damage start at absolute Intensity 5. |
-| Water | Volume is `abs(Energy)² × k`, with a default `k` of 1. Positive Energy creates water and negative Energy destroys up to that volume. Spread changes coverage while preserving gallons. Water alone has no damage Power. Force-driven jets use Force Intensity for damage. |
-| Ward | Power is `max(0, Energy)`. Each direction after the first costs one-sixth of original Power. Round defense to the nearest whole number and show covered hex faces. |
+| Heat | Signed Intensity determines the descriptor. See [Magical Laws §8](MAGICAL_LAWS.md#8-eighth-law--descriptors-and-power) for signed thermal thresholds and Power scaling. |
+| Water | See [Magical Laws §5](MAGICAL_LAWS.md#5-fourth-and-fifth-laws--creation-and-concentration) for signed gallons. Water alone has no damage Power. Force-driven jets use Force Intensity for damage. |
+| Ward | Positive Energy supplies base defense. Apply the aperture concentration coefficient and round the result. |
 
 The remaining standalone reviews cover Matter, Air, Light, Force, Psychic, Void, and Vitality. For each one, settle the output and units, the role of Spread, the meaning of negative Energy if supported, and whether the sigil itself deals damage or supplies an effect for another element to use. Record the resulting rule in the element's section of this document.
 
@@ -413,6 +376,8 @@ Connections must not be automatically reversed according to energy magnitude.
 Spell manifestations use a hex grid. The casting inscription retains its circular frame and its temporal and aperture lenses. Older inscriptions retain their stored family value for recognition and transfer, and both legacy families use the same hex preview.
 
 ### Aperture
+
+[Magical Laws §7](MAGICAL_LAWS.md#7-seventh-law--aperture-conservation) defines area conservation and records the proposed radius-conserving option. The following describes the current preview.
 
 The aperture lens selects the coverage in 30-degree steps. At 0?, the effect is centered on its origin. Disperse determines whether it covers surrounding hexes. From 30? through 330?, the preview fills the affected hex count starting with the closest hexes inside the aperture. At 360?, the preview includes all hexes within reach. Wards use their hex footprint to set the outer boundary. The diagram traces a continuous share of the exterior boundary, beginning forward and continuing clockwise. Each covered direction takes one-sixth of the perimeter. Only a full aperture covers all six directions. The Manifestation diagram stays visible at zero Spread and marks nonzero aperture around the effect's origin, including point effects.
 
@@ -654,7 +619,7 @@ Protective manifestations possess defensive capacity.
 
 Ward provides general-purpose magical defense. Linking Psychic to a Ward gives it mental protective properties.
 
-Ward Power is positive Ward Energy after affinity. Zero aperture covers zero directions and retains full Power. The first 60 degrees cover one direction at full Power. Each additional 60-degree band covers another direction and subtracts one-sixth of the original Power. Round Defensive Power to the nearest whole number, with halves rounding up. For 9 Ward Power and two covered directions, subtract 9/6 to get 7.5, which rounds to 8. At 360 degrees all six directions are covered. A condensed single-target Ward at zero aperture and zero displacement is a Mental Ward on the caster. A directional Ward must intercept the incoming manifestation.
+Ward starts with positive Energy after affinity. Multiply by the aperture concentration coefficient and round the result to the nearest whole number. The current runtime uses coefficient 1 for area conservation and increases the coefficient when radius conservation covers fewer hexes. Further changes to Ward combat require a separate review. Directions determine interception geometry. A condensed single-target Ward at zero aperture and zero displacement is a Mental Ward on the caster. A directional Ward must intercept the incoming manifestation.
 
 ### Countermagic
 

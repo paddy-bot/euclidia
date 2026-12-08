@@ -15,7 +15,7 @@ const interactions = [
   ["Force → Matter", "Moving material or a projectile.", "Matter supplies mass and density. At Force Intensity 4 or higher, Force supplies bludgeoning Power and Matter density scales it up to 2×."],
   ["Force → Air", "Gust, pressure wave, or shockwave.", "Thunder Power starts at Force intensity 3. Shockwave starts at 8."],
   ["Force → Light", "Directed light or a focused beam.", "Force intensity 4 can produce radiant Power, limited by Light intensity."],
-  ["Heat, Water, Matter, Air, or Light + Ward", "Thermal, Water, reinforced, Wind, or Optical Ward.", "Ward keeps full Power at zero or one direction. Each additional direction subtracts one-sixth of the original Power. A full enclosure requires 360°."],
+  ["Heat, Water, Matter, Air, or Light + Ward", "Thermal, Water, reinforced, Wind, or Optical Ward.", "Ward uses positive Energy. Radius conservation increases defense when coverage occupies fewer hexes. A full enclosure requires 360°."],
   ["Psychic + Ward", "Mental ward.", "The Ward’s Power reduces intercepted mental effects."],
   ["Light, Air, or Matter + Psychic", "Visual, auditory, or tactile illusion.", "The element supplies the kind of sensation. These combinations give no automatic damage."],
   ["Water + Psychic", "Illusory moisture or immersion.", "Water intensity 3 starts the sensation of immersion."],

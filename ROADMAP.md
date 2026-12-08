@@ -159,9 +159,9 @@ The fundamental magical laws should be stable before a large official spell libr
 
 Review one element at a time. Compare Element Scales, Sigil Analysis, and the casting preview using a bare rune, one Amplify, one Attenuate, Condense, Disperse, and a changed output constant. Record the math and units in [DESIGN.md](DESIGN.md#standalone-sigil-review), then check representative linked spells. Implementation of a standalone rule and encounter playtesting are separate milestones.
 
-- [x] Heat uses signed Intensity for its descriptors and rounded Intensity magnitude for sigil Power. Keep Fire and Cold damage thresholds explicit.
-- [x] Water shows volume in gallons created or destroyed. Volume is `abs(Energy)² × k` (default `k = 1`). Spread changes coverage. Force Intensity supplies jet damage.
-- [x] Ward Power equals positive Energy. Neutral Spread covers one hex, net Disperse adds rings, and net Condense makes it single-target. At zero aperture and zero displacement, a single-target Ward becomes a Mental Ward. Each direction after the first costs one-sixth of original Power. Round the final defense to the nearest whole number.
+- [x] Heat uses signed adjusted Intensity. Thermal Power starts at magnitude 5 and doubles at magnitude 30.
+- [x] Water uses signed linear gallons. A completely unmodified Fundamental Water rune produces one gallon. Creation alone has no damage, and Force Intensity supplies jet damage.
+- [ ] Review Ward defensive intensity, aperture concentration, and directional interception before further combat changes. Preserve Mental Ward.
 - [ ] Matter — playtest mass, material volume, and density bands. Matter supplies the projectile and Force supplies impact Power starting at Force Intensity 4.
 - [ ] Air — playtest cubic feet created or removed and vacuum coverage. Review cross-element effects separately.
 - [ ] Light — verify lumens generated or suppressed and the thresholds for blinding or obscuring.
@@ -200,7 +200,8 @@ Review one element at a time. Compare Element Scales, Sigil Analysis, and the ca
 
 - [ ] Verify radial manifestation calculations.
 - [ ] Verify rectilinear manifestation calculations.
-- [ ] Verify aperture behavior from 0° to 360°.
+- [x] Add shared area- and radius-conserving hex selection.
+- [ ] Approve the radius-conservation modifier name and drawing geometry. Review zero-aperture and mixed-mode behavior.
 - [ ] Verify beam geometry.
 - [ ] Verify cone and spherical-sector geometry.
 - [ ] Verify cube and prism geometry.
@@ -438,6 +439,10 @@ Priority: Before Brawl encounters
 ### Phase D — Stability and mishaps
 
 - [ ] Diagnose malformed and incomplete geometry independently of equilibrium.
+- [x] Show advisory saturation diagnostics with per-type and total excess. Preserve saved drawings, recognized counts, and casting eligibility for otherwise valid oversaturated sigils.
+- [ ] Confirm consequences of oversaturation in the mishap system.
+- [x] Support Fundamental and Great tier metadata and configurable Great intrinsic Energy.
+- [ ] Approve Great Rune drawing geometry and permanent intrinsic Energy values.
 - [ ] Propose thresholds and deterministic consequences before implementing destructive outcomes.
 - [ ] Obtain approval for failed or erased inscription costs, preparation limits, and timers.
 

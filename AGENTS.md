@@ -18,7 +18,8 @@ The application uses React, TypeScript, Vite, and a custom mathematical engine b
 - Keep mathematical logic separate from presentation.
 - Do not introduce new dependencies without a meaningful reason.
 - Do not implement speculative features without approval.
-- Treat DESIGN.md as the reference for intended game mechanics.
+- Treat MAGICAL_LAWS.md as the authority for confirmed mathematical rules. Use DESIGN.md for other intended game mechanics.
+- Obtain explicit approval before implementing proposed or unresolved mathematical rules.
 - Treat ROADMAP.md as planned functionality, not authorization to implement it.
 - Report discrepancies between documentation and existing implementation before resolving them.
 
@@ -41,7 +42,8 @@ Euclidia should feel like an elegant magical manuscript and practical arcane wor
 - Keep fixed rune recognition, symmetric casting layouts, and uniform arrowheads. Increase the available space by shrinking all placed sigils equally for a crowded layout. Geometry rendering must preserve arrows, stages, saved geometry, and existing mathematical laws.
 - Use the final stage's valid receiving sigils for the Manifestation footprint and colors. Use registered names and authored descriptions as library metadata. Keep color and geometry independent of a spell's name.
 - Extend descriptions from existing elemental outcomes and computed Power. Separate narrative interpretation from combat mechanics. Use D&D as inspiration for situations and effects while keeping Euclidia's Power, duration, range, and ink rules.
-- Use the elemental scaling rules in DESIGN.md, including signed quadratic output for Air, Water, and Matter. The polar grid determines modifier capacity. Keep constants configurable per element and use the existing shared area when pooling compatible Heat.
+- Follow the confirmed elemental scaling rules in MAGICAL_LAWS.md and the approved implementation phases in CODEX_HANDOFF.md. Preserve the polar grid and recognize all drawn modifiers. After recognition, report per-modifier and total excess above six. Oversaturation is advisory and saved drawings remain accessible for revision. Keep constants configurable per element and retain existing Heat pooling pending review.
+- Use Fundamental and Great tiers alongside Element/Modifier recognition. Creation uses signed linear quantities and a one-unit exception for completely unmodified Fundamental Creation. Heat doubles Power at adjusted magnitude 30. Review Ward separately before changing its combat behavior.
 - Use collapsed Calculations sections in the Lab for both players and GMs. Show the formulas directly in the Element Scales guide. Keep live calculations out of instant casting. Update the Lab's shared Interactions cheat sheet and DESIGN.md when an interaction or threshold changes.
 - The player Character sheet tracks Health, Ink, Inventory, and Active Spells. Instant casts spend ink. Prepared casts consume one copy and also spend ink unless the copy was issued by the GM. Practice uses unlimited ink.
 

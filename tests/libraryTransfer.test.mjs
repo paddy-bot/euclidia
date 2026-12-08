@@ -531,3 +531,11 @@ test("GM-issued copies are redeemable once, cast without ink, and cannot be dupl
   assert.equal(loadCastHistory(storage)[0].inkCost, 0);
   assert.equal(redeemPreparedGrant(storage, grant), 0);
 });
+
+test("Great Rune intrinsic energy round-trips with the original identity and geometry", () => {
+  const greatRune = { ...rune, tier: "Great", intrinsicEnergy: 2.5 };
+  const original = makeStore({ [RUNE_STORAGE_KEY]: [greatRune] });
+  const destination = makeStore();
+  applyLibraryImport(destination, planLibraryImport(destination, parsedExport(original, "all")));
+  assert.deepEqual(get(destination, RUNE_STORAGE_KEY), [greatRune]);
+});

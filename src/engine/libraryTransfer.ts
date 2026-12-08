@@ -1,6 +1,6 @@
 import { previousLibraryFormat } from "../settings/storageMigration";
 import { inscriptionKey, MAX_CONNECTION_STAGE, type Inscription } from "./inscription";
-import { inferRuneCategory, RUNE_CATEGORIES, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
+import { inferRuneCategory, RUNE_CATEGORIES, RUNE_TIERS, ORIENTATION_MODES, RUNE_STORAGE_KEY, type Rune, type Stroke } from "./runes";
 import { SPELL_REGISTRY_KEY, type RegisteredSpell, type Rule } from "./spellRecognition";
 import { recognizeRunes } from "./recognition";
 
@@ -88,6 +88,8 @@ function rune(value: unknown, path: string): Rune {
     orientation: choice(r.orientation ?? "Sensitive", ORIENTATION_MODES, `${path}.orientation`),
     temporalIndex: indexed(r.temporalIndex ?? 0, `${path}.temporalIndex`),
     active: active(r.active ?? false, `${path}.active`),
+    ...(r.tier === undefined ? {} : { tier: choice(r.tier, RUNE_TIERS, `${path}.tier`) }),
+    ...(r.intrinsicEnergy === undefined ? {} : { intrinsicEnergy: number(r.intrinsicEnergy, `${path}.intrinsicEnergy`) }),
     ...(r.canGoNegative === undefined ? {} : { canGoNegative: active(r.canGoNegative, `${path}.canGoNegative`) }),
     ...(glowColor === undefined ? {} : { glowColor }),
   };

@@ -1,3 +1,4 @@
+import { saturationLabel } from "../engine/saturation";
 import MatrixOrnaments from "./MatrixOrnaments";
 import { hexPolygon, hexWidth, wardHexBoundary } from "../engine/hexGrid";
 import type { ElementConstants } from "../engine/elementalLaws";
@@ -323,7 +324,12 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    JSON.stringify({ parts: draft.parts, links: draft.links, family: draft.family, time: draft.time, angle: draft.angle });
  const registeredCircle = parts.length ? recognizeSpell(circleContext, circleInscription) : undefined;
  const projectileDescription = groups.length > 1 ? describeMatterProjectiles(circleContext) : undefined;
- const geometryIssue = effects.flatMap(effect => effect.warnings)[0];
+ const geometryIssue = effects.flatMap((effect, index) =>
+   effect.warnings.map(warning => `Sigil ${index + 1} (${parts[index].sigil.name}): ${warning}`)
+ ).join(" ");
+ const saturationIssues = effects.flatMap((effect, index) => effect.saturation.totalExcess > 0
+   ? [{ id: parts[index].id, message: `Sigil ${index + 1} (${parts[index].sigil.name}): ${saturationLabel(effect.saturation)}` }]
+   : []);
  const validCircle = !restriction && parts.length > 0 && !effects.some(effect => effect.warnings.length);
  const canRegisterCircle = import.meta.env.MODE !== "player" && scope !== "practice" &&
    !registeredEdit && !registeredCircle && validCircle;
@@ -418,7 +424,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
    setInstantError("");
    const issue = complexityIssue(circleInscription, limits);
    if (issue || effects.some(effect => effect.warnings.length)) {
-     setInstantError(issue ?? "Each sigil needs one valid elemental rune and valid strokes.");
+     setInstantError(issue ?? geometryIssue);
      return;
    }
    saving.current = true;
@@ -568,7 +574,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      if (usesDirectDamageFormulas) return <ElementScaleFormulas key={ids[0]} element={effect.element}
        net={effect.netAmplification} signed={effect.canGoNegative}
        energy={effect.sigilEnergy} spread={effect.spread} constant={effect.outputConstant}
-       affinity={effect.affinity} footprintHexCount={pooledEffect?.footprintHexCount} damagePower={power} />;
+       affinity={effect.affinity} intrinsicEnergy={effect.intrinsicEnergy} footprintHexCount={pooledEffect?.footprintHexCount} damagePower={power} />;
      const matter = effect.element === "matter" && effect.energy > 0 ? matterProperties(effect) : undefined;
      return <p key={ids[0]}>
        <strong>{pooledEffect ? "Combined manifestation" : sigilSummary}</strong><br />
@@ -578,9 +584,9 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
        {effect.element === "ward"
          ? <>Power = Positive Energy = {fmt(Math.max(0, effect.sigilEnergy))}</>
          : effect.element === "water"
-         ? <>Water volume = |Energy|&sup2; &times; k = {fmt(Math.abs(effect.sigilEnergy))}&sup2; &times; {fmt(effect.outputConstant)} = {elementalOutput(effect)}</>
-         : effect.element === "air" ? <>Volume = |Energy|&sup2; &times; k = {airAmountLabel(effect.energy)}<br />Effect = {airNature(effect.energy)}</>
-         : effect.element === "matter" ? <>Mass = |Energy|&sup2; &times; k = {matterMassLabel(effect.energy)}<br />
+         ? <>Water volume = {elementalOutput(effect)}</>
+         : effect.element === "air" ? <>Volume = {airAmountLabel(effect.energy)}<br />Effect = {airNature(effect.energy)}</>
+         : effect.element === "matter" ? <>Mass = {matterMassLabel(effect.energy)}<br />
            Effect = {matterEffect(effect.energy)}
            {matter && <><br />Density = {fmt(matter.mass)} lb &divide; {fmt(matter.volume)} ft&sup3; = {fmt(matter.density)} lb/ft&sup3;</>}</>
          : <>Intensity = {fmt(effect.intensity)}<br />
@@ -593,8 +599,8 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
      Range = {range}
    </p>}
    {combat.wardPower > 0 && <p>
-     Defensive Power = Round(Power − extra directions × Power/6)<br />
-     Round({fmt(combat.wardPower)} − {Math.max(0, combat.wardDirections - 1)} × {fmt(combat.wardPower)}/6) = {fmt(combat.defense)}
+     Defensive Power = Round(adjusted Ward intensity)<br />
+     Round({fmt(combat.wardIntensity)}) = {fmt(combat.defense)}
    </p>}
    {!usesDirectDamageFormulas && power > 0 && <p>Power = max(1, Round({fmt(rawPower)})) = {power}</p>}
  </div></details></div>})}</>;
@@ -766,6 +772,7 @@ export default function SpellWorkshop({scope="practice",allowPreparation=false,a
  {!parts.length?<p>Add a sigil to begin.</p>:<>{preview}</>}
  <div className="preparation-footer">
  {(restriction || geometryIssue) && <p role="alert">{restriction || geometryIssue} Edit the inscription to use it.</p>}
+ {!compactCasting && saturationIssues.map(issue => <p key={issue.id} role="status">{issue.message}</p>)}
  {canPrepare && preparationName === null && <button type="button" disabled={preparing} onClick={() => {
    setPreparationNotes("");
    setPreparationName(registeredCircle?.name ?? "");

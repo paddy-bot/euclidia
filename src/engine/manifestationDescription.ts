@@ -4,7 +4,7 @@ import { connectedGroups, interpret } from "./interpretation";
 import { airVolumeLabel, fmt, matterMassLabel, matterProperties } from "./elementalLaws";
 import { combatProfile } from "./combat";
 import type { PatternContext } from "./spellPatterns";
-import { pooledManifestation } from "./spellGeometry";
+import { creationConcentration, pooledManifestation, thermalManifestation } from "./spellGeometry";
 
 const wardWords = {
   physical: { subject: "A magical barrier", incoming: "attacks" },
@@ -328,6 +328,14 @@ export function resolveManifestation(context: PatternContext) {
   const water = resolveWaterInteractions(context);
   const combat = combatProfile(context, undefined, water);
   const pooled = pooledManifestation(context.effects, context.ids, context.links);
+  const describeEffect = (effect: PatternContext["effects"][number]) => {
+    if (effect.element === "heat") {
+      const { intensity, nature } = thermalManifestation(effect, context.angle, context.apertureConservation);
+      return { ...effect, intensity, nature };
+    }
+    return creationConcentration(effect, context.angle, context.apertureConservation);
+  };
+  const projected = { ...context, effects: context.effects.map(describeEffect) };
   const refractingSigils = new Set(water.flatMap(event =>
     event.kind === "refract" && event.frozen ? [event.source] : []));
   const waterStates = new Map<string, string>();
@@ -345,8 +353,8 @@ export function resolveManifestation(context: PatternContext) {
     refractingSigils,
     propelledWater: new Set(water.flatMap(event => event.kind === "propel" ? [event.target] : [])),
     description: pooled
-      ? describeManifestation({ ...context, effects: [pooled], ids: [context.ids[0]], links: [] }, combat, [])
-      : describeManifestation(context, combat, water),
-    stages: describeManifestationStages(context, combat, water),
+      ? describeManifestation({ ...context, effects: [describeEffect(pooled)], ids: [context.ids[0]], links: [] }, combat, [])
+      : describeManifestation(projected, combat, water),
+    stages: describeManifestationStages(projected, combat, water),
   };
 }

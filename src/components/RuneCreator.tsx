@@ -157,6 +157,7 @@ export default function RuneCreator({
   const [name, setName] = useState("");
   const [glowColor, setGlowColor] = useState<string | undefined>(undefined);
   const [negativeOverride, setNegativeOverride] = useState<boolean>();
+  const [intrinsicEnergy, setIntrinsicEnergy] = useState<number>();
   const canGoNegative = runeCanGoNegative({ name, canGoNegative: negativeOverride });
   const [description, setDescription] = useState("");
 
@@ -209,6 +210,7 @@ export default function RuneCreator({
         description !== existingRune.description ||
         category !== existingRune.category ||
         (category === "Element" && canGoNegative !== runeCanGoNegative(existingRune)) ||
+        (existingRune.tier === "Great" && intrinsicEnergy !== existingRune.intrinsicEnergy) ||
         temporalIndex !== existingRune.temporalIndex ||
         JSON.stringify(strokes) !==
           JSON.stringify(existingRune.strokes)
@@ -275,6 +277,7 @@ export default function RuneCreator({
     setGlowColor(undefined);
     setDescription("");
     setNegativeOverride(undefined);
+    setIntrinsicEnergy(undefined);
 
     setHistory(emptyHistory());
     setStart(null);
@@ -302,6 +305,7 @@ export default function RuneCreator({
     setGlowColor(rune.glowColor);
     setDescription(rune.description);
     setNegativeOverride(rune.canGoNegative);
+    setIntrinsicEnergy(rune.intrinsicEnergy);
 
     setHistory({
       past: [],
@@ -342,6 +346,8 @@ export default function RuneCreator({
       category,
       glowColor,
       ...(category === "Element" ? { canGoNegative } : {}),
+      ...(existingRune?.tier === undefined ? {} : { tier: existingRune.tier }),
+      ...(existingRune?.tier === "Great" && intrinsicEnergy !== undefined ? { intrinsicEnergy } : {}),
       orientation: "Independent",
       diameter: editorDiameter,
       strokes,
@@ -876,6 +882,14 @@ export default function RuneCreator({
               <input type="checkbox" checked={canGoNegative} disabled={name.trim().toLowerCase() === "water"}
                 onChange={event => setNegativeOverride(event.target.checked)} />
               Can go negative
+            </label>}
+
+            {category === "Element" && existingRune?.tier === "Great" && <label>
+              Intrinsic Energy
+              <input type="number" step="any" value={intrinsicEnergy ?? ""} onChange={event => {
+                const value = event.target.valueAsNumber;
+                setIntrinsicEnergy(Number.isFinite(value) ? value : undefined);
+              }} />
             </label>}
 
             {!category && strokes.length > 0 && <p className="rune-message" role="status">Use only the inner or outer grid for this rune.</p>}

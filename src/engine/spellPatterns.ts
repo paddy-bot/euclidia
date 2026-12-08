@@ -1,3 +1,4 @@
+import type { ApertureConservation } from "./spellGeometry";
 import { resolveWaterInteractions } from "./spellResolution";
 import type { ElementEffect } from "./interpretation";
 export type SpellEdge = {
@@ -11,6 +12,7 @@ export type PatternContext = {
   effects: ElementEffect[];
   links: SpellEdge[];
   angle: number;
+  apertureConservation?: ApertureConservation;
   family: string;
   projection: number;
   duration?: number;

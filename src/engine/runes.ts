@@ -29,11 +29,15 @@ export const ORIENTATION_LABELS: Record<OrientationMode, string> = {
   Independent: "Free Rotation",
 };
 
+export const RUNE_TIERS = ["Fundamental", "Great"] as const;
+
 export interface Rune {
   id: string;
   name: string;
   description: string;
   category: RuneCategory;
+  tier?: typeof RUNE_TIERS[number];
+  intrinsicEnergy?: number;
   orientation: OrientationMode;
   diameter: number;
   strokes: Stroke[];

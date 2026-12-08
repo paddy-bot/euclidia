@@ -1,5 +1,6 @@
 import { minimumSigilInk } from "../engine/ink";
 import type { ElementConstants } from "../engine/elementalLaws";
+import { saturationLabel } from "../engine/saturation";
 import { ElementScaleFormulas } from "./CalculationTables";
 import SigilFootprintPreview from "./SigilFootprintPreview";
 import { sigilFootprint, wardBarrierLabel } from "../engine/sigilFootprint";
@@ -7,7 +8,7 @@ import CastingCircleHelp from "./CastingCircleHelp";
 import type { Inscription } from "../engine/inscription";
 import { saveOnEnter } from "./saveOnEnter";
 import { suggestEquilibriumMove } from "../engine/equilibriumHelp";
-import { airAmountLabel, airNature, DIRECT_DAMAGE_THRESHOLD, fmt, matterEffect, matterMassLabel, matterProperties, sigilPower, waterEffect } from "../engine/elementalLaws";
+import { airAmountLabel, airNature, DIRECT_DAMAGE_THRESHOLD, fmt, matterEffect, matterMassLabel, matterProperties, sigilPower, thermalPower, waterEffect } from "../engine/elementalLaws";
 import PracticeSigilLibrary from "./PracticeSigilLibrary";
 import SpellWorkshop from "./SpellWorkshop";
 import ManifestationPreview from "./ManifestationPreview";
@@ -824,8 +825,7 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
           <h2>Sigil Analysis</h2>
         </div>
 
-        {evaluation.warnings.filter(warning => warning.startsWith("A sigil can contain")).map(warning =>
-          <p key={warning} role="alert">{warning}</p>)}
+        {evaluation.saturation.status === "oversaturated" && <p role="status">{saturationLabel(evaluation.saturation)}</p>}
         <section className="library-group">
           {!evaluation.warnings.length && elementalName && <h3>
             {elementalName} Sigil
@@ -842,7 +842,7 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
                     <dt>Effect</dt><dd>{matterEffect(evaluation.energy)}</dd></>
                 : evaluation.element === "ward"
                   ? <><dt>Power</dt><dd>{fmt(Math.max(0, sigilEnergy))}</dd></>
-                  : <><dt>Power</dt><dd>{fmt(evaluation.element === "psychic" && Math.abs(evaluation.intensity) < DIRECT_DAMAGE_THRESHOLD ? 0 : sigilPower(evaluation.intensity))}</dd></>}
+                  : <><dt>Power</dt><dd>{fmt(evaluation.element === "heat" ? thermalPower(evaluation.intensity) : evaluation.element === "psychic" && Math.abs(evaluation.intensity) < DIRECT_DAMAGE_THRESHOLD ? 0 : sigilPower(evaluation.intensity))}</dd></>}
               {!["water", "air", "matter", "ward"].includes(evaluation.element) && <><dt>Intensity</dt><dd>{fmt(evaluation.intensity)}</dd></>}
               {evaluation.element === "water" && <><dt>Effect</dt><dd>{waterEffect(evaluation.energy)}</dd></>}
               {["heat", "psychic"].includes(evaluation.element) && <><dt>Effect</dt><dd>{evaluation.nature}</dd></>}
@@ -910,6 +910,9 @@ const [lastManifestation,setLastManifestation]=useState<ReturnType<typeof evalua
             signed={evaluation.canGoNegative}
             energy={sigilEnergy}
             constant={evaluation.outputConstant}
+            materialQuantity={evaluation.energy}
+            unmodifiedFundamental={evaluation.unmodifiedFundamental}
+            intrinsicEnergy={evaluation.intrinsicEnergy}
             affinity={evaluation.affinity}
             displacement={evaluation.range}
           />}

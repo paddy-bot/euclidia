@@ -14,16 +14,16 @@ const { generateLegacyRuneTemplatePoints, generateMatrixPoints } = await import(
 const { recognizeRunes } = await import("../src/engine/recognition.ts");
 const { movePolarShape, pastePolarShape } = await import("../src/engine/polarMove.ts");
 const { sigilEquilibrium, sigilEquilibriumAnalysis } = await import("../src/engine/equilibrium.ts");
-const { modifierConnectionInk, sigilInk, spellRingInk } = await import("../src/engine/ink.ts");
+const { modifierConnectionInk, sigilInk, spellInk, spellRingInk } = await import("../src/engine/ink.ts");
 const { suggestEquilibriumMove } = await import("../src/engine/equilibriumHelp.ts");
 const { evaluate } = await import("../src/engine/evaluation.ts");
 const { combatProfile } = await import("../src/engine/combat.ts");
 const { inferRuneCategory } = await import("../src/engine/runes.ts");
 const { interpret } = await import("../src/engine/interpretation.ts");
 const { describeManifestation, describeManifestationStages, describeWard, resolveManifestation } = await import("../src/engine/manifestationDescription.ts");
-const { manifestationHexDistance, manifestationHexes, manifestationOutlines, pooledManifestation, pooledManifestationArea } = await import("../src/engine/spellGeometry.ts");
-const { CORE_ELEMENTS, elementalBaseEnergy, elementalIntensity, matterProperties, relativeElementArea, sigilPower, waterVolumeLabel, waterEffect } = await import("../src/engine/elementalLaws.ts");
-const { wardBarrierLabel } = await import("../src/engine/sigilFootprint.ts");
+const { creationConcentration, manifestationCoverage, manifestationHexDistance, manifestationHexes, manifestationOutlines, pooledManifestation, pooledManifestationArea } = await import("../src/engine/spellGeometry.ts");
+const { materialOutput, netSpread, runicEnergy, thermalEffect, CORE_ELEMENTS, elementalBaseEnergy, elementalIntensity, matterProperties, relativeElementArea, sigilPower, waterVolumeLabel, waterEffect } = await import("../src/engine/elementalLaws.ts");
+const { sigilFootprint, wardBarrierLabel } = await import("../src/engine/sigilFootprint.ts");
 const { wardHexBoundary } = await import("../src/engine/hexGrid.ts");
 hooks.deregister();
 
@@ -215,6 +215,51 @@ test("excellent ink balance alone cannot earn 2.00 without symmetry", () => {
   assert.equal(scores.multiplier, 1.95);
 });
 
+test("equilibrium preserves discounts below and above the existing symmetry threshold", () => {
+  const stems = [stroke("m1:0", "m2:0"), stroke("m1:9", "m2:9")];
+  const below = [...stems, ...stems, ...stems, stroke("m1:2", "m1:3")];
+  const low = sigilEquilibriumAnalysis({
+    matches: [{ rune: { category: "Modifier" }, strokeIndices: below.map((_, index) => index) }],
+  }, below);
+  assert.ok(low.score < .95);
+  assert.ok(sigilInk(below, low.multiplier).discountPercent > 0);
+  for (const [pairs, expectedDiscount] of [[9, 19], [10, 19], [20, 20]]) {
+    const strokes = [...Array.from({ length: pairs }, () => stems).flat(), stroke("m1:2", "m1:3")];
+    const result = { matches: [{ rune: { category: "Modifier" }, strokeIndices: strokes.map((_, index) => index) }] };
+    const scores = sigilEquilibriumAnalysis(result, strokes);
+    assert.ok(scores.balance >= .95);
+    assert.ok(scores.score >= .95 && scores.score <= 1);
+    assert.equal(scores.symmetry >= .95, pairs >= 10);
+    assert.equal(sigilInk(strokes, scores.multiplier).discountPercent, expectedDiscount);
+  }
+});
+
+test("balanced oversaturated sigils receive the ink discount exactly once", () => {
+  const stems = [stroke("m1:0", "m2:0"), stroke("m1:9", "m2:9")];
+  const matches = [
+    { rune: { name: "Heat", category: "Element" }, strokeIndices: [] },
+    ...Array.from({ length: 8 }, (_, index) => ({
+      rune: { name: "Amplify", category: "Modifier" }, strokeIndices: [index],
+    })),
+  ];
+  const balanced = Array.from({ length: 8 }, (_, index) => stems[index % 2]);
+  const asymmetric = Array(8).fill(stems[0]);
+  const result = { matches, unrecognizedStrokeIndices: [] };
+  const effect = evaluate(result, balanced, 0, 5, 5);
+  const other = evaluate(result, asymmetric, 0, 5, 5);
+  assert.equal(effect.equilibriumScores.score, 1);
+  assert.equal(effect.saturation.totalExcess, 2);
+  assert.deepEqual(effect.saturation, other.saturation);
+  assert.deepEqual(other.warnings, []);
+  assert.equal(effect.energy, other.energy);
+  assert.equal(effect.intensity, other.intensity);
+  const base = sigilInk(balanced);
+  assert.equal(effect.inkBreakdown.discountPercent, 20);
+  assert.equal(effect.ink, base.total * 0.8);
+  assert.equal(spellInk({ parts: [{ id: "sigil" }], links: [], angle: 0, time: 0 }, [effect.ink]),
+    spellRingInk(0, 0) + base.total * 0.8);
+});
+
 test("casting circle costs are fixed and both arcs grow by their drawn steps", () => {
   assert.equal(spellRingInk(0, 0), 54);
   assert.equal(spellRingInk(30, 0), 57.5);
@@ -224,7 +269,7 @@ test("casting circle costs are fixed and both arcs grow by their drawn steps", (
   assert.equal(spellRingInk(0, 12), 207);
 });
 
-test("nine Amplify modifiers fit on the two-ring grid", () => {
+test("saturation flags recognized Amplify counts above six without changing geometry", () => {
   assert.equal([...vertices.keys()].filter(id => id.startsWith("m")).length, 36);
   assert.equal(vertices.has("m3:0"), false);
   const triangles = Array.from({ length: 9 }, (_, n) => {
@@ -239,14 +284,17 @@ test("nine Amplify modifiers fit on the two-ring grid", () => {
     assert.equal(recognition.matches.length, count + 1);
     const effect = evaluate(recognition, drawing, 0, 5, 5);
     assert.deepEqual(effect.warnings, []);
+    assert.equal(effect.saturation.status, count > 6 ? "oversaturated" : "saturated");
+    assert.equal(effect.saturation.totalExcess, count - 6);
+    assert.deepEqual(effect.saturation.modifiers, [{ type: "amplify", count, excess: count - 6 }]);
     assert.equal(effect.energy, count);
   }
 });
 
 test("Water uses the same signed energy scale as Heat with its own output constant", () => {
   const levels = [-6, -3, -2, -1, 0, 1, 6];
-  assert.deepEqual(levels.map(net => elementalBaseEnergy("water", net)), [-36, -9, -4, -1, 0, 1, 36]);
-  assert.deepEqual(levels.map(net => elementalBaseEnergy("water", net)), levels.map(net => Math.abs(net) * elementalBaseEnergy("heat", net)));
+  assert.deepEqual(levels.map(net => elementalBaseEnergy("water", net)), [-18, -9, -6, -3, 0, 3, 18]);
+  assert.deepEqual(levels.map(net => elementalBaseEnergy("water", net)), levels.map(net => 3 * elementalBaseEnergy("heat", net)));
   for (let net = -5; net <= 6; net++) assert.ok(elementalBaseEnergy("water", net) > elementalBaseEnergy("water", net - 1));
 });
 
@@ -262,8 +310,8 @@ test("Attenuating a legacy Water rune removes moisture, and Condense raises conc
   const recognition = { matches, unrecognizedStrokeIndices: [] };
   const plain = evaluate({ ...recognition, matches: matches.slice(0, 2) }, [], 0, 5, 5);
   const condensed = evaluate(recognition, [], 0, 5, 5);
-  assert.equal(plain.energy, -1);
-  assert.equal(condensed.energy, -1);
+  assert.equal(plain.energy, -3);
+  assert.equal(condensed.energy, -3);
   assert.equal(condensed.intensity, 2 * plain.intensity);
   const standalone = { ids: ["water"], effects: [condensed], links: [], family: "radial", angle: 0, projection: 0 };
   assert.match(describeManifestation(standalone, combatProfile(standalone)), /draw moisture/);
@@ -277,7 +325,7 @@ test("Attenuating a legacy Water rune removes moisture, and Condense raises conc
   assert.deepEqual(interpret(linked.effects, linked.ids, linked.links).results, []);
 });
 
-test("Water uses the 0, 1, 4 progression while equilibrium discounts the full sigil cost", () => {
+test("Water uses the 1, 3, 6 progression while equilibrium discounts the full sigil cost", () => {
   const water = { id: "water", name: "Water", category: "Element", active: true, temporalIndex: 0,
     strokes: [element(0, null), element(1, null), element(5, null)] };
   const triangle = stroke("m2:0", "m2:1", "m1:1", "m2:0");
@@ -289,11 +337,11 @@ test("Water uses the 0, 1, 4 progression while equilibrium discounts the full si
     const drawing = [...water.strokes, ...mods];
     return evaluate(recognizeRunes(drawing, runes), drawing, 0, 5, 5);
   });
-  assert.deepEqual(casts.map(cast => cast.energy), [0, 1, 4]);
+  assert.deepEqual(casts.map(cast => cast.energy), [1, 3, 6]);
   const amplifiedDrawing = [...water.strokes, triangle];
   const adjusted = evaluate(recognizeRunes(amplifiedDrawing, runes), amplifiedDrawing, 0, 5, 5, 0, "water", 1.25, { water: 8 });
-  assert.equal(adjusted.energy, 12.5);
-  assert.equal(adjusted.intensity, 12.5);
+  assert.equal(adjusted.energy, 10);
+  assert.equal(adjusted.intensity, 10);
   assert.equal(casts[2].equilibrium, 2);
   assert.equal(casts[2].inkBreakdown.discountPercent, 20);
   assert.ok(Math.abs(casts[2].ink - (0.8 * (9 + 18 + 9))) < 1e-9);
@@ -303,7 +351,7 @@ test("Water uses the 0, 1, 4 progression while equilibrium discounts the full si
   assert.equal(sigilInk([triangle], .5).discountPercent, 0);
 });
 
-test("Ward spends one-sixth of its Power for each direction beyond the first", () => {
+test("area-conserving Ward retains its full Power at every aperture", () => {
   const wardRune = { ...force, id: "ward", name: "Ward" };
   const triangles = [0, 6, 12].map(i => stroke(`m2:${i}`, `m2:${i + 1}`, `m1:${i + 1}`, `m2:${i}`));
   const amplify = { id: "amplify", name: "Amplify", category: "Modifier", active: true, temporalIndex: 0, strokes: [triangles[0]] };
@@ -313,17 +361,17 @@ test("Ward spends one-sixth of its Power for each direction beyond the first", (
   assert.equal(effect.energy, 3);
   assert.equal(elementalBaseEnergy("ward", 9, false, { ward: 1 / 6 }), 9);
   assert.deepEqual([-1, 0, 1, 2].map(spread => wardBarrierLabel(spread)), ["Self", "Encloses 1 hex", "Encloses 7 hexes", "Encloses 19 hexes"]);
-  for (const [angle, directions, defense] of [[0, 0, 9], [30, 1, 9], [60, 1, 9], [90, 2, 8], [120, 2, 8], [180, 3, 6], [240, 4, 5], [300, 5, 3], [360, 6, 2]]) {
+  for (const [angle, directions] of [[0, 0], [30, 1], [60, 1], [90, 2], [120, 2], [180, 3], [240, 4], [300, 5], [360, 6]]) {
     const resolved = combatProfile({ ...ward, angle, effects: [{ ...effect, energy: 9, sigilEnergy: 9 }] });
     assert.equal(resolved.wardPower, 9);
     assert.equal(resolved.wardDirections, directions);
-    assert.equal(resolved.defense, defense);
+    assert.equal(resolved.defense, 9);
   }
   const enclosure = { ...ward, projection: 15, angle: 360, effects: [{ ...effect, spread: 3 }] };
   const enclosed = combatProfile(enclosure);
   assert.equal(enclosed.wardDirections, 6);
-  assert.equal(enclosed.defense, 1);
-  assert.equal(combatProfile({ ...enclosure, effects: [{ ...effect, energy: 2, spread: 3 }] }).defense, 0);
+  assert.equal(enclosed.defense, 3);
+  assert.equal(combatProfile({ ...enclosure, effects: [{ ...effect, energy: 2, spread: 3 }] }).defense, 2);
   assert.equal(combatProfile({ ...enclosure, angle: 0 }).defense, 3);
   assert.equal(combatProfile({ ...enclosure, projection: 0 }).mental, false);
   const attenuate = { ...amplify, id: "attenuate", name: "Attenuate" };
@@ -609,7 +657,7 @@ test("linked matching manifestations add area factors and footprint hexes separa
   assert.equal(area, 18);
   const combined = pooledManifestation(effects, effects.map((_, index) => String(index)), links);
   assert.equal(combined.footprintHexCount, 114);
-  assert.equal(combined.intensity, 3);
+  assert.equal(combined.intensity, 4);
   assert.equal(pooledManifestationArea([heal], []), undefined);
   assert.equal(pooledManifestationArea([heal, { ...heal, element: "water" }], links.slice(0, 1)), undefined);
   assert.equal(pooledManifestationArea(effects, [...links, { ...links[0], stage: 2 }]), undefined);
@@ -674,7 +722,7 @@ test("recognized mixtures produce descriptions from their existing thresholds", 
 });
 
 test("Matter weight and density scale propelled impact without changing the Force threshold", () => {
-  assert.deepEqual([-3, -2, -1, 0, 1, 2, 6].map(net => elementalBaseEnergy("matter", net)), [-9, -4, -1, 0, 1, 4, 36]);
+  assert.deepEqual([-3, -2, -1, 0, 1, 2, 6].map(net => elementalBaseEnergy("matter", net)), [-9, -6, -3, 0, 3, 6, 18]);
   const base = { energy: 1, area: 1, intensity: 1, projection: 0, nature: "", warnings: [] };
   const matter = { ...base, element: "matter", mass: 1, spread: 0 };
   const force = { ...base, element: "force", intensity: 4 };
@@ -713,7 +761,7 @@ test("independent Force and Matter pairs describe the count and mass per project
 });
 
 test("Air creates or removes volume on the signed scale by default", () => {
-  assert.deepEqual([-6, -1, 0, 1, 6].map(net => elementalBaseEnergy("air", net)), [-36, -1, 0, 1, 36]);
+  assert.deepEqual([-6, -1, 0, 1, 6].map(net => elementalBaseEnergy("air", net)), [-18, -3, 0, 3, 18]);
   assert.equal(elementalBaseEnergy("air", -1, false), 0);
 });
 
@@ -741,7 +789,7 @@ test("Linked Psychic pools Energy and Spread when only one sigil adds displaceme
   assert.equal(combined.spread, 1);
   assert.equal(combined.projection, 4);
   assert.equal(combined.footprintHexCount, 1);
-  assert.equal(combatProfile({ effects, ids, links, angle: 0, family: "radial", projection: 20 }).power, 12);
+  assert.equal(combatProfile({ effects, ids, links, angle: 0, family: "radial", projection: 20 }).power, 13);
 });
 
 test("legacy outward modifiers recognize on the two-ring grid without matching inward triangles", () => {
@@ -773,7 +821,7 @@ test("configurable elemental output and reciprocal spread use the same scale in 
   assert.equal(relativeElementArea(-3), 1 / 3);
 });
 
-test("all elements start at zero and calculate Intensity from Energy and Spread", () => {
+test("bare Creation generates one unit and all elements start at zero net energy", () => {
   const modifier = name => ({ rune: { name, category: "Modifier" }, strokeIndices: [], center: null });
   for (const name of CORE_ELEMENTS) {
     const element = { rune: { name, category: "Element" }, strokeIndices: [], center: null };
@@ -782,30 +830,30 @@ test("all elements start at zero and calculate Intensity from Energy and Spread"
     }, [], 0, 5, 5);
     const bare = sigil();
     assert.equal(bare.sigilEnergy, 0, name);
-    assert.equal(bare.intensity, 0, name);
+    assert.equal(bare.intensity, ["Water", "Air", "Matter"].includes(name) ? 1 : 0, name);
     assert.equal(sigil("Amplify", "Attenuate", "Disperse").intensity, 0, name);
     const amplified = ["Amplify", "Amplify", "Amplify"];
     const sevenHexes = sigil(...amplified, "Disperse", "Disperse");
     assert.equal(sevenHexes.area, 2, name);
-    assert.equal(sevenHexes.intensity, ["Water", "Air", "Matter"].includes(name) ? 9 / 19 : 0.5, name);
+    assert.equal(sevenHexes.intensity, ["Water", "Air", "Matter"].includes(name) ? 9 / 19 : 1.5, name);
     assert.equal(sigil(...amplified, "Condense", "Condense").intensity, ["Water", "Air", "Matter"].includes(name) ? 18 : 6, name);
     const attenuated = sigil("Attenuate");
     assert.equal(attenuated.sigilEnergy, attenuated.canGoNegative ? -1 : 0, name);
   }
 });
 
-test("Intensity preserves the sign and Disperse stops at zero", () => {
+test("Intensity preserves the sign for positive and negative Spread", () => {
   for (const [energy, spread, expected] of [
-    [6, -6, 36], [6, 6, 0], [3, 0, 3], [3, -3, 9], [2, -5, 10],
-    [-3, 2, -0.5], [-3, 6, 0], [-2, -5, -10], [-6, -6, -36], [0, -6, 0],
+    [6, -6, 36], [6, -5, 30], [6, 6, 1], [6, 3, 2], [5, -3, 15], [-6, -6, -36], [3, 0, 3], [3, -3, 9], [2, -5, 10],
+    [-3, 2, -1.5], [-3, 6, -0.5], [-2, -5, -10], [0, -6, 0],
   ]) {
     assert.equal(elementalIntensity(energy, spread), expected);
   }
 });
 
 test("dispersed Power rounds the magnitude of Intensity", () => {
-  assert.deepEqual([3, 4, 5, 6].map(spread => sigilPower(elementalIntensity(6, spread))), [1, 1, 0, 0]);
-  assert.equal(sigilPower(elementalIntensity(-6, 4)), 1);
+  assert.deepEqual([3, 4, 5, 6].map(spread => sigilPower(elementalIntensity(6, spread))), [2, 2, 1, 1]);
+  assert.equal(sigilPower(elementalIntensity(-6, 4)), 2);
   assert.equal(sigilPower(elementalIntensity(-6, -6)), 36);
 });
 
@@ -818,22 +866,22 @@ test("Water preserves its volume across the full footprint and uses signed gallo
     return evaluate({ matches, unrecognizedStrokeIndices: [] }, [], 0, 5, 5, 0, "", 1, { water: constant });
   };
   const water = sigil("Amplify", 6);
-  assert.equal(water.intensity, 36 / 127);
-  assert.equal(water.energy, 36);
-  assert.equal(sigil("Amplify", 0).intensity, 36);
-  assert.equal(sigil("Amplify", 1).intensity, 36 / 7);
-  assert.equal(sigil("Amplify", -2).intensity, 72);
+  assert.equal(water.intensity, 6 / 127);
+  assert.equal(water.energy, 6);
+  assert.equal(sigil("Amplify", 0).intensity, 6);
+  assert.equal(sigil("Amplify", 1).intensity, 6 / 7);
+  assert.equal(sigil("Amplify", -2).intensity, 12);
   const draining = sigil("Attenuate", 6);
-  assert.equal(draining.energy, -36);
-  assert.equal(draining.intensity, -36 / 127);
+  assert.equal(draining.energy, -6);
+  assert.equal(draining.intensity, -6 / 127);
   assert.equal(waterEffect(draining.energy), "Destroy Water");
   assert.equal(waterEffect(water.energy), "Create Water");
-  assert.equal(waterVolumeLabel(draining.energy), "Up to 36 gallons of water destroyed");
-  assert.equal(sigil("Amplify", 6, 2).energy, 72);
+  assert.equal(waterVolumeLabel(draining.energy), "Up to 6 gallons of water destroyed");
+  assert.equal(sigil("Amplify", 6, 2).energy, 12);
   const combined = pooledManifestation([water, sigil("Amplify", 0)], ["a", "b"],
     [{ a: { id: "a" }, b: { id: "b" }, kind: "application" }]);
-  assert.equal(combined.intensity, 144 / 127);
-  assert.equal(combined.energy, 144);
+  assert.equal(combined.intensity, 12 / 127);
+  assert.equal(combined.energy, 12);
 });
 
 test("Linked Heat pools energy before applying the fire threshold", () => {
@@ -851,4 +899,95 @@ test("Linked Heat pools energy before applying the fire threshold", () => {
   assert.equal(combatProfile({ ...context, links: [] }).power, 0);
   const dispersed = { ...heat, intensity: 0, area: 6, spread: 6 };
   assert.equal(combatProfile({ ...context, effects: [dispersed, heat] }).power, 0);
+});
+
+test("confirmed runic equations preserve signed inputs and Great intrinsic energy", () => {
+  const evaluateSigil = (rune, modifiers) => evaluate({
+    matches: [rune, ...modifiers.map(name => ({ name, category: "Modifier" }))]
+      .map(rune => ({ rune, strokeIndices: [], center: null })),
+    unrecognizedStrokeIndices: [],
+  }, [], 0, 5, 5);
+  const heat = { name: "Heat", category: "Element" };
+  assert.equal(runicEnergy(1, 4, 2.5), -0.5);
+  assert.equal(netSpread(6, 2), 4);
+  assert.equal(evaluateSigil({ ...heat, intrinsicEnergy: 9 }, []).sigilEnergy, 0);
+  assert.equal(evaluateSigil({ ...heat, tier: "Great", intrinsicEnergy: 2.5 },
+    ["Amplify", "Attenuate", "Attenuate"]).sigilEnergy, 1.5);
+  const balanced = evaluateSigil(heat, [...Array(6).fill("Amplify"), ...Array(6).fill("Condense")]);
+  assert.deepEqual(balanced.warnings, []);
+  assert.equal(balanced.intensity, 36);
+  assert.equal(balanced.saturation.totalExcess, 0);
+  const excess = evaluateSigil(heat, [...Array(9).fill("Amplify"), ...Array(8).fill("Attenuate")]);
+  assert.equal(excess.saturation.totalExcess, 5);
+  assert.equal(excess.sigilEnergy, 1);
+  assert.deepEqual(excess.warnings, []);
+  const oversaturatedHeat = evaluateSigil(heat, Array(9).fill("Amplify"));
+  assert.equal(combatProfile({
+    ids: ["heat"], effects: [oversaturatedHeat], links: [], angle: 360, family: "radial", projection: 0,
+  }).power, 9);
+  const water = { ...heat, name: "Water" };
+  assert.equal(evaluateSigil(water, []).energy, 1);
+  assert.equal(evaluateSigil(water, ["Amplify", "Amplify", "Attenuate", "Attenuate"]).energy, 0);
+  const mixed = evaluateSigil(heat, [...Array(6).fill("Displacement"), "Projection"]);
+  assert.equal(mixed.projection, 7);
+  assert.deepEqual(mixed.warnings, []);
+  assert.deepEqual(mixed.saturation.modifiers, [{ type: "displacement", count: 7, excess: 1 }]);
+  assert.deepEqual([1, 2, 6, -1, -2].map(energy => materialOutput(energy, 3)), [3, 6, 18, -3, -6]);
+  assert.equal(materialOutput(0, 0, true), 1);
+  assert.equal(materialOutput(-6, 0), 0);
+  assert.equal(materialOutput(-6, 5), -30);
+  assert.equal(elementalIntensity(-0, -2), 0);
+});
+
+test("aperture conservation reuses deterministic cells and scales Ward defense once", () => {
+  for (const [radius, count] of [1, 7, 19, 37, 61, 91, 127, 169, 217].entries()) {
+    assert.equal(sigilFootprint(radius + 1, "heat").hexCount, count);
+    const full = manifestationCoverage(count, radius, 360, "radius");
+    assert.deepEqual(full.cells, manifestationCoverage(count, radius, 360).cells);
+    assert.equal(full.cells.length, count);
+    assert.equal(full.concentration, 1);
+  }
+  const area = manifestationCoverage(19, 2, 30);
+  const radius = manifestationCoverage(19, 2, 30, "radius");
+  assert.equal(area.cells.length, 19);
+  assert.equal(area.concentration, 1);
+  assert.ok(area.cells.some(({ q, r }) => manifestationHexDistance(q, r, 360) > 2));
+  assert.deepEqual(radius.cells, manifestationCoverage(19, 2, 30, "radius").cells);
+  assert.equal(new Set(radius.cells.map(({ q, r }) => `${q},${r}`)).size, radius.cells.length);
+  assert.ok(radius.cells.every(({ q, r }) => manifestationHexDistance(q, r, 30) <= 2));
+  assert.equal(radius.concentration, 19 / radius.cells.length);
+  const water = { element: "water", energy: -18, intensity: -18 / 19, spread: 2, area: 2, projection: 0, warnings: [] };
+  assert.equal(creationConcentration(water, 30).intensity, -18 / 19);
+  const concentrated = creationConcentration(water, 30, "radius");
+  assert.equal(concentrated.energy, -18);
+  assert.equal(concentrated.intensity, -18 / radius.cells.length);
+  assert.equal(concentrated.intensity * radius.cells.length, concentrated.energy);
+  assert.deepEqual(manifestationCoverage(0, 0, 30, "radius"), { cells: [], concentration: 1 });
+  assert.equal(manifestationCoverage(19, 2, 0, "radius").concentration, 1);
+  const ward = { element: "ward", energy: 6, intensity: 6, spread: 2, projection: 0, area: 2, warnings: [] };
+  const context = { ids: ["ward"], effects: [ward], links: [], angle: 30, family: "radial", projection: 0 };
+  assert.equal(combatProfile(context).defense, 6);
+  assert.equal(combatProfile({ ...context, apertureConservation: "radius" }).defense, Math.round(6 * radius.concentration));
+});
+
+test("thermal descriptors and combat double Power at both signed thresholds", () => {
+  const context = { ids: ["heat"], links: [], angle: 360, family: "radial", projection: 0 };
+  for (const [intensity, power, nature] of [
+    [4.99, 0, "Hot"], [5, 5, "Fire"], [29.99, 29.99, "Fire"], [30, 60, "Intense Fire"],
+    [-4.99, 0, "Chilled"], [-5, 5, "Freezing"], [-29.99, 29.99, "Freezing"], [-30, 60, "Frigid"],
+  ]) {
+    const heat = { element: "heat", energy: intensity, intensity, spread: 0, projection: 0, area: 1, warnings: [] };
+    assert.equal(thermalEffect(intensity).nature, nature);
+    assert.equal(thermalEffect(intensity).power, power);
+    assert.equal(combatProfile({ ...context, effects: [heat] }).power, power);
+  }
+  const heat = { element: "heat", energy: 20, intensity: 20, spread: 3, projection: 0, area: 3, warnings: [] };
+  const narrow = manifestationCoverage(19, 2, 30, "radius");
+  const adjusted = 20 * narrow.concentration;
+  assert.ok(adjusted >= 30);
+  assert.equal(combatProfile({ ...context, effects: [heat], angle: 30, apertureConservation: "radius" }).power, 2 * adjusted);
+  const warm = { ...heat, energy: 4, intensity: 4 };
+  const warmContext = { ...context, effects: [warm], angle: 30 };
+  assert.equal(resolveManifestation(warmContext).description, "You warm the affected area.");
+  assert.equal(resolveManifestation({ ...warmContext, apertureConservation: "radius" }).description, "You produce fire.");
 });

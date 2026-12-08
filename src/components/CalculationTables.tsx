@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { elementalIntensity, sigilPower, wardDefensivePower, wardDirectionCount, materialOutput, DIRECT_DAMAGE_THRESHOLD, airAmountLabel, waterVolumeLabel, waterEffect } from "../engine/elementalLaws";
+import { elementalIntensity, sigilPower, wardDefensivePower, wardDirectionCount, thermalPower, materialOutput, DIRECT_DAMAGE_THRESHOLD, airAmountLabel, waterVolumeLabel, waterEffect } from "../engine/elementalLaws";
 import type { Rune } from "../engine/runes";
 import { CORE_ELEMENTS, airNature, elementalBaseEnergy, elementalConstant, elementalEnergy, relativeElementArea, type ElementConstants, fmt, lightNature, psychicNature, matterEffect, matterMassLabel, matterNature, matterProperties, runeCanGoNegative, thermalNature, thresholds, type Threshold } from "../engine/elementalLaws";
 import { sigilFootprint, targetsMaterialByFootprint, wardBarrierLabel } from "../engine/sigilFootprint";
@@ -96,7 +96,7 @@ function ElementScaleTable({ element, canGoNegative, elementConstants }: { eleme
       <thead><tr><th scope="col">Amplification // Attenuation</th><th scope="col">Base output</th></tr></thead>
       <tbody>{elementScaleLevels.map(net =>
         <tr key={net}><th scope="row">{net > 0 ? `+${net}` : formatScaleValue(net)}</th>
-          <td>{scaleOutput(element, elementalBaseEnergy(element.toLowerCase(), net, canGoNegative, elementConstants))}</td></tr>
+          <td>{scaleOutput(element, elementalBaseEnergy(element.toLowerCase(), net, canGoNegative, elementConstants, net === 0))}</td></tr>
       )}</tbody>
     </table>
   </details>;
@@ -113,7 +113,7 @@ export function ElementScaleGuide({ runes, elementConstants }: { runes: readonly
   const signed = runeCanGoNegative(rune ?? { name: element });
   const constant = elementalConstant(key, elementConstants);
   const area = relativeElementArea(spread);
-  const total = elementalBaseEnergy(key, net, signed, elementConstants);
+  const total = elementalBaseEnergy(key, net, signed, elementConstants, net === 0 && spread === 0);
   const energy = elementalEnergy(net, signed);
   const wardEncloses = key === "ward" && sigilFootprint(spread, key).hexCount > 0;
 
@@ -139,7 +139,7 @@ export function ElementScaleGuide({ runes, elementConstants }: { runes: readonly
       ? waterVolumeLabel(total)
       : key === "air" ? airAmountLabel(total)
       : key === "matter" ? matterMassLabel(total)
-      : key === "ward" ? fmt(Math.max(0, total)) : fmt(key === "psychic" && Math.abs(intensity) < DIRECT_DAMAGE_THRESHOLD ? 0 : sigilPower(intensity))}</strong></p>
+      : key === "ward" ? fmt(Math.max(0, total)) : fmt(key === "heat" ? thermalPower(intensity) : key === "psychic" && Math.abs(intensity) < DIRECT_DAMAGE_THRESHOLD ? 0 : sigilPower(intensity))}</strong></p>
     <p>Spread <strong>{fmt(spread)}</strong></p>
     {key === "ward" ? <p>Area of Effect <strong>{wardBarrierLabel(spread)}</strong></p>
       : <p>Area of Effect <strong>{sigilFootprint(spread, key).hexLabel}</strong></p>}
@@ -157,7 +157,7 @@ export function ElementScaleGuide({ runes, elementConstants }: { runes: readonly
             const directions = wardDirectionCount(angle);
             const apertureLabel = angle === 0 ? "0°" : `${angle}°–${angle + 30}°`;
             return <tr key={angle}><th scope="row">{apertureLabel}</th>
-              <td>{directions}</td><td>{fmt(wardDefensivePower(Math.max(0, total), directions))}</td></tr>;
+              <td>{directions}</td><td>{fmt(wardDefensivePower(total))}</td></tr>;
           })}</tbody>
         </table>
       </details>}
@@ -179,42 +179,39 @@ export function SpellThresholds({ context, elementConstants }: { context: Patter
   </>;
 }
 
-export function ElementScaleFormulas({ element, net, spread, signed, energy, constant, affinity = 1, displacement = 0, footprintHexCount, damagePower }: {
+export function ElementScaleFormulas({ element, net, spread, signed, energy, constant, affinity = 1, displacement = 0, footprintHexCount, damagePower, materialQuantity, unmodifiedFundamental, intrinsicEnergy = 0 }: {
   element: string; net: number; spread: number; signed?: boolean; energy: number; constant: number; affinity?: number; displacement?: number;
-  footprintHexCount?: number; damagePower?: number;
+  footprintHexCount?: number; damagePower?: number; materialQuantity?: number; unmodifiedFundamental?: boolean; intrinsicEnergy?: number;
 }) {
   const isMatter = element === "matter";
   const isWard = element === "ward";
   const isMaterial = targetsMaterialByFootprint(element);
-  const amount = isMaterial ? materialOutput(energy, constant) : 0;
+  const amount = isMaterial ? (materialQuantity ?? materialOutput(energy, constant)) : 0;
   const matter = isMatter ? matterProperties({ energy: amount, mass: Math.abs(amount),
     area: relativeElementArea(spread), spread }) : undefined;
   const intensity = elementalIntensity(energy, spread);
   const power = sigilPower(intensity);
   const { radius, hexCount, hexLabel } = sigilFootprint(spread, element);
-  const clampEnergy = !signed && net < 0;
-  const dispersedToZero = spread > 0 && intensity === 0;
-  const disperseAdjustment = energy < 0 ? "+ 1" : "− 1";
-  const intensityFormula = dispersedToZero ? "0"
-    : spread < 0 ? "E × |S|" : spread > 0 ? `E ÷ S ${disperseAdjustment}` : "E";
+  const clampEnergy = !signed && net + intrinsicEnergy < 0;
+  const intensityFormula = spread < 0 ? "E × |S|" : spread > 0 ? "E ÷ S" : "E";
   const intensityValues = spread < 0 ? `${fmt(energy)} × ${fmt(Math.abs(spread))}`
-    : spread > 0 ? `${fmt(energy)} ÷ ${fmt(spread)} ${disperseAdjustment}` : fmt(energy);
+    : spread > 0 ? `${fmt(energy)} ÷ ${fmt(spread)}` : fmt(energy);
   return <>
-    <p><strong>Energy</strong> E = Amplify − Attenuate{affinity !== 1 && " before affinity"}<br />
-      E = {clampEnergy ? `max(0, ${fmt(net)}) = 0` : fmt(energy / affinity)}
+    <p><strong>Energy</strong> E = {intrinsicEnergy !== 0 && "Intrinsic Energy + "}Amplify − Attenuate{affinity !== 1 && " before affinity"}<br />
+      E = {clampEnergy ? `max(0, ${fmt(net + intrinsicEnergy)}) = 0` : fmt(energy / affinity)}
       {affinity !== 1 && <><br />E after affinity = {fmt(energy / affinity)} &times; {fmt(affinity)} = {fmt(energy)}</>}
     </p>
     <p><strong>Spread</strong> S = Disperse − Condense<br />S = {fmt(spread)}</p>
-    {isMaterial && <p><strong>{isMatter ? "Mass" : "Volume"}</strong> = |E|&sup2; &times; k<br />
-      {fmt(Math.abs(energy))}&sup2; &times; {fmt(constant)} = {isMatter ? matterMassLabel(amount)
+    {isMaterial && <p><strong>{isMatter ? "Mass" : "Volume"}</strong> {unmodifiedFundamental
+        ? " = one unit for an unmodified Fundamental rune"
+        : <> = E &times; k<br />{fmt(energy)} &times; {fmt(constant)}</>} = {isMatter ? matterMassLabel(amount)
         : element === "air" ? airAmountLabel(amount) : waterVolumeLabel(amount)}
     </p>}
     {matter && <>
       {amount > 0 && <p><strong>Density</strong> = Mass ÷ Volume = {fmt(matter.mass)} ÷ {fmt(matter.volume)} = {fmt(matter.density)} lb/ft³</p>}
     </>}
     {!isMaterial && !isWard && <p><strong>Intensity</strong> I = {intensityFormula}<br />
-      {dispersedToZero ? "Spread meets or exceeds the magnitude of Energy."
-        : <>I = {intensityValues}{spread !== 0 && ` = ${fmt(intensity)}`}</>}
+      I = {intensityValues}{spread !== 0 && ` = ${fmt(intensity)}`}
     </p>}
     {footprintHexCount !== undefined ? <p><strong>Area of Effect</strong> = {footprintHexCount} {footprintHexCount === 1 ? "hex" : "hexes"}</p>
       : isWard ? <p><strong>Area of Effect</strong> = {wardBarrierLabel(spread, displacement)}</p> : <p><strong>Area of Effect</strong> {hexCount === 0 ? targetsMaterialByFootprint(element) ? " = Touch (0 hexes)" : " = 0 hexes" : <>
@@ -223,11 +220,12 @@ export function ElementScaleFormulas({ element, net, spread, signed, energy, con
     </>}
     </p>}
     {isWard && <p><strong>Power</strong> P = positive Energy = {fmt(Math.max(0, energy))}<br />
-      Each direction after the first subtracts one-sixth of Power. Round the result.
+      Radius conservation scales positive Energy by the ratio of the hex budget to affected hexes before rounding.
     </p>}
     {damagePower !== undefined ? <p><strong>Damage Power</strong> {damagePower === 0
       ? <>P = 0 when |I| &lt; {DIRECT_DAMAGE_THRESHOLD}</>
-      : <>P = Round(|I|) = Round(|{fmt(intensity)}|) = {fmt(damagePower)}</>}</p>
+      : <>{fmt(damagePower)}</>}</p>
+      : element === "heat" ? <p><strong>Thermal Power</strong> {fmt(thermalPower(intensity))}</p>
       : !isMaterial && !isWard && <p><strong>Power</strong> {element === "psychic" && Math.abs(intensity) < DIRECT_DAMAGE_THRESHOLD
       ? "P = 0 when |I| < 5" : <>P = Round(|I|) = Round(|{fmt(intensity)}|) = {fmt(power)}</>}</p>}
   </>;
